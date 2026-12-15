@@ -8,6 +8,7 @@ import Overlays from "../components/Overlays";
 import Icon from "../components/Icon";
 import ToolsHome from "./ToolsHome";
 import { PRESETS_KEY, parsePresets, toolFromHash, toolHash } from "./routing";
+import { EXPLAINED_TOOLS, ExplanationsSwitch, useExplanations } from "../plugins/shared/explanations";
 import "./tools-site.css";
 
 // The tools website: the teaching tools on their own, in any browser, with no
@@ -51,7 +52,16 @@ const FAVICON =
   );
 
 export default function ToolsApp() {
-  const { view, activePlugin, openPlugin, setView, boot } = useAppPick("view", "activePlugin", "openPlugin", "setView", "boot");
+  const { view, activePlugin, openPlugin, setView, boot, showToast } = useAppPick(
+    "view",
+    "activePlugin",
+    "openPlugin",
+    "setView",
+    "boot",
+    "showToast",
+  );
+  // The notes under the simulations' settings, shown or hidden (the switch in the header).
+  const explain = useExplanations((e) => e.shown);
   const theme = useTheme((t) => t.theme);
   const [ready, setReady] = useState(false);
   // The tool last closed, so the front page can put you back beside it.
@@ -134,7 +144,7 @@ export default function ToolsApp() {
   if (!ready) return <div className="boot-screen">Loading…</div>;
 
   return (
-    <div className="app-shell tools-site">
+    <div className={`app-shell tools-site ${explain ? "" : "no-explain"}`}>
       <div className="app-body">
         <header className="top-bar site-bar no-print">
           {tool ? (
@@ -150,6 +160,9 @@ export default function ToolsApp() {
             <span className="site-overline">{tool ? toolGroup(tool.group).name : "Physical Sciences"}</span>
             <h1 className="top-bar-title">{tool ? tool.name : "ClassKernel tools"}</h1>
           </div>
+          {tool && EXPLAINED_TOOLS.has(tool.id) && (
+            <ExplanationsSwitch onChange={(on) => showToast(on ? "Explanations shown under the settings" : "Explanations hidden")} />
+          )}
         </header>
         <main className={`main-pane ${tool ? "site-tool-pane" : "site-home-pane"}`}>
           {tool ? <PluginPane key={tool.id} plugin={tool} /> : <ToolsHome groups={GROUPS} returnTo={returnTo} onOpen={openPlugin} />}

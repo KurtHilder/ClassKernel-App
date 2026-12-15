@@ -1,6 +1,7 @@
 import { View, useAppPick } from "../store/appStore";
 import { enabledPlugins } from "../plugins/registry";
 import Icon, { IconName } from "./Icon";
+import { openToolLauncher } from "./ToolLauncher";
 
 // The app's main navigation: a Material navigation rail that expands into a
 // drawer. Collapsed it is a column of icons with short labels; expanded it
@@ -36,16 +37,19 @@ function NavItem({
   active,
   expanded,
   onClick,
+  running = false,
 }: {
   icon: IconName;
   label: string;
   active: boolean;
   expanded: boolean;
   onClick: () => void;
+  /** An open tool, kept running behind: a dot beside it. */
+  running?: boolean;
 }) {
   return (
     <button
-      className={`nav-item ${active ? "active" : ""}`}
+      className={`nav-item ${active ? "active" : ""} ${running ? "running" : ""}`}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
       title={expanded ? undefined : label}
@@ -59,11 +63,12 @@ function NavItem({
 }
 
 export default function NavRail({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
-  const { view, setView, activePlugin, openPlugin, userPrefs } = useAppPick(
+  const { view, setView, activePlugin, openPlugin, openTools, userPrefs } = useAppPick(
     "view",
     "setView",
     "activePlugin",
     "openPlugin",
+    "openTools",
     "userPrefs",
   );
   const tools = enabledPlugins(userPrefs.enabledPlugins);
@@ -101,7 +106,17 @@ export default function NavRail({ expanded, onToggle }: { expanded: boolean; onT
       {/* The places and tools scroll when they don't fit; Settings stays put at
           the foot, and the list scrolls away behind it. */}
       <div className="nav-scroll">
-        <div className="nav-items">{DESTINATIONS.map(item)}</div>
+        <div className="nav-items">
+          {DESTINATIONS.map(item)}
+          {/* Every tool, from any screen: the tools list (switched-off ones too). */}
+          <NavItem
+            icon="apps"
+            label={expanded ? "All tools" : "Tools"}
+            active={view === "plugin"}
+            expanded={expanded}
+            onClick={openToolLauncher}
+          />
+        </div>
 
         {expanded && tools.length > 0 && (
           <div className="nav-items nav-tools">
@@ -112,6 +127,7 @@ export default function NavRail({ expanded, onToggle }: { expanded: boolean; onT
                 icon={p.icon}
                 label={p.name}
                 active={view === "plugin" && activePlugin === p.id}
+                running={openTools.includes(p.id)}
                 expanded
                 onClick={() => openPlugin(p.id)}
               />

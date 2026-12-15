@@ -4,7 +4,9 @@
 
 ClassKernel ships with extra tools that stay **switched off** until you want them, so the app is exactly as simple
 as you need. Switch any of them on under [Settings → Tools](10-settings.md#tools). They then appear as cards under
-**Tools** on Home and in the expanded navigation drawer.
+**Tools** on Home and in the expanded navigation drawer. Every tool, switched on or not, is also in the **Tools** list:
+the **Tools** button on the navigation rail, **All tools** on Home, or the **+** in the switcher (below). Opening one
+that is off from there switches it on.
 
 <img src="../images/nav-drawer.png" alt="The navigation drawer listing the switched-on tools" align="right" height="600">
 
@@ -20,6 +22,7 @@ as you need. Switch any of them on under [Settings → Tools](10-settings.md#too
 | [Motion graph builder](#motion-graph-builder) | x–t, v–t and a–t graphs that always agree. |
 | [Block on a slope](#block-on-a-slope) | Will it slide? A slope question run, with its free-body diagrams. |
 | [Collisions and impulse](#collisions-and-impulse) | Two trolleys collide: momentum, kinetic energy and the impulse. |
+| [Trampoline and teddy](#trampoline-and-teddy) | A child lets go of a teddy mid-bounce: free fall, graphed. |
 | [Generator](#generator) | Turn the coil; Φ, ΔΦ/Δt and the emf are drawn against time. |
 | [Electromagnetic induction](#electromagnetic-induction) | A magnet in a coil, dropped through coils, and two coils on an iron ring. |
 | [Circuit builder](#circuit-builder) | Build an exam-style circuit, run it and read the meters. |
@@ -31,8 +34,35 @@ as you need. Switch any of them on under [Settings → Tools](10-settings.md#too
 | [Titration simulator](#titration-simulator) | A burette, a flask, an indicator and the pH curve. |
 | [Class noise meter](#class-noise-meter) | Warns the class when it's too loud. |
 
-Each tool opens full-page with a **←** back to Home in the top bar. Tools are built into the app, so they work
-offline like everything else, and the graph tools save through the normal Windows *Save as* dialog.
+Each tool opens full-page. Tools are built into the app, so they work offline like everything else, and the graph
+tools save through the normal Windows *Save as* dialog.
+
+**Switching between the classroom and the tools.** A tool you open stays open, just as you left it, while you go back
+to the classroom or on to another tool, like switching between apps: a simulation part-way through its run, a
+half-built circuit, the readings in the plotter, the quiz question you were on. The classroom page stays as you left it
+too (a test's marks half entered, the seating plan you chose). While a tool is open, the top bar carries a
+**switcher**:
+
+- **Classroom · *page*** goes back to the classroom page you were on (so does the **←** at the left of the top bar, and
+  **Ctrl+Tab**).
+- Each open tool has its own button; tap it to bring that tool back. Its **×** closes it (its settings are still
+  remembered for next time, as before).
+- **+** opens the **Tools** list, with a search (*pH*, *momentum*, *Nernst*; **Enter** opens the first match).
+
+**Ctrl+Tab** goes back to whatever was in front before, a tool or the classroom, and pressing it again comes back:
+use it to flick between the lesson and a simulation. Up to 8 tools stay open; opening a ninth closes the one used
+longest ago, and a message says which. In a narrow window the tools in the background show their icons only (their
+names are in their tooltips). The expanded navigation drawer marks the open tools with a dot, and their cards on Home
+say **Open**. Teaching mode leaves the tools open underneath, and they are as you left them when you come back.
+
+**Explanations.** In each simulation, **Explanations** in the top bar shows or hides the short grey notes under the
+settings that say what each one does, once you know them. The settings, the readings and the memo stay, and so does a
+note that reports something you did (such as the mystery tube's answer). This computer remembers the choice, for every
+simulation. In a narrow window it is the round **ⓘ** button, filled while the explanations are shown.
+
+**On a big screen.** Each simulation's picture fits in the window whole, on a laptop too. Shown to the class, the
+readings grow with the screen for the back of the room, and on a projector two wide pictures (induction's magnet and
+coil, for example) go one above the other where that makes them bigger.
 
 **In a browser.** Every tool except the dashboards and parent reports is also on the
 [ClassKernel tools website](https://j4ckr4bbit.github.io/ClassKernel/), for a computer without ClassKernel installed, in
@@ -271,8 +301,63 @@ graphs round, the velocities you type included.
 
 **Question mode** hides what happens after the collision (the velocities, Σp and Eₖ after, the numbers on the graphs
 and the memo);
-**Show to class** puts the track and the graphs side by side across the screen. **Save the sketch…** and **Save the
+**Choosing the moment.** Under the graphs, **−1 ms** and **+1 ms** step the run back or on and pause it there
+(**Run** carries on from that moment); hold one down to keep going, or use the **←** and **→** keys. The slider moves
+through the whole run, and the step size can be **1 ms**, **10 ms** or **0,1 s**. The **Time** reading and the sketch
+give the time to the millisecond, and the graphs are drawn up to it: step through the contact a millisecond at a time
+and the shaded impulse grows under the force graph. When the numbers can't happen, there is nothing to step through.
+
+**Show to class** puts the track and the graphs side by side across the screen, with the time controls under them. **Save the sketch…** and **Save the
 graphs…** save black-and-white 300 dpi PNGs. The set-up is remembered on this computer; nothing is saved to your data.
+
+## Trampoline and teddy
+
+A child bouncing on a trampoline lets go of a teddy, for the vertical projectile motion work in Paper 1 (G12). The
+child and the teddy are drawn side by side and graphed together, before and after letting go, and the memo works the
+teddy's motion with the equations of motion.
+
+![Let go just as the feet leave the mat: the teddy rises to 2,70 m, falls, bounces and lies still; the x–t, v–t and a–t graphs of both](../images/trampoline.png)
+
+**Setting it up**
+
+- **When the teddy is let go**: *When I press Let go* (press **Let go of the teddy** while it runs, or step to
+  the exact moment first: see *Choosing the moment*), or a set moment on the second bounce, so the first shows the
+  two moving together: *at the top of the bounce*, *halfway down*, *just as the feet touch the mat*, *at the lowest
+  point, the mat stretched most* (springy mat only), *just as the feet leave the mat* or *halfway up*.
+- **The teddy is held** *above the head* (its base 1,5 m above the child's feet) or *at the chest* (0,8 m), out in
+  front so it falls beside the child onto the mat.
+- **How high the child bounces** (the feet above the mat at the top), the **mass of the child** and the **mass of
+  the teddy** — which changes nothing about how the teddy falls, as the memo says.
+- **The mat**: *Springy* stretches and pushes back (Hooke's law, k = 4 000 N·m⁻¹), so the child spends a short time
+  on it, slowing down and speeding up again; *Instant bounce* reverses the velocity at once, as the papers'
+  bouncing-ball graphs draw it. It warns you when the child would sink so far that the feet hit the ground.
+
+**Running it.** **Run** plays the bounce (at **real time**, **½** or **¼** speed), with a velocity arrow and its value
+on each body. The teddy keeps the child's velocity when it is let go — let go on the way up, it carries on rising
+before it falls — lands on the mat, bounces lower each time (a soft toy: about half the speed it hit with) and lies
+still. The highest point it reaches and the height it was let go from are marked on the ruler.
+
+**Choosing the moment.** Under the picture, **−1 ms** and **+1 ms** step the run back or on and pause it there; hold
+one down to keep going, or use the **←** and **→** keys. The slider moves through the whole run, and the step size
+can be **1 ms**, **10 ms** or **0,1 s**; the time is shown to the millisecond, and the memo gives the moment the teddy
+is let go to the millisecond too. With *When I press Let go*, step back to before the moment you let go and press
+**Let go of the teddy** again to let go there instead.
+
+**The graphs**: position, velocity and acceleration against time for both, the child's line thick under the teddy's,
+the child's time on the mat shaded and the moment of letting go dashed. Before letting go the lines lie on top of
+each other; after it, the teddy's v–t graph is a straight line with gradient −9,8 m·s⁻² (upwards positive) until it
+lands. **Positive is upwards / downwards** turns the graphs, the readings and the memo round.
+
+**The memo**: the sign convention, the child's bounce (the take-off speed and the time in the air), where the teddy is
+let go and with what velocity, free fall, up to its highest point, down to the mat with the speed it lands with and
+how long it takes, what the child does meanwhile, the teddy's bounce, and the child on the mat (the time, how far the
+mat sinks, the average acceleration and the mat's greatest force). **Exam points** list the definition of free fall,
+the velocity on letting go, the acceleration at the top, the shapes of the graphs and the sign convention.
+
+**Question mode** hides the memo, the numbers on the graphs' axes and, once the teddy is let go, the velocities, its
+height and the highest point it reaches; **Show to class** puts the picture and the graphs side by side across the
+screen, with the time controls under them. **Save the picture…** and **Save the graphs…** save black-and-white 300 dpi
+PNGs. g = 9,8 m·s⁻², air resistance ignored. The set-up is remembered on this computer; nothing is saved to your data.
 
 ## Generator
 
@@ -342,6 +427,11 @@ memo explains each observation with Faraday's and Lenz's laws in the SAG's words
   the coil (0 to 30 cm; *just above the coil* for the formal part). **Drop it** — in **slow motion** if you like — and
   the trace draws its two peaks of opposite sign, the second larger, with both marked. The last drop stays dashed
   behind the next.
+- **Pause** stops the magnet where it is and **Carry on** lets it fall again. Under the picture, **−1 ms** and
+  **+1 ms** step it back or on (from the top, **+1 ms** lets it go and pauses it), with a slider through the whole
+  fall, the same step sizes and keys as the collisions and the **Time** to the millisecond, to see where the magnet is
+  at each peak. Once it has fallen all the way, its first peak can be recorded even if you step back afterwards;
+  **Pick it up** starts again.
 - **Record the first peak** puts it into the results table: three trials per coil, and their average. No two drops are
   quite the same (the hand lets go a few millimetres higher or lower), so the trials scatter a little, as at the
   bench. If the magnet or the height changes between trials, a warning says the test is no longer fair.

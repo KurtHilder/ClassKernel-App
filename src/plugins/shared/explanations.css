@@ -1,0 +1,65 @@
+/* The Explanations switch (explanations.tsx). */
+
+/* ---------- the switch, in the top bar ---------- */
+.explain-switch {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 40px; padding: 0 12px 0 10px; border-radius: 20px;
+  background: transparent; color: var(--md-on-surface-variant, currentColor);
+  border: 1px solid var(--md-outline, currentColor);
+  font-size: 14px; font-weight: 500;
+}
+.explain-switch-track {
+  position: relative; width: 32px; height: 18px; flex: none; border-radius: 9px;
+  background: var(--md-surface-container-highest, rgba(127, 127, 127, 0.35));
+  transition: background-color 0.15s;
+}
+.explain-switch-knob {
+  position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--md-outline, #777); transition: transform 0.15s;
+}
+.explain-switch[aria-checked="true"] .explain-switch-track { background: var(--md-primary); }
+.explain-switch[aria-checked="true"] .explain-switch-knob { transform: translateX(14px); background: var(--md-on-primary, #fff); }
+
+/* On the tools website, on its navy header. */
+.tools-site .explain-switch {
+  margin-left: auto; color: var(--on-site-bar);
+  border-color: color-mix(in srgb, var(--on-site-bar) 40%, transparent);
+}
+.tools-site .explain-switch:focus-visible { outline: 3px solid var(--site-gold); outline-offset: 2px; }
+.tools-site .explain-switch-track { background: color-mix(in srgb, var(--on-site-bar) 32%, transparent); }
+.tools-site .explain-switch-knob { background: var(--on-site-bar); }
+.tools-site .explain-switch[aria-checked="true"] .explain-switch-track { background: var(--site-gold); }
+.tools-site .explain-switch[aria-checked="true"] .explain-switch-knob { background: var(--site-navy); }
+
+/* A narrow window needs the room for the title: the icon alone, filled while the explanations are shown. */
+@media (max-width: 900px) {
+  .explain-switch { width: 40px; padding: 0; justify-content: center; }
+  .explain-switch :is(.explain-switch-word, .explain-switch-track) { display: none; }
+  .explain-switch[aria-checked="true"] { background: var(--md-primary); border-color: var(--md-primary); color: var(--md-on-primary, #fff); }
+  .tools-site .explain-switch[aria-checked="true"] { background: var(--site-gold); border-color: var(--site-gold); color: var(--site-navy); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.explain-switch-track, .explain-switch-knob) { transition: none; }
+}
+
+/* ---------- off: the notes under the settings go ----------
+   Only the grey notes in a simulation's settings column. The memo's notes
+   stay, and so do three that are more than an explanation: the generator's
+   "Dashed: the graphs at …" (the note after its Compare buttons) and the
+   photoelectric tool's mystery tube, once revealed (the last note of the
+   panel of discharge tubes, after their check boxes), which report what was
+   done; and a note with a button in it (the slope's "Make it horizontal"),
+   as the button is a setting. Warnings (.sim-warn) and the titration's
+   progress (not grey) are other classes, so they stay too. (:where keeps the
+   exceptions from adding weight, and lets a browser without :has() skip that
+   one alone.) */
+.no-explain .plugin-body :is(.sim-controls, .sl-controls, .gen-controls, .cb-controls, .ti-controls, .gc-controls)
+  p.muted:is(.sim-note, .sl-note, .gen-note, .cb-note, .gc-note, .ti-note):not(:where(
+    .generator .gen-row + .gen-note,
+    .photoelectric .sim-check ~ .sim-row + .sim-note:last-child,
+    :has(button)
+  )) {
+  display: none;
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import Icon from "../../components/Icon";
 import Segmented from "../../components/Segmented";
 import { QUIZ_KINDS, Question, QuizKind, Scope, makeQuestion } from "./quiz";
+import { useToolActive } from "../shared/toolActive";
 
 const LETTERS = ["A", "B", "C", "D", "E", "F"];
 
@@ -31,8 +32,11 @@ export default function QuizView({ classView }: { classView: boolean }) {
     setScore((prev) => ({ right: prev.right + (option === question.answer ? 1 : 0), asked: prev.asked + 1 }));
   };
 
-  // Keyboard: A–F to answer, space or enter for the next question.
+  // Keyboard: A–F to answer, space or enter for the next question (only while
+  // the tool is in front: the desktop app keeps it open behind other screens).
+  const inFront = useToolActive();
   useEffect(() => {
+    if (!inFront) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
       const index = LETTERS.indexOf(e.key.toUpperCase());

@@ -75,6 +75,7 @@ export const ALL_TOOLS = [
   "motion-graph",
   "slope-simulator",
   "collisions",
+  "trampoline",
   "generator",
   "induction",
   "circuit-builder",

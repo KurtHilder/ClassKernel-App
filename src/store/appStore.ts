@@ -39,7 +39,8 @@ import { enterDock, enterFullscreen, restoreWindow } from "../lib/teachingWindow
 import { setTimeZone } from "../lib/time";
 import { applyRenames, describeRenames, shortenCodes } from "../lib/behaviourCodes";
 import { DEFAULT_NOTE_SECTIONS, Note, NoteKind, renameSectionInNotes } from "../lib/notes";
-import { DASHBOARDS_ID } from "../plugins/registry";
+import { DASHBOARDS_ID, pluginById } from "../plugins/registry";
+import * as switcher from "../lib/toolSwitch";
 import {
   Assessment,
   AssessmentQuestion,
@@ -225,6 +226,15 @@ export interface AppState {
   lessonRunningSince: string | null;
   /** Id of the plugin the "plugin" view is showing (see src/plugins/registry.ts). */
   activePlugin: string | null;
+  /**
+   * The tools open in the background, in the order they were opened: each
+   * keeps its state until closed, like an app (see lib/toolSwitch.ts).
+   */
+  openTools: string[];
+  /** Most recently used first: open tool ids and "classroom", for Ctrl+Tab and closing. */
+  switchOrder: string[];
+  /** The classroom page under the tools: where "Back to the classroom" goes (never "plugin"). */
+  classroomView: View;
   /** The student the Dashboard's Student tab shows; null = the Class tab. */
   dashboardStudent: string | null;
   toast: Toast | null;
@@ -300,8 +310,14 @@ export interface AppState {
   /** Switch this computer's copy on or off (Settings → Data); off also removes it. */
   setKeepLocalCopy(on: boolean): Promise<void>;
   setView(view: View): void;
-  /** Open one of the enabled plugins full-pane. */
+  /** Open one of the enabled plugins full-pane (or bring it back to the front, as it was left). */
   openPlugin(id: string): void;
+  /** Close an open tool; if it was in front, go back to what was used before it. */
+  closeTool(id: string): void;
+  /** Back to the classroom page the teacher was on, leaving the tools open. */
+  goToClassroom(): void;
+  /** Ctrl+Tab: back to whatever was in front before (a tool or the classroom). */
+  switchBack(): void;
   /** Open the Dashboard on one student's tab (null = back to the Class tab). */
   openStudentDashboard(studentId: string | null): void;
   /** Enter or leave teaching mode; style defaults to the one chosen in Settings. */
@@ -461,6 +477,9 @@ export const useApp = create<AppState>((set, get) => {
   seatingLockedAt: null,
   lessonRunningSince: null,
   activePlugin: null,
+  openTools: [],
+  switchOrder: [switcher.CLASSROOM],
+  classroomView: "home",
   dashboardStudent: null,
   toast: null,
   dialog: null,
@@ -775,22 +794,62 @@ export const useApp = create<AppState>((set, get) => {
   },
 
   setView(view) {
-    // Leaving the plugin view closes the plugin, so its frame is torn down
-    // rather than kept alive in the background.
-    set({ view, sensitiveRevealed: false, ...(view === "plugin" ? {} : { activePlugin: null }) });
+    if (view === "plugin") {
+      set({ view, sensitiveRevealed: false });
+      return;
+    }
+    // A classroom page: any open tools stay open behind it (activePlugin only
+    // names the one in front), and it is where "Back to the classroom" goes.
+    set({
+      view,
+      classroomView: view,
+      activePlugin: null,
+      switchOrder: switcher.touch(get().switchOrder, switcher.CLASSROOM),
+      sensitiveRevealed: false,
+    });
   },
 
   openPlugin(id) {
-    set({ view: "plugin", activePlugin: id, sensitiveRevealed: false });
+    const { openTools, switchOrder } = get();
+    const { open, order, closed } = switcher.openTool(openTools, switchOrder, id);
+    set({ view: "plugin", activePlugin: id, openTools: open, switchOrder: order, sensitiveRevealed: false });
+    if (closed) {
+      const name = pluginById(closed)?.name ?? "A tool";
+      get().showToast(`${name} was closed: only ${switcher.MAX_OPEN_TOOLS} tools stay open at once`);
+    }
+  },
+  closeTool(id) {
+    const { openTools, switchOrder, view, activePlugin } = get();
+    if (!openTools.includes(id)) return;
+    const { open, order, next } = switcher.closeTool(openTools, switchOrder, id);
+    set({ openTools: open, switchOrder: order });
+    if (view === "plugin" && activePlugin === id) {
+      if (next === switcher.CLASSROOM) get().goToClassroom();
+      else get().openPlugin(next);
+    }
+  },
+  goToClassroom() {
+    get().setView(get().classroomView);
+  },
+  switchBack() {
+    const { view, activePlugin, switchOrder, openTools } = get();
+    const current = view === "plugin" && activePlugin ? activePlugin : switcher.CLASSROOM;
+    const to = switcher.previous(switchOrder, current, openTools);
+    if (!to) return;
+    if (to === switcher.CLASSROOM) get().goToClassroom();
+    else get().openPlugin(to);
   },
   openStudentDashboard(studentId) {
     // The dashboards are a plugin. Moving within them keeps the privacy
     // reveal; arriving from another screen re-arms it like any navigation.
     const { view, activePlugin } = get();
     const within = view === "plugin" && activePlugin === DASHBOARDS_ID;
+    const { open, order } = switcher.openTool(get().openTools, get().switchOrder, DASHBOARDS_ID);
     set({
       view: "plugin",
       activePlugin: DASHBOARDS_ID,
+      openTools: open,
+      switchOrder: order,
       dashboardStudent: studentId,
       ...(within ? {} : { sensitiveRevealed: false }),
     });

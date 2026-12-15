@@ -1,0 +1,48 @@
+/* The trampoline: the tall picture beside the graphs, the time controls and
+   the readouts under both.
+
+   The picture is 400 × 720 (5 : 9). Its column is as wide as lets the whole
+   board — picture, time controls and readouts — fit the window's height
+   (100svh less the header, the paddings, the time controls and the readouts:
+   about 250 px), but never more than 40 % of the board or less than 200 px.
+   The graphs take the rest of the width at the picture's height
+   (TrampolineView.tsx draws them to that shape). On a phone held upright they
+   go under it instead. */
+.sim-board.tr-board:not(.class-view) {
+  display: grid;
+  grid-template-columns: min(40%, max(200px, calc((100vh - 250px) * 5 / 9))) minmax(0, 1fr);
+  grid-template-columns: min(40%, max(200px, calc((100svh - 250px) * 5 / 9))) minmax(0, 1fr);
+  align-items: start;
+}
+.sim-board.tr-board:not(.class-view) > :not(.sim-canvas-box) { grid-column: 1 / -1; }
+
+@media (max-width: 600px) {
+  .sim-board.tr-board:not(.class-view) { grid-template-columns: minmax(0, 1fr); }
+  /* The picture, then the time controls and the readouts, then the graphs. */
+  .sim-board.tr-board:not(.class-view) > .tr-graph-box { order: 1; }
+  /* No taller than the screen leaves room for with the time controls. */
+  .sim-board.tr-board:not(.class-view) > .sim-canvas-box:first-child {
+    justify-self: center;
+    width: min(100%, max(200px, calc((100vh - 190px) * 5 / 9)));
+    width: min(100%, max(200px, calc((100svh - 190px) * 5 / 9)));
+  }
+}
+
+/* Shown to the class: the picture's column as wide as its height allows, the graphs the rest. */
+.sim-board.tr-board.class-view {
+  grid-template-columns: min(40%, calc((100vh - 240px) * 5 / 9)) minmax(0, 1fr);
+  grid-template-columns: min(40%, calc((100svh - 240px) * 5 / 9)) minmax(0, 1fr);
+}
+/* On a short screen (a phone held sideways) the site puts the bar of buttons in the page and
+   makes the paddings smaller (src/tools/simulations.css): about 170 px for everything under
+   the picture, with the time controls on one row (shared/time-controls.css). */
+@media (max-height: 500px) {
+  .sim-board.tr-board.class-view {
+    grid-template-columns: min(40%, calc((100vh - 170px) * 5 / 9)) minmax(0, 1fr);
+    grid-template-columns: min(40%, calc((100svh - 170px) * 5 / 9)) minmax(0, 1fr);
+  }
+}
+
+.trampoline .tr-letgo { flex: 1; justify-content: center; }
+
+/* The time controls under the picture and the graphs are shared/time-controls.css. */

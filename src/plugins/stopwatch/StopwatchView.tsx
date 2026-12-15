@@ -4,6 +4,7 @@ import { useStopwatch } from "./stopwatchStore";
 import "./stopwatch.css";
 import Icon from "../../components/Icon";
 import { modalOpen } from "../../components/Modal";
+import { useToolActive } from "../shared/toolActive";
 
 // A lab stopwatch with a seven-segment display: start, pause, lap and restart.
 // The time lives in a store, so it keeps running if the teacher leaves this
@@ -158,6 +159,8 @@ export default function StopwatchView() {
   const rows = lapRows(sw.laps);
   const lastLap = sw.laps.length ? sw.laps[sw.laps.length - 1] : 0;
   const rootRef = useRef<HTMLDivElement>(null);
+  // Open behind another screen (the desktop app keeps it running there), it leaves the keys alone.
+  const inFront = useToolActive();
 
   const toggle = sw.running ? pause : start;
   const startLabel = sw.running ? "Pause" : total > 0 ? "Resume" : "Start";
@@ -167,6 +170,7 @@ export default function StopwatchView() {
   // clicked a moment ago still has focus, and Space would press it too, so that
   // press is cancelled: Space always means start / pause.
   useEffect(() => {
+    if (!inFront) return;
     const typing = (e: KeyboardEvent) =>
       !!(e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable='true']");
     const onKeyDown = (e: KeyboardEvent) => {
@@ -188,7 +192,7 @@ export default function StopwatchView() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
     };
-  }, [toggle, lap, restart]);
+  }, [toggle, lap, restart, inFront]);
 
   const toggleFullscreen = () => {
     const el = rootRef.current;
