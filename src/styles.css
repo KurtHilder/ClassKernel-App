@@ -736,7 +736,7 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
 
 /* The room designer fills the page: its toolbar and the Add column hold
    still, and the room scrolls and zooms in its own view below them. */
-.main-pane:has(> .layout-designer) { display: flex; flex-direction: column; overflow: hidden; }
+.main-pane:has(> .classroom-pane:not([hidden]) > .layout-designer) { display: flex; flex-direction: column; overflow: hidden; }
 .settings-body:has(> .layout-designer) { display: flex; flex-direction: column; }
 .layout-designer { flex: 1; min-height: 360px; display: flex; flex-direction: column; gap: 8px; }
 .layout-toolbar { flex: none; display: flex; flex-direction: column; gap: 6px; }
@@ -1032,7 +1032,7 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
 /* ---------- settings ---------- */
 /* The tabs hold still at the top; only the open tab scrolls, under them, with
    its scrollbar at the page's edge. */
-.main-pane:has(> .settings-view) { display: flex; flex-direction: column; overflow: hidden; }
+.main-pane:has(> .classroom-pane:not([hidden]) > .settings-view) { display: flex; flex-direction: column; overflow: hidden; }
 .settings-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .settings-head { flex: none; }
 .settings-head .md-tabs { margin-bottom: 16px; }
@@ -1142,7 +1142,7 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
 /* ---------- marking screens: the page holds still, only the students scroll ----------
    The title, stat chips and the grid's heading rows stay at the top, the
    average rows at the bottom. The read-only marks pages use the same layout. */
-.main-pane:has(> .marking-view) { display: flex; flex-direction: column; overflow: hidden; }
+.main-pane:has(> .classroom-pane:not([hidden]) > .marking-view) { display: flex; flex-direction: column; overflow: hidden; }
 .marking-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .marking-view > * { flex-shrink: 0; }
 .marking-view > .mark-grid-wrap, .marking-view > .quick-mark-list { flex: 1 1 auto; min-height: 0; overflow: auto; }
@@ -1198,13 +1198,19 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
 .tool-text b { font-weight: 500; font-size: 15px; }
 .tool-text .muted { font-size: 13px; line-height: 18px; }
 
+/* The classroom page and each open tool (App.tsx): only the one in front is
+   shown; the others stay open, hidden, as they were left. Laid out as if each
+   page were the pane's own child. */
+.classroom-pane, .tool-pane { display: contents; }
+.classroom-pane[hidden], .tool-pane[hidden] { display: none; }
+
 /* A plugin fills the pane and decides how to use it. */
 .plugin-view { display: flex; flex-direction: column; height: 100%; }
 /* Anything above it in the pane (the demo banner) takes its height off the
    plugin rather than pushing it off the bottom. Without :has() the plugin is
    simply the full pane height, which only over-runs while the banner shows. */
-.main-pane:has(.plugin-view) { display: flex; flex-direction: column; }
-.main-pane:has(.plugin-view) .plugin-view { flex: 1; min-height: 0; height: auto; }
+.main-pane:has(> .plugin-view, > .tool-pane:not([hidden])) { display: flex; flex-direction: column; }
+.main-pane:has(> .plugin-view, > .tool-pane:not([hidden])) .plugin-view { flex: 1; min-height: 0; height: auto; }
 .plugin-body { flex: 1; min-height: 0; }
 .plugin-loading { display: grid; place-items: center; height: 100%; }
 /* In a narrow window a tool's two columns stack (each tool's own .css); here
@@ -1338,7 +1344,7 @@ button.send-status.icon-only { padding: 0; width: 32px; justify-content: center;
 @media screen {
   body:has(.mini-stack > *) { --mini-clear: 124px; }
   body:has(.mini-stack > * + *) { --mini-clear: 238px; }
-  body:has(.mini-stack > *) .main-pane:not(:has(> .layout-designer, > .settings-view, > .marking-view, .plugin-view)),
+  body:has(.mini-stack > *) .main-pane:not(:has(> .classroom-pane:not([hidden]) > :is(.layout-designer, .settings-view, .marking-view), > .plugin-view, > .tool-pane:not([hidden]))),
   body:has(.mini-stack > *) .settings-body:not(:has(> .layout-designer)) { padding-bottom: calc(20px + var(--mini-clear)); }
 }
 /* Teaching mode: End lesson is at the bottom of a right-hand bar, or the right
@@ -1757,4 +1763,97 @@ button.formf-tick.on { background: var(--md-primary); border-color: var(--md-pri
   .formf-pages { padding: 0; overflow: visible; display: block; }
   .formf-page { box-shadow: none; margin: 0; break-after: page; }
   .formf-page:last-child { break-after: auto; }
+}
+
+/* ---------- switching between the classroom and the open tools ----------
+   The switcher in the top bar (AppSwitcher.tsx), the dot beside an open tool
+   in the navigation drawer, and the list of every tool (ToolLauncher.tsx). */
+/* The title gives way first (its tool is named in the switcher too). */
+.top-bar.with-switcher .top-bar-title { flex: 0 1000 auto; min-width: 48px; }
+.app-switcher {
+  display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto;
+  margin-left: 12px; padding: 4px; border-radius: 24px;
+  background: var(--md-surface-container); overflow-x: auto; scrollbar-width: none;
+}
+.app-switcher::-webkit-scrollbar { display: none; }
+.switch-chip {
+  display: inline-flex; align-items: center; flex: none; height: 40px; border-radius: 20px;
+  background: transparent; color: var(--md-on-surface-variant);
+  border: none; font-size: 14px; font-weight: 500; white-space: nowrap;
+}
+.switch-chip:hover, .switch-chip.tool:hover { background: color-mix(in srgb, var(--md-on-surface-variant) 8%, transparent); }
+.switch-chip.active, .switch-chip.active:hover { background: var(--nav-indicator); color: var(--on-nav-indicator); }
+button.switch-chip { gap: 8px; min-height: 40px; padding: 0 14px 0 10px; }
+.switch-chip-detail { font-weight: 400; opacity: 0.8; }
+.switch-chip-detail::before { content: "· "; }
+.switch-chip.tool { padding: 0; }
+.switch-chip-open {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; min-height: 40px; padding: 0 4px 0 10px;
+  background: none; border: none; border-radius: 20px 0 0 20px; color: inherit; font: inherit;
+}
+.switch-chip-open .switch-chip-label { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.switch-chip-close {
+  display: grid; place-items: center; width: 32px; height: 32px; min-height: 32px; margin-right: 4px; padding: 0;
+  background: none; border: none; border-radius: 50%; color: inherit; opacity: 0.75;
+}
+.switch-chip-close:hover { opacity: 1; background: color-mix(in srgb, currentColor 12%, transparent); }
+.switch-add { flex: none; width: 40px; height: 40px; }
+/* Less room: the tools in the background by their icons alone (named in their
+   tooltips), the classroom without the page's name. */
+@media (max-width: 1280px) {
+  .switch-chip.tool:not(.active) .switch-chip-label { display: none; }
+  .switch-chip.tool:not(.active) .switch-chip-open { padding-right: 2px; }
+  .switch-chip-open .switch-chip-label { max-width: 120px; }
+  /* The Explanations switch as its round button. */
+  .top-bar.with-switcher .explain-switch { width: 40px; padding: 0; justify-content: center; }
+  .top-bar.with-switcher .explain-switch :is(.explain-switch-word, .explain-switch-track) { display: none; }
+  .top-bar.with-switcher .explain-switch[aria-checked="true"] { background: var(--md-primary); border-color: var(--md-primary); color: var(--md-on-primary); }
+}
+@media (max-width: 1100px) {
+  .switch-chip-detail { display: none; }
+  /* The switcher names where you are: the title makes room for it. */
+  .top-bar.with-switcher .top-bar-title { display: none; }
+}
+@media (max-width: 1000px) {
+  .switch-chip.tool.active .switch-chip-label { display: none; }
+}
+
+.nav-item.running .nav-indicator::after {
+  content: ""; position: absolute; right: 2px; top: 50%; width: 6px; height: 6px; margin-top: -3px;
+  border-radius: 50%; background: var(--md-primary);
+}
+.nav-rail.expanded .nav-item.running::after {
+  content: ""; margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--md-primary);
+}
+.nav-rail.expanded .nav-item.running .nav-indicator::after { display: none; }
+
+.modal.tool-launcher { width: min(94vw, 960px); max-width: min(94vw, 960px); max-height: 88vh; display: flex; flex-direction: column; }
+.launcher-search {
+  display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 28px;
+  background: var(--md-surface-container-high); color: var(--md-on-surface-variant);
+}
+.modal .launcher-search input { flex: 1; border: none; background: transparent; min-height: 48px; font-size: 16px; outline: none; }
+.launcher-groups { flex: 1; min-height: 0; overflow-y: auto; margin-top: 12px; padding-right: 4px; }
+.launcher-group h3 { margin: 12px 0 8px; font-size: 14px; font-weight: 500; color: var(--text-dim); }
+.launcher-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.launcher-tool {
+  display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 56px; padding: 8px 12px;
+  background: var(--md-surface-container-low); border: none; border-radius: var(--md-shape-m);
+  text-align: left; font-size: 14px; font-weight: 500; color: var(--text);
+}
+.launcher-tool:hover { background: var(--md-surface-container-high); }
+.launcher-icon {
+  width: 40px; height: 40px; flex: none; border-radius: var(--md-shape-m); display: grid; place-items: center;
+  background: var(--md-tertiary-container); color: var(--md-on-tertiary-container);
+}
+.launcher-name { flex: 1; min-width: 0; }
+.launcher-tool.off .launcher-icon { background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); }
+.launcher-badge {
+  flex: none; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 500;
+  background: var(--md-surface-container-highest); color: var(--md-on-surface-variant);
+}
+.launcher-badge.running { background: var(--nav-indicator); color: var(--on-nav-indicator); }
+.tool-card .tool-running {
+  margin-left: auto; flex: none; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 500;
+  background: var(--nav-indicator); color: var(--on-nav-indicator);
 }

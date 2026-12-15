@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useState } from "react";
+import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { sendBeforeClosing, sendWhileHidden, useApp, useAppPick } from "./store/appStore";
 import { isTauri } from "./lib/fs";
 import { checkForUpdate, readCheckAtLaunch } from "./lib/updates";
@@ -15,7 +15,10 @@ import TeachingStrip from "./components/TeachingStrip";
 import BehaviourLogView from "./components/BehaviourLogView";
 import AssessmentsView from "./components/marks/AssessmentsView";
 import ClassNotesView from "./components/ClassNotesView";
-import PluginView from "./components/PluginView";
+import { ToolDeck } from "./components/PluginView";
+import ToolLauncher from "./components/ToolLauncher";
+import { useExplanations } from "./plugins/shared/explanations";
+import { modalOpen } from "./components/Modal";
 import SettingsView from "./components/settings/SettingsView";
 import StudentNotesView from "./components/notes/StudentNotesView";
 import WaitingForFolder from "./components/WaitingForFolder";
@@ -34,18 +37,22 @@ function readNavExpanded(): boolean {
 }
 
 export default function App() {
-  const { booted, dataDir, currentClass, view, demoMode, focusMode, focusStyle, setFocusMode, boot, folderStatus } = useAppPick(
-    "booted",
-    "dataDir",
-    "currentClass",
-    "view",
-    "demoMode",
-    "focusMode",
-    "focusStyle",
-    "setFocusMode",
-    "boot",
-    "folderStatus",
-  );
+  const { booted, dataDir, currentClass, view, classroomView, activePlugin, demoMode, focusMode, focusStyle, setFocusMode, boot, folderStatus } =
+    useAppPick(
+      "booted",
+      "dataDir",
+      "currentClass",
+      "view",
+      "classroomView",
+      "activePlugin",
+      "demoMode",
+      "focusMode",
+      "focusStyle",
+      "setFocusMode",
+      "boot",
+      "folderStatus",
+    );
+  const explain = useExplanations((e) => e.shown);
   // The open class's colour underlines the top app bar on its own pages (not
   // Home, Settings or the plugins, which aren't about one class).
   const classPage = view !== "home" && view !== "settings" && view !== "plugin";
@@ -134,6 +141,34 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [focusMode, setFocusMode]);
 
+  // Ctrl+Tab, like Alt+Tab between apps: back to whatever was in front before
+  // (the classroom page or an open tool), each just as it was left.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Tab" || !e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
+      const app = useApp.getState();
+      if (app.focusMode || app.dialog || modalOpen()) return;
+      e.preventDefault();
+      app.switchBack();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // The classroom page and each tool share the pane's scroll bar: switching
+  // between them, each gets its own place back. A new classroom page starts at the top.
+  const pane = useRef<HTMLElement>(null);
+  const scrollAt = useRef(new Map<string, number>());
+  const front = view === "plugin" ? `tool:${activePlugin}` : `page:${classroomView}`;
+  const frontRef = useRef(front);
+  const lastFront = useRef(front);
+  frontRef.current = front;
+  useLayoutEffect(() => {
+    const switched = front.startsWith("tool:") || lastFront.current.startsWith("tool:");
+    lastFront.current = front;
+    if (pane.current) pane.current.scrollTop = switched ? (scrollAt.current.get(front) ?? 0) : 0;
+  }, [front]);
+
   // Whole-app display scale for large touch panels. `zoom` scales layout,
   // inline px styles and SVG coherently, which a root font-size change can't
   // do with this all-px stylesheet.
@@ -152,52 +187,63 @@ export default function App() {
 
   // Teaching mode: just the live-lesson seating view, no sidebar or chrome, so
   // it can sit beside notes/slides. LessonView renders its own compact bar;
-  // the strip is the narrow table list docked to a screen edge.
-  if (focusMode && currentClass) {
-    return (
-      <div className={`focus-shell ${focusStyle === "strip" ? "strip-mode" : ""}`}>
-        {focusStyle === "strip" ? <TeachingStrip /> : <LessonView />}
-        <CopyChip />
-        <Overlays />
-      </div>
-    );
-  }
+  // the strip is the narrow table list docked to a screen edge. The app stays
+  // underneath, hidden, so the open tools are just as they were afterwards.
+  const teaching = focusMode && !!currentClass;
+  const onTool = view === "plugin";
 
   return (
-    <div className="app-shell">
-      <NavRail expanded={navExpanded} onToggle={toggleNav} />
-      <div className="app-body" style={classColour ? ({ "--class-colour": classColour } as CSSProperties) : undefined}>
-        <TopAppBar />
-        <main className="main-pane">
-          {demoMode && (
-            <div className="demo-banner">
-              Demo mode — running in a browser without the desktop backend; data lives in memory only.
+    <>
+      {teaching && (
+        <div className={`focus-shell ${focusStyle === "strip" ? "strip-mode" : ""}`}>
+          {focusStyle === "strip" ? <TeachingStrip /> : <LessonView />}
+          <CopyChip />
+        </div>
+      )}
+      <div className={`app-shell ${explain ? "" : "no-explain"}`} style={teaching ? { display: "none" } : undefined}>
+        <NavRail expanded={navExpanded} onToggle={toggleNav} />
+        <div className="app-body" style={classColour ? ({ "--class-colour": classColour } as CSSProperties) : undefined}>
+          <TopAppBar />
+          <main
+            ref={pane}
+            className="main-pane"
+            onScroll={(e) => scrollAt.current.set(frontRef.current, e.currentTarget.scrollTop)}
+          >
+            {demoMode && (
+              <div className="demo-banner">
+                Demo mode — running in a browser without the desktop backend; data lives in memory only.
+              </div>
+            )}
+            <FolderBanner />
+            {/* The classroom page stays open under the tools, as it was left (a
+                test's marks half entered, the seating plan chosen). */}
+            <div className="classroom-pane" hidden={onTool}>
+              {teaching ? null : !currentClass && classroomView !== "settings" && classroomView !== "home" ? (
+                <EmptyState icon="group" title="No class selected">
+                  Pick a class from the menu at the top right, or create one there.
+                </EmptyState>
+              ) : (
+                <>
+                  {classroomView === "home" && <HomeView />}
+                  {classroomView === "roster" && <RosterView />}
+                  {classroomView === "attendance" && <AttendanceView />}
+                  {classroomView === "layout" && <LayoutDesigner />}
+                  {classroomView === "seating" && <SeatingView />}
+                  {classroomView === "lesson" && <LessonView />}
+                  {classroomView === "behaviourLog" && <BehaviourLogView />}
+                  {classroomView === "assessments" && <AssessmentsView />}
+                  {classroomView === "notes" && <StudentNotesView />}
+                  {classroomView === "classInfo" && <ClassNotesView />}
+                  {classroomView === "settings" && <SettingsView />}
+                </>
+              )}
             </div>
-          )}
-          <FolderBanner />
-          {!currentClass && view !== "settings" && view !== "home" && view !== "plugin" ? (
-            <EmptyState icon="group" title="No class selected">
-              Pick a class from the menu at the top right, or create one there.
-            </EmptyState>
-          ) : (
-            <>
-              {view === "home" && <HomeView />}
-              {view === "roster" && <RosterView />}
-              {view === "attendance" && <AttendanceView />}
-              {view === "layout" && <LayoutDesigner />}
-              {view === "seating" && <SeatingView />}
-              {view === "lesson" && <LessonView />}
-              {view === "behaviourLog" && <BehaviourLogView />}
-              {view === "assessments" && <AssessmentsView />}
-              {view === "notes" && <StudentNotesView />}
-              {view === "classInfo" && <ClassNotesView />}
-              {view === "plugin" && <PluginView />}
-              {view === "settings" && <SettingsView />}
-            </>
-          )}
-        </main>
+            <ToolDeck hidden={teaching} />
+          </main>
+        </div>
       </div>
+      <ToolLauncher />
       <Overlays />
-    </div>
+    </>
   );
 }

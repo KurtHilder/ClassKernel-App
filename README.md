@@ -14,7 +14,7 @@ a folder for your data — ideally inside OneDrive or Google Drive, so it's back
 
 Once installed, it updates itself when you ask: **Settings → General → Updates → Check for updates**.
 
-The teaching tools (timer, clock, graph makers, block on a slope, collisions, generator, electromagnetic induction, circuit builder, photoelectric effect, reaction rates, galvanic and electrolytic cells, periodic table…) also open in any browser, with nothing
+The teaching tools (timer, clock, graph makers, block on a slope, collisions, trampoline, generator, electromagnetic induction, circuit builder, photoelectric effect, reaction rates, galvanic and electrolytic cells, periodic table…) also open in any browser, with nothing
 to install, grouped under Classroom, Assessment tools, Physics and Chemistry: **[ClassKernel tools](https://j4ckr4bbit.github.io/ClassKernel/)**.
 
 ## What it does
@@ -37,7 +37,11 @@ to show fewer animations, the seat shuffle and the student picker calm down too.
 **navy-and-gold** colour scheme (St Benedict's College's colours) are chosen on each computer; printing is always in
 the light colours.
 
-**Optional tools**, off until switched on in Settings → Tools:
+**Optional tools**, off until switched on in Settings → Tools (or opened from the **Tools** list on the navigation
+rail, which switches one on). An open tool keeps running, just as you left it, while you go back to the classroom or
+on to another tool: the **switcher** in the top bar brings back the classroom page you were on or any open tool, and
+**Ctrl+Tab** flicks between the last two, like switching apps. In the simulations, **Explanations** in the top bar
+shows or hides the notes under the settings.
 
 | Tool | |
 | --- | --- |
@@ -51,6 +55,7 @@ the light colours.
 | **Motion graph builder** | x–t, v–t and a–t graphs from one journey, so they always agree. |
 | **Block on a slope** | An inclined-plane question run: the block stays put or slides as Fnet = ma says, with its free-body diagrams to scale, a v–t graph and the memo; a hanging mass over a pulley, tilt until it slips, cut the string. |
 | **Collisions and impulse** | Two trolleys collide (stick, bounce, or a spring pushes them apart): momentum and Eₖ before and after, v–t, p–t and F–t graphs with the impulse shaded, and the memo; compare at double the contact time. |
+| **Trampoline and teddy** | A child bouncing on a trampoline lets go of a teddy, above the head or at the chest: free fall, the teddy's bounce, x–t, v–t and a–t graphs of both, and the memo; step it a millisecond at a time. |
 | **Generator** | An AC (slip rings) or DC (commutator) generator turned steadily or by hand on a crank, with Φ, ΔΦ/Δt and the emf drawn against time or the angle of rotation as it turns; compare at half speed. |
 | **Electromagnetic induction** | A magnet pushed into and pulled out of a coil with a centre-zero galvanometer and Lenz's induced poles; a magnet dropped through 200-, 400- and 800-turn coils with the emf–time trace, three trials per coil and the peak emf against N; two coils on an iron ring with a switch or AC. |
 | **Circuit builder** | Exam-style circuits (IEC symbols) built on a grid and run: the meters read, the lamps glow with their power, the current moves; saved as a 300 dpi PNG for a paper. |

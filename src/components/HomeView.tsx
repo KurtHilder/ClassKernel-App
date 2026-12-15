@@ -5,6 +5,7 @@ import { gradeLabel } from "../lib/format";
 import { PLUGINS, enabledPlugins } from "../plugins/registry";
 import NewClassModal from "./NewClassModal";
 import Icon from "./Icon";
+import { openToolLauncher } from "./ToolLauncher";
 
 /** Up to two letters for a class's avatar: "7B-Science" → "7B", "Grade 10 Physics" → "G1". */
 function initials(name: string): string {
@@ -24,7 +25,7 @@ function initials(name: string): string {
  * expanded navigation drawer, never among the class's own pages.
  */
 export default function HomeView() {
-  const { classes, currentClass, openClass, setView, createClass, userPrefs, openPlugin } = useAppPick(
+  const { classes, currentClass, openClass, setView, createClass, userPrefs, openPlugin, openTools } = useAppPick(
     "classes",
     "currentClass",
     "openClass",
@@ -32,6 +33,7 @@ export default function HomeView() {
     "createClass",
     "userPrefs",
     "openPlugin",
+    "openTools",
   );
   const [showNew, setShowNew] = useState(false);
   const active = classes.filter((c) => !c.archived);
@@ -100,11 +102,16 @@ export default function HomeView() {
         <>
           <div className="home-section">
             <h2>Tools</h2>
+            <div className="spacer" />
+            <button className="tonal" onClick={openToolLauncher}>
+              <Icon name="apps" size={20} /> All tools
+            </button>
           </div>
           {tools.length === 0 ? (
             <div className="panel muted">
               Extra tools — the test timer, a clock, a stopwatch, graph makers, class and student dashboards, parent
-              reports and more — ship with the app but stay switched off. Turn on the ones you want under <b>Settings → Tools</b> and they appear here.
+              reports, the simulations and more — ship with the app but stay switched off. Open any of them from <b>All tools</b>
+              (or the <b>Tools</b> button on the left), or turn on the ones you want under <b>Settings → Tools</b> and they appear here.
             </div>
           ) : (
             <div className="home-grid">
@@ -117,6 +124,7 @@ export default function HomeView() {
                     <b>{p.name}</b>
                     <span className="muted">{p.tagline}</span>
                   </span>
+                  {openTools.includes(p.id) && <span className="tool-running">Open</span>}
                 </button>
               ))}
             </div>

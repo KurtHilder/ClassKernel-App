@@ -57,8 +57,11 @@ Conventions worth keeping to:
 - **Styles of your own go in a `.css` beside the view**, imported from it
   (`import "./clock.css"`). Vite puts it in the plugin's chunk, so it costs
   nothing until the plugin is opened. Prefix the class names with the plugin's.
-- **State that must outlive the screen goes in a store.** A plugin's view
-  unmounts when the teacher goes elsewhere, taking its `useState` with it. The
+- **State that must outlive the tool goes in a store.** In the desktop app an
+  open tool stays mounted, hidden, while the teacher is on the classroom pages
+  or another tool (`src/lib/toolSwitch.ts`), so its `useState` is kept until
+  the tool is closed from the switcher, or the app closes. On the tools website
+  a tool unmounts when the teacher goes back to the front page. The
   test timer and the stopwatch keep theirs in a small zustand store in their own
   folder (`timerStore.ts`, `stopwatchStore.ts`), so a countdown or a timing
   carries on in the background. Store timestamps rather than counting ticks —
@@ -104,13 +107,35 @@ const outcome = await savePluginFile({
 // outcome.message → "Saved to …", "Save cancelled", or the error
 ```
 
+- **Keys on the whole window are for the tool in front only.** A hidden tool is
+  still mounted, so a `keydown` listener on `window` would still hear the keys
+  pressed on the Lesson page or in another tool. Check `useToolActive()` (from
+  `shared/toolActive.ts`) first, as the stopwatch, the circuit builder, the quiz
+  and the step keys (`useStepKeys`) do. Listeners that only run while the tool
+  is shown to the class need nothing: the class view covers the switcher.
+- **Measure your box again on a `resize`.** A hidden tool's box has no size; when
+  it comes back to the front, the app sends `resize` so a canvas sized to its
+  box can measure again (a `ResizeObserver` sees the change by itself).
+- **Explain the settings in grey notes** (`<p className="muted sim-note">`, or
+  the tool's own note class) under the setting they explain, and add the tool's
+  id to `EXPLAINED_TOOLS` in `shared/explanations.tsx`: the top bar's
+  **Explanations** switch then hides them for a teacher who knows the tool. A
+  note that reports something the teacher did needs an exception in
+  `shared/explanations.css`. A simulation laid out like the others (two columns,
+  a memo, **Show to class**) also gets its classes added to
+  `shared/simulations.css`, so its pictures fit the window.
+
 ## What the app does around your view
 
 - **Lazy loading** with a "Loading …" fallback while the chunk arrives.
 - **An error boundary** per plugin: a crash shows a message inside the pane
   instead of blanking the app mid-lesson.
-- **The top app bar** — a back arrow to Home and the tool's name, with the
-  class menu on the right. A tool that works on the open class reads it from
+- **Keeping it open** in the background, hidden, until it is closed from the
+  switcher in the top bar (see above).
+- **The top app bar** — a back arrow to the classroom page the teacher came
+  from, the tool's name, the switcher between the classroom and the open
+  tools, the **Explanations** switch for a simulation, and the class menu on
+  the right. A tool that works on the open class reads it from
   the store and follows that menu; it doesn't need a class picker of its own.
   Your component gets the rest of the pane; it is laid out with `height: 100%`
   available, so a two-column tool can fill it.
@@ -128,9 +153,15 @@ const outcome = await savePluginFile({
 | `shared/canvas.ts` | Sizing a canvas to its box, the print canvas, lines, arrows, text with subscripts, and a seeded random-number generator — for the simulations (collisions, photoelectric effect, reaction rates). |
 | `shared/graph.ts` | Graph axes the way a paper draws them (arrows, the x-axis through zero, labels with units) and plotting on them. |
 | `shared/SimControls.tsx` | The simulations' number fields (decimal comma, optional slider) and memo layout; styles and the shared two-pane layout in `shared/sim-controls.css`. |
+| `shared/TimeControls.tsx`, `shared/timeSteps.ts` | The time under a simulation's pictures, to choose a moment (a step back, a slider, a step on, the step size; the ← and → keys) and the step arithmetic — for the collisions, the magnet drop and the trampoline (styles in `shared/time-controls.css`). |
+| `shared/toolActive.ts` | Whether a tool is the one in front (`useToolActive`): a hidden tool leaves the window's keys alone. |
+| `shared/explanations.tsx` | The **Explanations** switch and the list of simulations it applies to (`shared/explanations.css` hides the notes). |
+| `shared/simulations.css` | How the simulations fit each screen: each picture no taller than the window, the readings big enough for the back of the room. |
 | `shared/tool-layout.css` | The two-pane layout the graph tools and the noise meter share: controls left, sheet right. |
 | `src/components/TimerMini.tsx` | The test timer's corner pop-up — the one plugin with a piece outside the plugin pane. |
-| `src/components/PluginView.tsx` | Lazy loading, the error boundary, the chrome. |
+| `src/components/PluginView.tsx` | Lazy loading, the error boundary, and the deck of open tools (`ToolDeck`). |
+| `src/components/AppSwitcher.tsx`, `src/lib/toolSwitch.ts` | The switcher in the top bar, and which tools are open, in what order (Ctrl+Tab, closing the one used longest ago). |
+| `src/components/ToolLauncher.tsx` | The **Tools** list of every tool, from the navigation rail, Home and the switcher's **+**. |
 | `src/components/settings/PluginSettings.tsx` | The Tools tab in Settings, where they are switched on. |
 | `src/components/HomeView.tsx` | The Tools section listing the enabled ones. |
 | `settings.csv` (`plugins_enabled`) | The teacher's choice, as a `;`-separated list of ids. |

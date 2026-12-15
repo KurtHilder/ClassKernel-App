@@ -122,12 +122,13 @@ test("lesson: discarding a batch selection can be undone", async ({ page }) => {
 test("teaching mode: the room plan and the side panel, and back", async ({ page }) => {
   await nav(page, "Lesson");
   await page.getByRole("button", { name: "Teaching mode" }).click();
-  await expect(page.locator(".nav-rail")).toHaveCount(0);
+  // The app stays open underneath, hidden, so the open tools are as they were afterwards.
+  await expect(page.locator(".nav-rail")).toBeHidden();
   await page.getByRole("button", { name: "Exit teaching mode" }).click();
   await expect(page.locator(".nav-rail")).toBeVisible();
 
   await page.getByRole("button", { name: "Side panel" }).click();
-  await expect(page.locator(".nav-rail")).toHaveCount(0);
+  await expect(page.locator(".nav-rail")).toBeHidden();
   // The side panel's footer flips between Start and End lesson too.
   await page.locator(".strip-foot").getByRole("button", { name: "Start lesson" }).click();
   await expect(page.locator(".strip-foot").getByRole("button", { name: "End lesson" })).toBeVisible();
@@ -191,7 +192,7 @@ test("teaching mode: Escape closes a seat's pop-up first, then leaves", async ({
   await expect(popover).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(popover).toHaveCount(0);
-  await expect(page.locator(".nav-rail")).toHaveCount(0);
+  await expect(page.locator(".nav-rail")).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(page.locator(".nav-rail")).toBeVisible();
 });

@@ -1,5 +1,6 @@
-import { Fragment, useMemo, useState } from "react";
-import { useAppPick } from "../../store/appStore";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { create } from "zustand";
+import { useApp, useAppPick } from "../../store/appStore";
 import RosterView from "../RosterView";
 import LayoutDesigner from "../LayoutDesigner";
 import ExportView from "../ExportView";
@@ -11,7 +12,7 @@ import AssessmentSettings from "./AssessmentSettings";
 import PluginSettings from "./PluginSettings";
 import SeatingRulesEditor from "./SeatingRulesEditor";
 
-type SettingsTab = "general" | "students" | "layout" | "seating" | "assessments" | "tools" | "export" | "behaviour" | "teaching";
+export type SettingsTab = "general" | "students" | "layout" | "seating" | "assessments" | "tools" | "export" | "behaviour" | "teaching";
 
 // App-wide tabs first, then the ones that belong to the class chosen in the
 // app bar, so it is clear which settings follow the class and which don't.
@@ -27,10 +28,25 @@ const TABS: Array<{ id: SettingsTab; label: string; icon: IconName; perClass: bo
   { id: "seating", label: "Seating rules", icon: "rule", perClass: true },
 ];
 
+const useSettingsTabRequest = create<{ tab: SettingsTab | null }>(() => ({ tab: null }));
+
+/** Open Settings on one tab (the tools list's "Switch tools on or off"). */
+export function openSettingsTab(tab: SettingsTab) {
+  useSettingsTabRequest.setState({ tab });
+  useApp.getState().setView("settings");
+}
+
 export default function SettingsView() {
   const { classes, currentClass } = useAppPick("classes", "currentClass");
   const active = useMemo(() => classes.filter((c) => !c.archived), [classes]);
   const [tab, setTab] = useState<SettingsTab>("general");
+  // Asked to show one tab (openSettingsTab): it does, even if Settings was already open.
+  const asked = useSettingsTabRequest((r) => r.tab);
+  useEffect(() => {
+    if (!asked) return;
+    setTab(asked);
+    useSettingsTabRequest.setState({ tab: null });
+  }, [asked]);
   const perClass = TABS.find((t) => t.id === tab)?.perClass;
 
   // The tabs stay put; only the open tab's page scrolls, under them.

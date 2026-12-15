@@ -42,6 +42,7 @@ import { PRESETS, brightestLamp, presetById } from "./presets";
 import { PartReading, SHORT_CURRENT, cellFigures, filamentResistance, meterValue, solve } from "./solve";
 import { Mode, Tool, useCircuit } from "./circuitStore";
 import "./circuit-builder.css";
+import { useToolActive } from "../shared/toolActive";
 
 /** Millimetres per grid step in the saved picture: a lamp comes out about 9 mm across, as on a printed paper. */
 const PRINT_GRID_MM = 9;
@@ -518,8 +519,11 @@ export default function CircuitBuilder() {
   const classViewRef = useRef(classView);
   classViewRef.current = classView;
 
-  // Keyboard: undo and redo, delete, rotate, Escape.
+  // Keyboard: undo and redo, delete, rotate, Escape (only while it is in front:
+  // the desktop app keeps it open behind other screens).
+  const inFront = useToolActive();
   useEffect(() => {
+    if (!inFront) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.closest("input, textarea, select, [contenteditable='true']") || t.isContentEditable)) return;
@@ -546,7 +550,7 @@ export default function CircuitBuilder() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [deleteSelection, rotateSelection]);
+  }, [deleteSelection, rotateSelection, inFront]);
 
   // The class view owns the screen; Escape (or ✕) hands it back.
   const openClassView = () => {
