@@ -6,6 +6,7 @@ import RosterSheetTools from "../RosterSheetTools";
 import Segmented from "../Segmented";
 import DataSettings from "./DataSettings";
 import UpdatesPanel from "./UpdatesPanel";
+import { openShortcuts } from "../ShortcutsDialog";
 import { useTheme } from "../../store/theme";
 import { Palette, ThemeChoice } from "../../lib/theme";
 
@@ -20,7 +21,7 @@ const PALETTE_OPTIONS: Array<{ value: Palette; label: string }> = [
   { value: "navy", label: "Navy and gold" },
 ];
 
-/** Settings › General: privacy, display size and colours, the spreadsheet import, time zone, parent reports and data. */
+/** Settings › General: privacy, display size and colours, the keyboard shortcuts, the spreadsheet import, time zone, parent reports and data. */
 export default function GeneralTab() {
   const { userPrefs, setUserPrefs } = useAppPick("userPrefs", "setUserPrefs");
   const themeChoice = useTheme((t) => t.choice);
@@ -125,6 +126,17 @@ export default function GeneralTab() {
             onChange={setPalette}
           />
         </div>
+      </div>
+
+      <div className="panel">
+        <h3>Keyboard shortcuts</h3>
+        <p className="muted lead">
+          Keys for what you do most: <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>Alt</kbd>+<kbd>9</kbd> for the pages,{" "}
+          <kbd>Ctrl</kbd>+<kbd>K</kbd> for the tools, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> back to the screen before, and single
+          letters on the Lesson and Attendance pages (<kbd>P</kbd> picks a student). <kbd>F1</kbd> lists them all, on any
+          screen.
+        </p>
+        <button onClick={openShortcuts}>Show the shortcuts</button>
       </div>
 
       <div className="panel">

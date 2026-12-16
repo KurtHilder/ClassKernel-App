@@ -19,6 +19,7 @@ saved as plain files in a folder you choose.
 9. [Teaching tools](user-guide/09-teaching-tools.md) — test timer, clock, stopwatch, graph paper, practical graphs, motion graphs, block on a slope, collisions and impulse, generator, electromagnetic induction, circuit builder, photoelectric effect and spectra, reaction rates, galvanic cell, electrolytic cell, chemistry reference, titration, noise meter
 10. [Settings](user-guide/10-settings.md) — every tab (General, Behaviour, Teaching mode, Assessments, Tools, Export, and the class's Students, Room layout and Seating rules), and the spreadsheet export
 11. [Your data and backups](user-guide/11-your-data.md) — where data lives, syncing, sending changes to Google Drive in batches, backups and restore, if Google Drive isn't ready, troubleshooting
+12. [Keyboard shortcuts](user-guide/12-keyboard-shortcuts.md) — every key: F1 for the list, Alt and a number for the pages, Ctrl+K for the tools, the register and the lesson from the keyboard, Space for the simulations, and undo
 
 ## Quick start
 

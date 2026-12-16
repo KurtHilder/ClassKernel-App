@@ -52,6 +52,7 @@ import {
 } from "./photons";
 import { SpectraMode, Tab, metalOf, usePhotons } from "./photonStore";
 import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "../shared/sim-controls.css";
 
 const PRINT_MM_PER_UNIT = 0.15;
@@ -375,7 +376,7 @@ export default function PhotoelectricView() {
   );
 
   const lightButton = (
-    <button className={lightOn ? "" : "primary"} onClick={() => setLightOn(!lightOn)}>
+    <button className={lightOn ? "" : "primary"} onClick={() => setLightOn(!lightOn)} {...SPACE_RUNS}>
       <Icon name={lightOn ? "pause" : "play_arrow"} size={20} /> {lightOn ? "Light off" : "Light on"}
     </button>
   );
@@ -615,7 +616,7 @@ export default function PhotoelectricView() {
           </div>
           <p className="muted sim-note">Or tap a level in the diagram: above the electron to excite it, below to make it fall and give out a photon.</p>
           <div className="row sim-row">
-            <button className={s.discharge ? "" : "primary"} onClick={() => s.setDischarge(!s.discharge)}>
+            <button className={s.discharge ? "" : "primary"} onClick={() => s.setDischarge(!s.discharge)} {...SPACE_RUNS}>
               <Icon name={s.discharge ? "pause" : "play_arrow"} size={20} /> {s.discharge ? "Stop the discharge" : "Run the discharge tube"}
             </button>
             <button onClick={s.clearSpectrum}>
@@ -744,7 +745,7 @@ export default function PhotoelectricView() {
       {classView && (
         <div className="sim-class-bar">
           {s.mode === "hydrogen" && (
-            <button className={s.discharge ? "" : "primary"} onClick={() => s.setDischarge(!s.discharge)}>
+            <button className={s.discharge ? "" : "primary"} onClick={() => s.setDischarge(!s.discharge)} {...SPACE_RUNS}>
               <Icon name={s.discharge ? "pause" : "play_arrow"} size={20} /> {s.discharge ? "Stop" : "Run the tube"}
             </button>
           )}

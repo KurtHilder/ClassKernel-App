@@ -15,6 +15,7 @@ import { GRAPH_H, GRAPH_W, GraphSize, SCENE_H, SCENE_W, drawGraphs, drawScene } 
 import { Positive, memo, n2 } from "./memo";
 import { useTrampoline } from "./trampolineStore";
 import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "../shared/sim-controls.css";
 import "./trampoline.css";
 
@@ -218,7 +219,7 @@ export default function TrampolineView() {
   );
 
   const runButton = (
-    <button className={running ? "" : "primary"} onClick={run}>
+    <button className={running ? "" : "primary"} onClick={run} {...SPACE_RUNS}>
       <Icon name={running ? "pause" : "play_arrow"} size={20} /> {running ? "Pause" : "Run"}
     </button>
   );

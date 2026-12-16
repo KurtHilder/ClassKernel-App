@@ -17,8 +17,9 @@ import AssessmentsView from "./components/marks/AssessmentsView";
 import ClassNotesView from "./components/ClassNotesView";
 import { ToolDeck } from "./components/PluginView";
 import ToolLauncher from "./components/ToolLauncher";
+import ShortcutsDialog from "./components/ShortcutsDialog";
+import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useExplanations } from "./plugins/shared/explanations";
-import { modalOpen } from "./components/Modal";
 import SettingsView from "./components/settings/SettingsView";
 import StudentNotesView from "./components/notes/StudentNotesView";
 import WaitingForFolder from "./components/WaitingForFolder";
@@ -141,21 +142,10 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [focusMode, setFocusMode]);
 
-  // Ctrl+Tab, like Alt+Tab between apps: back to whatever was in front before
-  // (the classroom page or an open tool), each just as it was left.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || !e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
-      const app = useApp.getState();
-      if (app.focusMode || app.dialog || modalOpen()) return;
-      // A tool shown to the class keeps the screen until Escape (or ✕) hands it back.
-      if (document.querySelector(".tool-pane:not([hidden]) .class-view")) return;
-      e.preventDefault();
-      app.switchBack();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // The keys that work on every screen: Ctrl+Tab back to whatever was in front
+  // before (the classroom page or an open tool, each just as it was left),
+  // Alt+1 to 9 for the pages, Ctrl+K for the tools, F1 for the list of them all.
+  useAppShortcuts();
 
   // The classroom page and each tool share the pane's scroll bar: switching
   // between them, each gets its own place back. A new classroom page starts at the top.
@@ -254,6 +244,7 @@ export default function App() {
         </div>
       </div>
       <ToolLauncher />
+      <ShortcutsDialog />
       <Overlays />
     </>
   );

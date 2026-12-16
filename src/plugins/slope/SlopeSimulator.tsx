@@ -27,6 +27,7 @@ import { memo, subscriptRuns } from "./memo";
 import { G, clampStart, cutString, forces, slipAngle, stateText, step } from "./slope";
 import { Speed, useSlope } from "./slopeStore";
 import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "./slope.css";
 
 const SPEEDS: Array<{ value: Speed; label: string }> = [
@@ -350,7 +351,7 @@ export default function SlopeSimulator() {
   const muSWarn = !p.frictionless && p.muK > p.muS;
 
   const runButton = (
-    <button className={running ? "" : "primary"} onClick={run} disabled={tilting}>
+    <button className={running ? "" : "primary"} onClick={run} disabled={tilting} {...SPACE_RUNS}>
       <Icon name={running ? "pause" : "play_arrow"} size={20} /> {running ? "Pause" : m.ended ? "Run again" : m.t > 0 ? "Carry on" : "Run"}
     </button>
   );

@@ -1,5 +1,6 @@
 import { View, useAppPick } from "../store/appStore";
 import { enabledPlugins } from "../plugins/registry";
+import { pageKey, withKey } from "../lib/shortcuts";
 import Icon, { IconName } from "./Icon";
 import { openToolLauncher } from "./ToolLauncher";
 
@@ -38,6 +39,7 @@ function NavItem({
   expanded,
   onClick,
   running = false,
+  shortcut = "",
 }: {
   icon: IconName;
   label: string;
@@ -46,13 +48,16 @@ function NavItem({
   onClick: () => void;
   /** An open tool, kept running behind: a dot beside it. */
   running?: boolean;
+  /** Its key, in the tooltip: "Home (Alt+1)". */
+  shortcut?: string;
 }) {
   return (
     <button
       className={`nav-item ${active ? "active" : ""} ${running ? "running" : ""}`}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      title={expanded ? undefined : label}
+      aria-keyshortcuts={shortcut ? shortcut.replace("Ctrl", "Control") : undefined}
+      title={expanded && !shortcut ? undefined : withKey(label, shortcut)}
     >
       <span className="nav-indicator">
         <Icon name={icon} filled={active} />
@@ -80,6 +85,7 @@ export default function NavRail({ expanded, onToggle }: { expanded: boolean; onT
       active={d.views.includes(view)}
       expanded={expanded}
       onClick={() => setView(d.views[0])}
+      shortcut={pageKey(d.views[0])}
     />
   );
 
@@ -115,6 +121,7 @@ export default function NavRail({ expanded, onToggle }: { expanded: boolean; onT
             active={view === "plugin"}
             expanded={expanded}
             onClick={openToolLauncher}
+            shortcut="Ctrl+K"
           />
         </div>
 

@@ -26,6 +26,7 @@ import {
 import { BURETTE_CAPACITY, useTitration } from "./titrationStore";
 import { CONCORDANT_WITHIN, concordance, flaskConcentrationFrom, titreVolume } from "./titres";
 import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "../shared/tool-layout.css";
 import "./titration.css";
 
@@ -144,7 +145,7 @@ export default function Titration() {
 
   const runButtons = (
     <div className="row ti-run">
-      <button className={t.tapOpen ? "" : "primary"} disabled={empty} onClick={() => t.set({ tapOpen: !t.tapOpen })}>
+      <button className={t.tapOpen ? "" : "primary"} disabled={empty} onClick={() => t.set({ tapOpen: !t.tapOpen })} {...SPACE_RUNS}>
         <Icon name={t.tapOpen ? "stop_circle" : "play_arrow"} size={20} /> {t.tapOpen ? "Close tap" : "Open tap"}
       </button>
       <button onClick={() => t.record(pH)}>

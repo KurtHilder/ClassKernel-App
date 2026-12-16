@@ -123,6 +123,14 @@ const outcome = await savePluginFile({
   `runClock`). Time that is measured, not simulated, keeps going by the clock: the
   stopwatch works out its time from when it started, so it is right again the
   moment it is shown. On the tools website a tool is always in front.
+- **Space presses the run button.** Spread `SPACE_RUNS` (from
+  `shared/spaceRuns.ts`) on a simulation's main button — Run / Pause, Drop it,
+  Open tap — and Space presses it while the tool is in front, in its class view
+  too; the frame every tool sits in (`PluginPane`) does the listening. Don't
+  mark a button in a tool that has its own Space key (the stopwatch, the quiz),
+  or both would answer. The app's other keys, and the list F1 shows, are in
+  `src/lib/shortcuts.ts`; a single-letter key a tool adds belongs in that list
+  too, so the shortcuts list and the user guide name it.
 - **Measure your box again on a `resize`.** A hidden tool's box has no size; when
   it comes back to the front, the app sends `resize` so a canvas sized to its
   box can measure again (a `ResizeObserver` sees the change by itself).
@@ -165,11 +173,12 @@ const outcome = await savePluginFile({
 | `shared/SimControls.tsx` | The simulations' number fields (decimal comma, optional slider) and memo layout; styles and the shared two-pane layout in `shared/sim-controls.css`. |
 | `shared/TimeControls.tsx`, `shared/timeSteps.ts` | The time under a simulation's pictures, to choose a moment (a step back, a slider, a step on, the step size; the ← and → keys) and the step arithmetic — for the collisions, the magnet drop and the trampoline (styles in `shared/time-controls.css`). |
 | `shared/toolActive.ts` | Whether a tool is the one in front (`useToolActive`): a hidden tool leaves the window's keys alone and its animation stands still. |
+| `shared/spaceRuns.ts` | Space for a simulation's run button (`SPACE_RUNS`, and `useSpaceRuns` for the frame around every tool). |
 | `shared/explanations.tsx` | The **Explanations** switch and the list of simulations it applies to (`shared/explanations.css` hides the notes). |
 | `shared/simulations.css` | How the simulations fit each screen: each picture no taller than the window, the readings big enough for the back of the room. |
 | `shared/tool-layout.css` | The two-pane layout the graph tools and the noise meter share: controls left, sheet right. |
 | `src/components/TimerMini.tsx` | The test timer's corner pop-up — the one plugin with a piece outside the plugin pane. |
-| `src/components/PluginView.tsx` | Lazy loading, the error boundary, and the deck of open tools (`ToolDeck`). |
+| `src/components/PluginView.tsx` | Lazy loading, the error boundary, the deck of open tools (`ToolDeck`), and Space for the tool in front. |
 | `src/components/AppSwitcher.tsx`, `src/lib/toolSwitch.ts` | The switcher in the top bar, and which tools are open, in what order (Ctrl+Tab, closing the one used longest ago). |
 | `src/components/ToolLauncher.tsx` | The **Tools** list of every tool, from the navigation rail, Home and the switcher's **+**. |
 | `src/components/settings/PluginSettings.tsx` | The Tools tab in Settings, where they are switched on. |

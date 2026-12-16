@@ -132,7 +132,7 @@ test("teaching mode: the room plan and the side panel, and back", async ({ page 
   // The side panel's footer flips between Start and End lesson too.
   await page.locator(".strip-foot").getByRole("button", { name: "Start lesson" }).click();
   await expect(page.locator(".strip-foot").getByRole("button", { name: "End lesson" })).toBeVisible();
-  await page.getByTitle("Exit teaching mode (Esc)").click();
+  await page.getByTitle("Exit teaching mode (Esc or T)").click();
   await expect(page.locator(".nav-rail")).toBeVisible();
 });
 

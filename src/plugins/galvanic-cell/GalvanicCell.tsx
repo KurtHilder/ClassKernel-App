@@ -37,6 +37,7 @@ import {
 } from "./cell";
 import { CellAnimator, SCENE_H, SCENE_W, buildScene } from "./drawing";
 import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "./galvanic-cell.css";
 
 type Speed = 1 | 5 | 20;
@@ -260,7 +261,7 @@ export default function GalvanicCell() {
   const logK = logCoefficient(state.temperature, a.n);
 
   const runButton = (
-    <button className={running ? "" : "primary"} onClick={() => setRunning((r) => !r)} disabled={!a.running && !running}>
+    <button className={running ? "" : "primary"} onClick={() => setRunning((r) => !r)} disabled={!a.running && !running} {...SPACE_RUNS}>
       <Icon name={running ? "pause" : "play_arrow"} size={20} /> {running ? "Pause" : a.flat ? "Flat" : "Run the cell"}
     </button>
   );

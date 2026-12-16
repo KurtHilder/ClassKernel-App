@@ -25,7 +25,9 @@ A lesson needs a room layout and a seating plan. Without them the page links you
 | **Teaching mode** | Opens your default [teaching mode](#teaching-mode). |
 | **Side panel** / **Room plan** | Opens the *other* teaching mode. |
 
-All the lesson buttons are large, so they're easy to hit on a classroom touch panel.
+All the lesson buttons are large, so they're easy to hit on a classroom touch panel. At a keyboard, **P** picks a
+student, **N** writes a quick note, **B** starts batch entry and **T** goes into teaching mode (and out again); see
+[Teaching from the keyboard](12-keyboard-shortcuts.md#teaching-from-the-keyboard).
 
 ## Tap a seat
 
@@ -160,8 +162,8 @@ hand it in.
 ## Teaching mode
 
 Teaching mode hides the navigation and settings so you can teach from the plan. It comes in two styles; choose the
-default under [Settings → Teaching mode](10-settings.md#teaching-mode). Press **Esc** at any time to leave
-it. Entering teaching mode also re-covers any private screens.
+default under [Settings → Teaching mode](10-settings.md#teaching-mode). Press **Esc** (or **T**) at any time to
+leave it. Entering teaching mode also re-covers any private screens.
 
 ### Room plan (full screen)
 
@@ -189,7 +191,7 @@ coloured card.
 | **🎨** (palette) | Colour the tables: pick a pastel or any colour for each table (right-hand picture), then **Done**. **Auto** goes back to the automatic colour. Each table keeps its colour from lesson to lesson. |
 | **Dock** button | Moves the panel to the other edge of the screen. |
 | **Full-screen** button | Switches to the room-plan teaching mode. |
-| **✕** (or **Esc**) | Leaves teaching mode. |
+| **✕** (or **Esc** or **T**) | Leaves teaching mode. |
 | **Batch entry**, **Pick a student**, **Start lesson** / **End lesson** | As above. In batch entry, tap students' rows to select them. |
 
 Running tools (the test timer and the noise meter) show their pop-ups inside the panel.

@@ -1212,7 +1212,7 @@ test.describe("noise meter", () => {
     await page.getByRole("button", { name: "Side panel" }).click();
     await expect(page.locator(".noise-mini.inline")).toBeVisible();
     await expect(page.locator(".mini-stack .noise-mini")).toHaveCount(0);
-    await page.getByTitle("Exit teaching mode (Esc)").click();
+    await page.getByTitle("Exit teaching mode (Esc or T)").click();
 
     await page.locator(".noise-mini").getByRole("button", { name: "Open the noise meter" }).click();
     await expect(page.locator(".top-bar-title")).toHaveText("Class noise meter");

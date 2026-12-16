@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useAppPick } from "../store/appStore";
+import { useApp, useAppPick } from "../store/appStore";
 import { AttendanceStatus, BehaviourCode, SeatAssignment } from "../lib/types";
 import { displayStudentName, seatSurname } from "../lib/privacy";
 import { useSeatingShuffle } from "../hooks/useSeatingShuffle";
 import { seatBadge, useLessonSession } from "../hooks/useLessonSession";
 import { useBatchEntry } from "../hooks/useBatchEntry";
 import { useDismissOnOutside } from "../hooks/useDismissOnOutside";
+import { usePageKeys } from "../hooks/usePageKeys";
 import RoomCanvas from "./RoomCanvas";
 import { fitView } from "../lib/room";
 import StudentPicker from "./StudentPicker";
@@ -100,6 +101,23 @@ export default function LessonView() {
     setPopover(null);
     batch.start();
   };
+  const openLessonNote = () => {
+    setPopover(null);
+    openNoteEditor({ kind: "quick", studentId: "", fixedStudent: true });
+  };
+
+  // The lesson's keys, as on its buttons: P picks a student, N writes a note, B
+  // starts a batch, T goes into teaching mode and back out. Only while this
+  // screen is up (not behind a tool), and not while a seat's pop-up is open.
+  const onScreen = useApp((s) => s.focusMode || s.view === "lesson");
+  const hasPlan = desks.length > 0 && planSeats.length > 0;
+  const ready = hasPlan && !busy;
+  usePageKeys(onScreen && !popover, {
+    P: ready && (() => setPickerOpen(true)),
+    N: ready && openLessonNote,
+    B: ready && startBatch,
+    T: focusMode ? !batch.active && (() => setFocusMode(false)) : ready && (() => setFocusMode(true)),
+  });
 
   const popStudent = popover ? byId.get(popover.studentId) : undefined;
 
@@ -170,7 +188,7 @@ export default function LessonView() {
   // Every lesson action is a large touch target (.lesson-btn) so it can be hit
   // reliably on a classroom panel.
   const pickButton = (
-    <button className="lesson-btn" onClick={() => setPickerOpen(true)} disabled={busy} title="Choose a random student">
+    <button className="lesson-btn" onClick={() => setPickerOpen(true)} disabled={busy} title="Choose a random student (P)" aria-keyshortcuts="P">
       <Icon name="person_raised_hand" /> Pick a student
     </button>
   );
@@ -178,18 +196,22 @@ export default function LessonView() {
   const noteButton = (
     <button
       className={`lesson-btn ${noteDrafts[""] ? "has-draft" : ""}`}
-      onClick={() => {
-        setPopover(null);
-        openNoteEditor({ kind: "quick", studentId: "", fixedStudent: true });
-      }}
+      onClick={openLessonNote}
       disabled={busy}
-      title="Write a quick note about the lesson"
+      title="Write a quick note about the lesson (N)"
+      aria-keyshortcuts="N"
     >
       <Icon name="edit_note" /> {noteDrafts[""] ? "Quick note (draft)" : "Quick note"}
     </button>
   );
   const batchButton = (
-    <button className="lesson-btn" onClick={startBatch} disabled={busy} title="Record one behaviour for several students at once">
+    <button
+      className="lesson-btn"
+      onClick={startBatch}
+      disabled={busy}
+      title="Record one behaviour for several students at once (B)"
+      aria-keyshortcuts="B"
+    >
       <Icon name="checklist" /> Batch entry
     </button>
   );
@@ -257,7 +279,8 @@ export default function LessonView() {
             <button
               className="lesson-btn"
               onClick={() => setFocusMode(false)}
-              title="Back to the full app (or press Esc)"
+              title="Back to the full app (Esc or T)"
+              aria-keyshortcuts="Escape T"
               disabled={batch.active}
             >
               <Icon name="close" /> Exit teaching mode
@@ -321,7 +344,8 @@ export default function LessonView() {
               className="lesson-btn"
               onClick={() => setFocusMode(true)}
               disabled={busy}
-              title="Distraction-free view for teaching, beside your notes"
+              title="Distraction-free view for teaching, beside your notes (T)"
+              aria-keyshortcuts="T"
             >
               <Icon name="fullscreen" /> Teaching mode
             </button>

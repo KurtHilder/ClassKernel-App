@@ -1,6 +1,6 @@
 # 11. Your data and backups
 
-[← Settings](10-settings.md) · [Contents](../README.md)
+[← Settings](10-settings.md) · [Contents](../README.md) · Next: [Keyboard shortcuts →](12-keyboard-shortcuts.md)
 
 ## Where your data lives
 

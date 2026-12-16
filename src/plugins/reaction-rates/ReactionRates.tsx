@@ -13,6 +13,7 @@ import { conditionsLabel, explainChange } from "./explain";
 import { INITIAL_SPAN, Reaction, SOLIDS, Solid, Surface, activationEnergy, initialRate, limiting, metalLeft, recentRate, stepSim } from "./rates";
 import { Speed, useRates } from "./rateStore";
 import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "../shared/sim-controls.css";
 
 const PRINT_MM_PER_UNIT = 0.15;
@@ -188,7 +189,7 @@ export default function ReactionRates() {
   );
 
   const runButton = (
-    <button className={running ? "" : "primary"} onClick={run}>
+    <button className={running ? "" : "primary"} onClick={run} {...SPACE_RUNS}>
       <Icon name={running ? "pause" : "play_arrow"} size={20} /> {running ? "Pause" : sim.done ? "Run again" : "Run"}
     </button>
   );

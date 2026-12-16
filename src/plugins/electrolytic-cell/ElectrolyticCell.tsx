@@ -43,6 +43,7 @@ import {
 } from "./electrolysis";
 import { CellAnimator, SCENE_H, SCENE_W, buildScene } from "./drawing";
 import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "../galvanic-cell/galvanic-cell.css";
 import "./electrolytic-cell.css";
 
@@ -360,7 +361,7 @@ export default function ElectrolyticCell() {
   const tableCouples = Object.values(COUPLES).sort((x, y) => x.E0 - y.E0);
 
   const runButton = (
-    <button className={running ? "" : "primary"} onClick={() => setRunning((r) => !r)} disabled={!running && finished}>
+    <button className={running ? "" : "primary"} onClick={() => setRunning((r) => !r)} disabled={!running && finished} {...SPACE_RUNS}>
       <Icon name={running ? "pause" : "play_arrow"} size={20} /> {running ? "Switch off" : "Switch on"}
     </button>
   );

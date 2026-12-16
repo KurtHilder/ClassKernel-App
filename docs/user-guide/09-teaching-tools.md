@@ -46,8 +46,9 @@ too (a test's marks half entered, the seating plan you chose). While a tool is o
 - **Classroom · *page*** goes back to the classroom page you were on (so does the **←** at the left of the top bar, and
   **Ctrl+Tab**).
 - Each open tool has its own button; tap it to bring that tool back. Its **×** closes it (its settings are still
-  remembered for next time, as before).
+  remembered for next time, as before); **Ctrl+W** closes the tool in front.
 - **+** opens the **Tools** list, with a search (*pH*, *momentum*, *Nernst*; **Enter** opens the first match).
+  **Ctrl+K** opens it from any screen.
 
 **Ctrl+Tab** goes back to whatever was in front before, a tool or the classroom, and pressing it again comes back:
 use it to flick between the lesson and a simulation. Up to 8 tools stay open; opening a ninth closes the one used
@@ -59,6 +60,9 @@ A simulation in the background stands still until you bring it back, then carrie
 titration's open tap), so the tools waiting behind don't slow the computer down; the stopwatch and the test timer keep
 timing. While a tool is shown to the class, **Ctrl+Tab** leaves it on the screen: **Esc** hands the screen back first.
 Switching a tool off in **Settings → Tools** closes it.
+
+**Space** runs and pauses the simulation in front (it opens and closes the titration's tap, and drops the magnet),
+in **Show to class** too. See [Running simulations with Space](12-keyboard-shortcuts.md#running-simulations-with-space).
 
 **Explanations.** In each simulation, **Explanations** in the top bar shows or hides the short grey notes under the
 settings that say what each one does, once you know them. The settings, the readings and the memo stay, and so does a
@@ -481,7 +485,7 @@ the wires.
   a junction dot; a wire end or terminal joined to nothing is circled in red.
 - **Select** a part to move it (drag), **Turn** it (R), put its **label** on the other side or **Delete** it (Del);
   tap a wire to select it up to the next junction. **Erase** removes whatever you drag over. **Ctrl+Z** undoes,
-  **Ctrl+Y** redoes; the arrows move the whole circuit.
+  **Ctrl+Y** redoes; the arrow buttons move the whole circuit.
 - The selected part's panel sets its label (digits after a letter print as a subscript: R1 → R₁), its value and
   whether the value is printed beside it (12 Ω, emf = 12 V; r = 1 Ω, 2 A).
 - A lamp can be ticked as a **filament lamp**: not ohmic. Give its working resistance at its rated pd; cold, it has

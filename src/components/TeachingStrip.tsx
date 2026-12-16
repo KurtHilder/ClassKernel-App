@@ -8,6 +8,7 @@ import { enterDock } from "../lib/teachingWindow";
 import { seatBadge, useLessonSession } from "../hooks/useLessonSession";
 import { useBatchEntry } from "../hooks/useBatchEntry";
 import { useDismissOnOutside } from "../hooks/useDismissOnOutside";
+import { usePageKeys } from "../hooks/usePageKeys";
 import StudentPicker from "./StudentPicker";
 import StudentActions from "./StudentActions";
 import StudentGrid from "./StudentGrid";
@@ -125,6 +126,24 @@ export default function TeachingStrip() {
   const actionStudent = actionsFor ? byId.get(actionsFor) : undefined;
   const choosingItem = batch.active && !batch.batch?.code;
 
+  // The same keys as the room plan: P picks a student, N writes a note about
+  // the lesson, B starts a batch, T leaves teaching mode. Not while a
+  // student's sheet is open.
+  const openLessonNote = () => {
+    closeActions();
+    openNoteEditor({ kind: "quick", studentId: "", fixedStudent: true });
+  };
+  const startBatch = () => {
+    closeActions();
+    batch.start();
+  };
+  usePageKeys(!actionsFor, {
+    P: !busy && (() => setPickerOpen(true)),
+    N: !busy && openLessonNote,
+    B: !busy && startBatch,
+    T: !batch.active && (() => setFocusMode(false)),
+  });
+
   return (
     <div className={`strip-shell dock-${side}`}>
       <aside className="strip">
@@ -169,7 +188,8 @@ export default function TeachingStrip() {
                 className="icon-only small strip-exit"
                 onClick={() => setFocusMode(false)}
                 disabled={batch.active}
-                title="Exit teaching mode (Esc)"
+                title="Exit teaching mode (Esc or T)"
+                aria-keyshortcuts="Escape T"
                 aria-label="Exit teaching mode"
               >
                 <Icon name="close" size={20} />
@@ -304,19 +324,13 @@ export default function TeachingStrip() {
         <TimerMini inline />
         {!batch.active && (
           <footer className="strip-foot">
-            <button className="primary" onClick={() => { closeActions(); batch.start(); }} disabled={busy}>
+            <button className="primary" onClick={startBatch} disabled={busy} title="Batch entry (B)" aria-keyshortcuts="B">
               <Icon name="checklist" size={20} /> Batch entry
             </button>
-            <button onClick={() => setPickerOpen(true)} disabled={busy}>
+            <button onClick={() => setPickerOpen(true)} disabled={busy} title="Pick a random student (P)" aria-keyshortcuts="P">
               <Icon name="person_raised_hand" size={20} /> Pick a student
             </button>
-            <button
-              onClick={() => {
-                closeActions();
-                openNoteEditor({ kind: "quick", studentId: "", fixedStudent: true });
-              }}
-              disabled={busy}
-            >
+            <button onClick={openLessonNote} disabled={busy} title="Write a quick note about the lesson (N)" aria-keyshortcuts="N">
               <Icon name="edit_note" size={20} /> {noteDrafts[""] ? "Quick note (draft)" : "Quick note"}
             </button>
             {/* Styled as on the room plan, so the two teaching modes read the same. */}
