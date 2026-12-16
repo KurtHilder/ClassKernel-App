@@ -445,6 +445,12 @@ export function setSimulateMissingFolder(fn: ((dataDir: string) => Promise<void>
 let dialogResolve: ((result: boolean | string | null) => void) | null = null;
 let lastFailedSave: (() => Promise<void>) | null = null;
 
+/** A tool switched off closes with it (see keepSwitchedOn in lib/toolSwitch.ts). */
+function closeSwitchedOff(s: Pick<AppState, "openTools" | "switchOrder">, prefs: UserPrefs): Pick<AppState, "openTools" | "switchOrder"> {
+  const kept = switcher.keepSwitchedOn(s.openTools, s.switchOrder, prefs.enabledPlugins);
+  return { openTools: kept.open, switchOrder: kept.order };
+}
+
 export const useApp = create<AppState>((set, get) => {
   // Wrap every file write so a failure surfaces as a banner instead of a
   // silent unhandled rejection. The in-memory edit is kept either way.
@@ -687,7 +693,7 @@ export const useApp = create<AppState>((set, get) => {
     }
     const previous = get().currentClass;
     set({ noteSections });
-    set({ dataDir: path, classes, behaviourCodes: codes, layoutTemplates, topics, cognitiveLevels, userPrefs, timerPresets, currentClass: null });
+    set({ dataDir: path, classes, behaviourCodes: codes, layoutTemplates, topics, cognitiveLevels, userPrefs, timerPresets, currentClass: null, ...closeSwitchedOff(get(), userPrefs) });
     if (kind === "data") set({ folderStatus: waiting ? batchedStart(path, true) : null });
     else if (realDir) set({ folderStatus: { kind: "copy", realDir, since: nowIso(), copyRefreshedAt: "", back: false } });
     if (waiting) {
@@ -1411,7 +1417,7 @@ export const useApp = create<AppState>((set, get) => {
     const { dataDir } = get();
     // Before the state update, so every view re-renders in the new zone.
     setTimeZone(userPrefs.timeZone);
-    set({ userPrefs });
+    set({ userPrefs, ...closeSwitchedOff(get(), userPrefs) });
     if (dataDir) await guarded("settings", () => repo.saveUserPrefs(dataDir, userPrefs));
   },
 

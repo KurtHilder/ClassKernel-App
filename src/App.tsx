@@ -148,6 +148,8 @@ export default function App() {
       if (e.key !== "Tab" || !e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
       const app = useApp.getState();
       if (app.focusMode || app.dialog || modalOpen()) return;
+      // A tool shown to the class keeps the screen until Escape (or ✕) hands it back.
+      if (document.querySelector(".tool-pane:not([hidden]) .class-view")) return;
       e.preventDefault();
       app.switchBack();
     };
@@ -168,6 +170,15 @@ export default function App() {
     lastFront.current = front;
     if (pane.current) pane.current.scrollTop = switched ? (scrollAt.current.get(front) ?? 0) : 0;
   }, [front]);
+  // A tool closed and opened again starts afresh, at the top.
+  useEffect(
+    () =>
+      useApp.subscribe((s, before) => {
+        if (s.openTools === before.openTools) return;
+        for (const id of before.openTools) if (!s.openTools.includes(id)) scrollAt.current.delete(`tool:${id}`);
+      }),
+    [],
+  );
 
   // Whole-app display scale for large touch panels. `zoom` scales layout,
   // inline px styles and SVG coherently, which a root font-size change can't

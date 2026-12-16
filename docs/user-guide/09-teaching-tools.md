@@ -55,6 +55,11 @@ longest ago, and a message says which. In a narrow window the tools in the backg
 names are in their tooltips). The expanded navigation drawer marks the open tools with a dot, and their cards on Home
 say **Open**. Teaching mode leaves the tools open underneath, and they are as you left them when you come back.
 
+A simulation in the background stands still until you bring it back, then carries on from where it was (so does the
+titration's open tap), so the tools waiting behind don't slow the computer down; the stopwatch and the test timer keep
+timing. While a tool is shown to the class, **Ctrl+Tab** leaves it on the screen: **Esc** hands the screen back first.
+Switching a tool off in **Settings → Tools** closes it.
+
 **Explanations.** In each simulation, **Explanations** in the top bar shows or hides the short grey notes under the
 settings that say what each one does, once you know them. The settings, the readings and the memo stay, and so does a
 note that reports something you did (such as the mystery tube's answer). This computer remembers the choice, for every

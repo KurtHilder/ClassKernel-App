@@ -63,6 +63,7 @@ import {
   trialTable,
 } from "./induction";
 import { Observation, TRIALS_PER_COIL, Tab, useInduction } from "./inductionStore";
+import { useToolActive } from "../shared/toolActive";
 import "../shared/sim-controls.css";
 import "./induction.css";
 
@@ -196,7 +197,10 @@ export default function InductionView() {
   };
 
   // ---------- the animation ----------
+  // Hidden behind the classroom or another tool, it stands still until it is back in front.
+  const inFront = useToolActive();
   useEffect(() => {
+    if (!inFront) return;
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -287,7 +291,7 @@ export default function InductionView() {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
     // The loop reads everything through refs and the store.
-  }, []);
+  }, [inFront]);
 
   // ---------- EM-04's actions ----------
 

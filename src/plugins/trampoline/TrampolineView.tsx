@@ -14,6 +14,7 @@ import { HOLD_HEIGHT, Hold, Mat, Plan, RELEASES, Release, canLetGo, plan, releas
 import { GRAPH_H, GRAPH_W, GraphSize, SCENE_H, SCENE_W, drawGraphs, drawScene } from "./drawing";
 import { Positive, memo, n2 } from "./memo";
 import { useTrampoline } from "./trampolineStore";
+import { useToolActive } from "../shared/toolActive";
 import "../shared/sim-controls.css";
 import "./trampoline.css";
 
@@ -83,7 +84,10 @@ export default function TrampolineView() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Hidden behind the classroom or another tool, it stands still until it is back in front.
+  const inFront = useToolActive();
   useEffect(() => {
+    if (!inFront) return;
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -104,7 +108,7 @@ export default function TrampolineView() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [inFront]);
 
   const draw = () => {
     const st = useTrampoline.getState();

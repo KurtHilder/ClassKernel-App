@@ -113,6 +113,16 @@ const outcome = await savePluginFile({
   `shared/toolActive.ts`) first, as the stopwatch, the circuit builder, the quiz
   and the step keys (`useStepKeys`) do. Listeners that only run while the tool
   is shown to the class need nothing: the class view covers the switcher.
+- **Animation stands still while the tool is hidden.** An animation loop
+  (`requestAnimationFrame`) or a ticking timer (`setInterval`) in a hidden tool
+  would keep the computer busy for nothing. Leave it out while `useToolActive()`
+  is false: `if (!inFront) return;` at the top of the effect, with `inFront` in
+  its dependencies, as every simulation's loop does. Anything the loop must carry
+  across the pause belongs in a ref or the tool's store, not in the effect, so it
+  carries on from where it was when the tool is back (see the slope's
+  `runClock`). Time that is measured, not simulated, keeps going by the clock: the
+  stopwatch works out its time from when it started, so it is right again the
+  moment it is shown. On the tools website a tool is always in front.
 - **Measure your box again on a `resize`.** A hidden tool's box has no size; when
   it comes back to the front, the app sends `resize` so a canvas sized to its
   box can measure again (a `ResizeObserver` sees the change by itself).
@@ -154,7 +164,7 @@ const outcome = await savePluginFile({
 | `shared/graph.ts` | Graph axes the way a paper draws them (arrows, the x-axis through zero, labels with units) and plotting on them. |
 | `shared/SimControls.tsx` | The simulations' number fields (decimal comma, optional slider) and memo layout; styles and the shared two-pane layout in `shared/sim-controls.css`. |
 | `shared/TimeControls.tsx`, `shared/timeSteps.ts` | The time under a simulation's pictures, to choose a moment (a step back, a slider, a step on, the step size; the ← and → keys) and the step arithmetic — for the collisions, the magnet drop and the trampoline (styles in `shared/time-controls.css`). |
-| `shared/toolActive.ts` | Whether a tool is the one in front (`useToolActive`): a hidden tool leaves the window's keys alone. |
+| `shared/toolActive.ts` | Whether a tool is the one in front (`useToolActive`): a hidden tool leaves the window's keys alone and its animation stands still. |
 | `shared/explanations.tsx` | The **Explanations** switch and the list of simulations it applies to (`shared/explanations.css` hides the notes). |
 | `shared/simulations.css` | How the simulations fit each screen: each picture no taller than the window, the readings big enough for the back of the room. |
 | `shared/tool-layout.css` | The two-pane layout the graph tools and the noise meter share: controls left, sheet right. |

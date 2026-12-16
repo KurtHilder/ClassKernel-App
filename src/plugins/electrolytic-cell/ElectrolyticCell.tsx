@@ -42,6 +42,7 @@ import {
   voltsText,
 } from "./electrolysis";
 import { CellAnimator, SCENE_H, SCENE_W, buildScene } from "./drawing";
+import { useToolActive } from "../shared/toolActive";
 import "../galvanic-cell/galvanic-cell.css";
 import "./electrolytic-cell.css";
 
@@ -238,10 +239,14 @@ export default function ElectrolyticCell() {
     return () => observer.disconnect();
   }, [fit, classView]);
 
+  // Hidden behind the classroom or another tool, it stands still until it is back in front.
+  const inFront = useToolActive();
+
   // The loop: run the cell on, move the particles, draw. Everything moves on
   // every computer, even one set to show fewer animations: the movement is
   // what the class is watching.
   useEffect(() => {
+    if (!inFront) return;
     let frame = 0;
     let last = performance.now();
     let lastPublished = last;
@@ -285,7 +290,7 @@ export default function ElectrolyticCell() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [inFront]);
 
   // The class view owns the screen; Escape (or Close) hands it back.
   const openClassView = () => {

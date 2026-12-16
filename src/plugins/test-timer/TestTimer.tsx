@@ -5,6 +5,7 @@ import { currentTimeZone } from "../../lib/time";
 import { FlipDisplay } from "../shared/FlipDigits";
 import { COLOR_STOPS, TimerPhase, phaseColor } from "./timer";
 import { useTimer } from "./timerStore";
+import { useToolActive } from "../shared/toolActive";
 import "./test-timer.css";
 import Icon from "../../components/Icon";
 
@@ -131,11 +132,15 @@ export default function TestTimer() {
   const [now, setNow] = useState(() => new Date());
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // wall clock (time of day + live end-time)
+  // wall clock (time of day + live end-time); not while it is hidden behind
+  // another screen (the countdown itself carries on in the timer store)
+  const inFront = useToolActive();
   useEffect(() => {
+    if (!inFront) return;
+    setNow(new Date());
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [inFront]);
 
   const buildPhases = (): TimerPhase[] => {
     const list: TimerPhase[] = [];

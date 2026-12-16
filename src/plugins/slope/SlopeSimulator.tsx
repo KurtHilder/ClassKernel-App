@@ -26,6 +26,7 @@ import { EXAMPLES, exampleById } from "./examples";
 import { memo, subscriptRuns } from "./memo";
 import { G, clampStart, cutString, forces, slipAngle, stateText, step } from "./slope";
 import { Speed, useSlope } from "./slopeStore";
+import { useToolActive } from "../shared/toolActive";
 import "./slope.css";
 
 const SPEEDS: Array<{ value: Speed; label: string }> = [
@@ -186,11 +187,15 @@ export default function SlopeSimulator() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Hidden behind the classroom or another tool, it stands still until it is back in front.
+  const inFront = useToolActive();
+  const runClock = useRef({ nextSample: 0, restFor: 0 });
   useEffect(() => {
+    if (!inFront) return;
     let frame = 0;
     let last = performance.now();
-    let nextSample = 0;
-    let restFor = 0;
+    // When the next point goes on the graph, and how long it has been still: carried across a pause.
+    const run = runClock.current;
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -203,11 +208,11 @@ export default function SlopeSimulator() {
         const next = step(st.params, st.motion, sim);
         // At rest with nothing falling: after a couple of seconds there is nothing more to see.
         const still = Math.abs(next.v) < 1e-9 && forces(st.params, next).state === "rest" && !(next.cut && next.hangV > 0);
-        restFor = still ? restFor + sim : 0;
-        const sample = next.t >= nextSample || !!next.ended || (Math.abs(next.v) < 1e-9) !== (Math.abs(st.motion.v) < 1e-9);
-        if (sample) nextSample = next.t + SAMPLE_EVERY;
+        run.restFor = still ? run.restFor + sim : 0;
+        const sample = next.t >= run.nextSample || !!next.ended || (Math.abs(next.v) < 1e-9) !== (Math.abs(st.motion.v) < 1e-9);
+        if (sample) run.nextSample = next.t + SAMPLE_EVERY;
         st.setMotion(next, sample);
-        if (next.ended || restFor > 2) st.setRunning(false);
+        if (next.ended || run.restFor > 2) st.setRunning(false);
       } else if (st.tilting) {
         busyFrame = true;
         const from = st.params.angle;
@@ -252,7 +257,7 @@ export default function SlopeSimulator() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [inFront]);
 
   // ---------- actions ----------
 

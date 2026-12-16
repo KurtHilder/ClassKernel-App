@@ -1,4 +1,4 @@
-import { Component, ReactNode, Suspense, lazy, useEffect, useMemo } from "react";
+import { Component, ReactNode, Suspense, lazy, memo, useEffect, useMemo } from "react";
 import { useAppPick } from "../store/appStore";
 import { PluginManifest, enabledPlugins, pluginById } from "../plugins/registry";
 import { ToolActiveContext } from "../plugins/shared/toolActive";
@@ -97,7 +97,9 @@ function ToolUnavailable() {
 
 // The app bar above carries the plugin's name, the switcher and the way back
 // to the classroom. Also used by the tools website, which shows one tool at a time.
-export function PluginPane({ plugin }: { plugin: PluginManifest }) {
+// Memoised: switching tools re-renders only the two whose place changes (through
+// useToolActive), not every tool open behind them.
+export const PluginPane = memo(function PluginPane({ plugin }: { plugin: PluginManifest }) {
   // lazy() wants a module; the manifest hands back the component itself.
   const View = useMemo(() => lazy(() => plugin.load().then((c) => ({ default: c }))), [plugin]);
 
@@ -112,4 +114,4 @@ export function PluginPane({ plugin }: { plugin: PluginManifest }) {
       </div>
     </div>
   );
-}
+});

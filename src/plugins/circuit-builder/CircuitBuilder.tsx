@@ -307,11 +307,15 @@ export default function CircuitBuilder() {
   const target = useRef<{ circuit: Circuit | null; mode: Mode | null; view: View }>({ circuit: null, mode: null, view: FULL_VIEW });
   const scratch = useRef<CanvasRenderingContext2D | null>(null);
 
+  // Hidden behind the classroom or another tool, it stands still until it is back in front.
+  const inFront = useToolActive();
+
   // The loop: move the current on, and draw when anything changed. The
   // current moves even when the computer asks for fewer animations (Windows'
   // "Animation effects" off, common on school machines): here the movement is
   // the lesson. Only the glide to the zoomed view is skipped then.
   useEffect(() => {
+    if (!inFront) return;
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -356,7 +360,7 @@ export default function CircuitBuilder() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [lookNow]);
+  }, [lookNow, inFront]);
 
   // ---------- pointer ----------
 
@@ -521,7 +525,6 @@ export default function CircuitBuilder() {
 
   // Keyboard: undo and redo, delete, rotate, Escape (only while it is in front:
   // the desktop app keeps it open behind other screens).
-  const inFront = useToolActive();
   useEffect(() => {
     if (!inFront) return;
     const onKey = (e: KeyboardEvent) => {

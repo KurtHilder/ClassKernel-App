@@ -25,6 +25,7 @@ import {
 } from "./chemistry";
 import { BURETTE_CAPACITY, useTitration } from "./titrationStore";
 import { CONCORDANT_WITHIN, concordance, flaskConcentrationFrom, titreVolume } from "./titres";
+import { useToolActive } from "../shared/toolActive";
 import "../shared/tool-layout.css";
 import "./titration.css";
 
@@ -85,12 +86,14 @@ export default function Titration() {
   const flaskVolume = t.flaskVolume + t.added;
   const reveal = !t.hideFlaskConcentration;
 
-  // The tap: run titrant in while it is open.
+  // The tap: run titrant in while it is open, and while the titration is in
+  // front (behind another screen it waits, so nothing runs past the end point unseen).
+  const inFront = useToolActive();
   useEffect(() => {
-    if (!t.tapOpen) return;
+    if (!t.tapOpen || !inFront) return;
     const interval = setInterval(() => useTitration.getState().add(useTitration.getState().tapRate * 0.05), 50);
     return () => clearInterval(interval);
-  }, [t.tapOpen]);
+  }, [t.tapOpen, inFront]);
 
   // The class view owns the screen; Escape (or ✕) hands it back.
   const openClassView = () => {

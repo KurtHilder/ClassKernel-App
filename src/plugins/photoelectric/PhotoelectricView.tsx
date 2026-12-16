@@ -51,6 +51,7 @@ import {
   wavelengthOf,
 } from "./photons";
 import { SpectraMode, Tab, metalOf, usePhotons } from "./photonStore";
+import { useToolActive } from "../shared/toolActive";
 import "../shared/sim-controls.css";
 
 const PRINT_MM_PER_UNIT = 0.15;
@@ -101,7 +102,10 @@ export default function PhotoelectricView() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Hidden behind the classroom or another tool, it stands still until it is back in front.
+  const inFront = useToolActive();
   useEffect(() => {
+    if (!inFront) return;
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -178,7 +182,7 @@ export default function PhotoelectricView() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [inFront]);
 
   const graphState = () => {
     const st = usePhotons.getState();
