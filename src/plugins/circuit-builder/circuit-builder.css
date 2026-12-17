@@ -50,7 +50,8 @@
   box-shadow: 0 2px 10px rgba(29, 39, 51, 0.12); touch-action: none; user-select: none;
 }
 
-/* Shown to the class: the circuit takes the whole screen, with a small bar of buttons. */
+/* Shown to the class: the circuit takes the whole screen, with a small bar of buttons. The bottom padding makes
+   room for one row of them; the canvas's fit sets it to the bar's height when it wraps (CircuitBuilder.tsx). */
 .cb-stage.class-view { position: fixed; inset: 0; z-index: var(--z-class-view); border-radius: 0; aspect-ratio: auto; max-height: none; padding: 24px 24px 76px; }
 .cb-class-bar {
   position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;

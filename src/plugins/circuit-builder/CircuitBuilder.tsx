@@ -48,6 +48,9 @@ import "./circuit-builder.css";
 import { useToolActive } from "../shared/toolActive";
 import { SPACE_RUNS } from "../shared/spaceRuns";
 
+/** Shown to the class: the space below the bar of buttons, and between it and the circuit (px; see .cb-class-bar). */
+const CLASS_BAR_GAP = 14;
+
 /** Millimetres per grid step in the saved picture: a lamp comes out about 9 mm across, as on a printed paper. */
 const PRINT_GRID_MM = 9;
 /** Margin round the saved picture, in scene units. */
@@ -329,11 +332,15 @@ export default function CircuitBuilder() {
     };
   }, []);
 
-  // Size the canvas to its box, at the screen's pixel density.
+  // Size the canvas to its box, at the screen's pixel density. Shown to the
+  // class, the bar of buttons along the bottom can wrap onto a second row (on
+  // a phone, or a narrow window): the circuit keeps above it, however tall.
   const fit = useCallback(() => {
     const canvas = canvasRef.current;
     const stage = stageRef.current;
     if (!canvas || !stage) return;
+    const bar = stage.querySelector<HTMLElement>(".cb-class-bar");
+    stage.style.paddingBottom = bar ? `${bar.offsetHeight + 2 * CLASS_BAR_GAP}px` : "";
     const box = stage.getBoundingClientRect();
     const style = getComputedStyle(stage);
     const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
@@ -353,7 +360,10 @@ export default function CircuitBuilder() {
     const stage = stageRef.current;
     if (!stage || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(fit);
-    observer.observe(stage);
+    // The border box: fit changes the stage's padding, which must not set it off again.
+    observer.observe(stage, { box: "border-box" });
+    const bar = stage.querySelector(".cb-class-bar");
+    if (bar) observer.observe(bar);
     return () => observer.disconnect();
   }, [fit, classView]);
 
