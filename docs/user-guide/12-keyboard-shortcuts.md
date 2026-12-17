@@ -263,6 +263,7 @@ it. It works in:
 | Trampoline and teddy | Run, Pause |
 | Generator | Turn it, Stop |
 | Electromagnetic induction (magnet drop) | Drop it, Pause, Carry on |
+| Circuit builder (while it runs) | Pause, Carry on |
 | Reaction rates | Run, Pause |
 | Galvanic cell animator | Run the cell, Pause |
 | Electrolytic cell | Switch on, Switch off |
