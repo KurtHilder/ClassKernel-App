@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
-import { useAppPick } from "../store/appStore";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useApp, useAppPick } from "../store/appStore";
 import { today } from "../lib/id";
 import { AttendanceStatus, studentName, sortByName } from "../lib/types";
 import { attendanceByStudent, attendanceSummary } from "../lib/stats";
+import { isTyping, overlayUp } from "../lib/shortcuts";
 
 const STATUSES: Array<{ code: AttendanceStatus; label: string }> = [
   { code: "P", label: "Present" },
@@ -49,6 +50,63 @@ export default function AttendanceView() {
 
   const sorted = sortByName(students);
 
+  // The register from the keyboard: P, A, L or E marks the student with the
+  // focus ring (or else the first without a mark) and moves on to the next one
+  // without a mark, so a class marked in order is one key per student. ↑ and ↓
+  // choose another student, ← and → move along their buttons. Only while this
+  // page is up, not behind a tool.
+  const onScreen = useApp((st) => st.view === "attendance");
+  const table = useRef<HTMLTableElement>(null);
+  const latest = useRef({ sorted, statusOf, setStatus, showToast });
+  latest.current = { sorted, statusOf, setStatus, showToast };
+  useEffect(() => {
+    if (!onScreen) return;
+    const rows = () => [...(table.current?.querySelectorAll<HTMLElement>(".att-seg") ?? [])];
+    const focusRow = (i: number, code?: AttendanceStatus) => {
+      const row = rows()[i];
+      const button =
+        (code && row?.querySelector<HTMLElement>(`.att-btn.${code}`)) ||
+        row?.querySelector<HTMLElement>('[aria-checked="true"]') ||
+        row?.querySelector<HTMLElement>(".att-btn");
+      button?.focus();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (isTyping(e.target) || overlayUp()) return;
+      const { sorted: list, statusOf: markOf, setStatus: mark, showToast: toast } = latest.current;
+      if (list.length === 0) return;
+      const at = rows().findIndex((r) => r.contains(document.activeElement));
+      const firstUnmarked = list.findIndex((st) => !markOf(st.id));
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (at < 0) focusRow(Math.max(firstUnmarked, 0));
+        else focusRow(Math.min(Math.max(at + (e.key === "ArrowDown" ? 1 : -1), 0), list.length - 1));
+        return;
+      }
+      if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && at >= 0) {
+        e.preventDefault();
+        const buttons = [...rows()[at].querySelectorAll<HTMLElement>(".att-btn")];
+        const i = buttons.indexOf(document.activeElement as HTMLElement);
+        buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length]?.focus();
+        return;
+      }
+      const code = STATUSES.find((x) => x.code === e.key.toUpperCase())?.code;
+      if (!code || e.repeat) return;
+      e.preventDefault();
+      const who = at >= 0 ? at : firstUnmarked;
+      if (who < 0) {
+        toast("Everyone has a mark: choose a student with ↑ or ↓ first");
+        return;
+      }
+      mark(list[who].id, code);
+      const next = list.findIndex((st, i) => i > who && !markOf(st.id));
+      if (next >= 0) focusRow(next);
+      else focusRow(who, code);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onScreen]);
+
   return (
     <div>
       <div className="view-header">
@@ -65,9 +123,12 @@ export default function AttendanceView() {
           All present
         </button>
       </div>
-      <p className="muted att-legend">P present · A absent · L late · E excused</p>
+      <p className="muted att-legend">
+        P present · A absent · L late · E excused · type the letter to mark the next student, <kbd>↑</kbd> <kbd>↓</kbd> to
+        choose another
+      </p>
 
-      <table className="data fit">
+      <table className="data fit" ref={table}>
         <thead>
           <tr>
             <th>Student</th>

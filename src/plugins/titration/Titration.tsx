@@ -25,6 +25,8 @@ import {
 } from "./chemistry";
 import { BURETTE_CAPACITY, useTitration } from "./titrationStore";
 import { CONCORDANT_WITHIN, concordance, flaskConcentrationFrom, titreVolume } from "./titres";
+import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "../shared/tool-layout.css";
 import "./titration.css";
 
@@ -85,12 +87,14 @@ export default function Titration() {
   const flaskVolume = t.flaskVolume + t.added;
   const reveal = !t.hideFlaskConcentration;
 
-  // The tap: run titrant in while it is open.
+  // The tap: run titrant in while it is open, and while the titration is in
+  // front (behind another screen it waits, so nothing runs past the end point unseen).
+  const inFront = useToolActive();
   useEffect(() => {
-    if (!t.tapOpen) return;
+    if (!t.tapOpen || !inFront) return;
     const interval = setInterval(() => useTitration.getState().add(useTitration.getState().tapRate * 0.05), 50);
     return () => clearInterval(interval);
-  }, [t.tapOpen]);
+  }, [t.tapOpen, inFront]);
 
   // The class view owns the screen; Escape (or ✕) hands it back.
   const openClassView = () => {
@@ -141,7 +145,7 @@ export default function Titration() {
 
   const runButtons = (
     <div className="row ti-run">
-      <button className={t.tapOpen ? "" : "primary"} disabled={empty} onClick={() => t.set({ tapOpen: !t.tapOpen })}>
+      <button className={t.tapOpen ? "" : "primary"} disabled={empty} onClick={() => t.set({ tapOpen: !t.tapOpen })} {...SPACE_RUNS}>
         <Icon name={t.tapOpen ? "stop_circle" : "play_arrow"} size={20} /> {t.tapOpen ? "Close tap" : "Open tap"}
       </button>
       <button onClick={() => t.record(pH)}>

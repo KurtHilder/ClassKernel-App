@@ -63,6 +63,8 @@ import {
   trialTable,
 } from "./induction";
 import { Observation, TRIALS_PER_COIL, Tab, useInduction } from "./inductionStore";
+import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "../shared/sim-controls.css";
 import "./induction.css";
 
@@ -196,7 +198,10 @@ export default function InductionView() {
   };
 
   // ---------- the animation ----------
+  // Hidden behind the classroom or another tool, it stands still until it is back in front.
+  const inFront = useToolActive();
   useEffect(() => {
+    if (!inFront) return;
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -287,7 +292,7 @@ export default function InductionView() {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
     // The loop reads everything through refs and the store.
-  }, []);
+  }, [inFront]);
 
   // ---------- EM-04's actions ----------
 
@@ -625,15 +630,15 @@ export default function InductionView() {
   // Drop it; while it falls, Pause; paused part-way, Carry on.
   const dropButton =
     dropState === "falling" ? (
-      <button onClick={pauseDrop}>
+      <button onClick={pauseDrop} {...SPACE_RUNS}>
         <Icon name="pause" size={20} /> Pause
       </button>
     ) : dropState === "paused" ? (
-      <button className="primary" onClick={carryOn}>
+      <button className="primary" onClick={carryOn} {...SPACE_RUNS}>
         <Icon name="play_arrow" size={20} /> Carry on
       </button>
     ) : (
-      <button className="primary" onClick={dropNow}>
+      <button className="primary" onClick={dropNow} {...SPACE_RUNS}>
         <Icon name="play_arrow" size={20} /> Drop it
       </button>
     );

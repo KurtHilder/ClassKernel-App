@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { useAppPick } from "../../store/appStore";
+import { useApp, useAppPick } from "../../store/appStore";
+import { usePageKeys } from "../../hooks/usePageKeys";
 import { dateTimeInZone, dateInZone } from "../../lib/time";
 import { shortDate } from "../../lib/format";
 import { Note, NoteKind, byNewest, noteInSection, noteMatches, notesBySection, orderedSections } from "../../lib/notes";
@@ -57,11 +58,14 @@ export default function StudentNotesView() {
 
   const forWhom = oneStudent ? student : "";
   const studentsWithNotes = useMemo(() => new Set(notes.map((n) => n.studentId)), [notes]);
+  const quickNote = () => openNoteEditor({ kind: "quick", studentId: forWhom });
+  // N, as in a lesson: a quick note, while this page is up (not behind a tool).
+  usePageKeys(useApp((st) => st.view === "notes"), { N: quickNote });
 
   return (
     <div className="notes-view">
       <div className="view-header">
-        <button className="primary" onClick={() => openNoteEditor({ kind: "quick", studentId: forWhom })}>
+        <button className="primary" onClick={quickNote} title="Write a quick note (N)" aria-keyshortcuts="N">
           <Icon name="edit_note" size={20} /> Quick note
         </button>
         <button onClick={() => openNoteEditor({ kind: "detailed", studentId: forWhom })}>

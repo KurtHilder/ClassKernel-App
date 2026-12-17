@@ -17,8 +17,9 @@ import AssessmentsView from "./components/marks/AssessmentsView";
 import ClassNotesView from "./components/ClassNotesView";
 import { ToolDeck } from "./components/PluginView";
 import ToolLauncher from "./components/ToolLauncher";
+import ShortcutsDialog from "./components/ShortcutsDialog";
+import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useExplanations } from "./plugins/shared/explanations";
-import { modalOpen } from "./components/Modal";
 import SettingsView from "./components/settings/SettingsView";
 import StudentNotesView from "./components/notes/StudentNotesView";
 import WaitingForFolder from "./components/WaitingForFolder";
@@ -141,19 +142,10 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [focusMode, setFocusMode]);
 
-  // Ctrl+Tab, like Alt+Tab between apps: back to whatever was in front before
-  // (the classroom page or an open tool), each just as it was left.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || !e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
-      const app = useApp.getState();
-      if (app.focusMode || app.dialog || modalOpen()) return;
-      e.preventDefault();
-      app.switchBack();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // The keys that work on every screen: Ctrl+Tab back to whatever was in front
+  // before (the classroom page or an open tool, each just as it was left),
+  // Alt+1 to 9 for the pages, Ctrl+K for the tools, F1 for the list of them all.
+  useAppShortcuts();
 
   // The classroom page and each tool share the pane's scroll bar: switching
   // between them, each gets its own place back. A new classroom page starts at the top.
@@ -168,6 +160,15 @@ export default function App() {
     lastFront.current = front;
     if (pane.current) pane.current.scrollTop = switched ? (scrollAt.current.get(front) ?? 0) : 0;
   }, [front]);
+  // A tool closed and opened again starts afresh, at the top.
+  useEffect(
+    () =>
+      useApp.subscribe((s, before) => {
+        if (s.openTools === before.openTools) return;
+        for (const id of before.openTools) if (!s.openTools.includes(id)) scrollAt.current.delete(`tool:${id}`);
+      }),
+    [],
+  );
 
   // Whole-app display scale for large touch panels. `zoom` scales layout,
   // inline px styles and SVG coherently, which a root font-size change can't
@@ -243,6 +244,7 @@ export default function App() {
         </div>
       </div>
       <ToolLauncher />
+      <ShortcutsDialog />
       <Overlays />
     </>
   );

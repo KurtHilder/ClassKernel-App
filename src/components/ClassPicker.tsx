@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { KeyboardEvent, useEffect, useRef, useState } from "react";
+import { create } from "zustand";
 import { useAppPick } from "../store/appStore";
 import Icon from "./Icon";
 import NewClassModal from "./NewClassModal";
@@ -7,6 +8,15 @@ import NewClassModal from "./NewClassModal";
 // button listing every class (with its colour) and "New class". It lives in
 // the top app bar; the parent-report preview, which covers the bar, shows the
 // same menu in its options panel.
+
+// Ctrl+O asks the top bar's menu to open (see hooks/useAppShortcuts.ts): a
+// count, so each press is a new request.
+const useClassMenu = create<{ asked: number }>(() => ({ asked: 0 }));
+
+/** Open the class menu in the top bar, or close it if it is open (Ctrl+O). */
+export function toggleClassMenu() {
+  useClassMenu.setState((s) => ({ asked: s.asked + 1 }));
+}
 
 /** The class's colour as a small dot; a hollow ring keeps names lined up when it has none. */
 function ClassDot({ color }: { color: string }) {
@@ -33,9 +43,49 @@ export default function ClassPicker({
   const [showArchived, setShowArchived] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
   const active = classes.filter((c) => !c.archived);
   const archived = classes.filter((c) => c.archived);
   const info = classes.find((c) => c.name === currentClass);
+
+  // Ctrl+O: the top bar's menu opens (or closes); with no class yet, its
+  // button is New class, so that opens instead. A press before this menu was
+  // on the screen is not one for it.
+  const asked = useClassMenu((s) => s.asked);
+  const seen = useRef(asked);
+  useEffect(() => {
+    if (inPanel || asked === seen.current) return;
+    seen.current = asked;
+    if (classes.length === 0) setShowNew(true);
+    else setOpen((o) => !o);
+  }, [asked, inPanel, classes.length]);
+
+  // Opened, the menu takes the focus, on the class in use (as any menu does),
+  // so the arrow keys and Enter work straight away.
+  useEffect(() => {
+    if (!open) return;
+    const items = menu.current?.querySelectorAll<HTMLElement>(".menu-item");
+    const checked = menu.current?.querySelector<HTMLElement>('[aria-checked="true"]');
+    (checked ?? items?.[0])?.focus();
+  }, [open]);
+
+  // ↑ and ↓ move through the menu (round from the end to the start), Home and
+  // End jump to the ends, and Tab leaves it closed.
+  const onMenuKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(menu.current?.querySelectorAll<HTMLElement>(".menu-item") ?? [])];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const to =
+      e.key === "ArrowDown" ? (at + 1) % items.length
+      : e.key === "ArrowUp" ? (at <= 0 ? items.length - 1 : at - 1)
+      : e.key === "Home" ? 0
+      : e.key === "End" ? items.length - 1
+      : null;
+    if (to !== null && items.length > 0) {
+      e.preventDefault();
+      items[to].focus();
+    } else if (e.key === "Tab") setOpen(false);
+  };
 
   // Close on a click elsewhere or Escape, like any menu. Escape stops here so
   // it doesn't also close the report preview the menu sits in.
@@ -44,10 +94,12 @@ export default function ClassPicker({
     const onDown = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
         setOpen(false);
+        // Back to the button, if the focus was in the menu that just closed.
+        if (ref.current?.contains(document.activeElement)) button.current?.focus();
       }
     };
     document.addEventListener("pointerdown", onDown);
@@ -60,6 +112,8 @@ export default function ClassPicker({
 
   const pick = (name: string) => {
     setOpen(false);
+    // The focus goes back to the button, not lost with the menu (for Ctrl+O and Enter).
+    button.current?.focus();
     void openClass(name);
   };
 
@@ -92,11 +146,12 @@ export default function ClassPicker({
         )
       ) : (
         <button
+          ref={button}
           className="class-picker-btn"
           onClick={() => setOpen(!open)}
           aria-haspopup="menu"
           aria-expanded={open}
-          title="Change class"
+          title={inPanel ? "Change class" : "Change class (Ctrl+O)"}
         >
           {info?.color ? <ClassDot color={info.color} /> : <Icon name="group" size={20} />}
           <span className="class-picker-name">{currentClass ?? "Pick a class"}</span>
@@ -106,7 +161,7 @@ export default function ClassPicker({
       )}
 
       {open && (
-        <div className="menu" role="menu" aria-label="Classes">
+        <div className="menu" role="menu" aria-label="Classes" ref={menu} onKeyDown={onMenuKey}>
           <div className="menu-label">Classes</div>
           {active.map((c) => classRow(c.name, c.color, [c.subject, c.room].filter(Boolean).join(" · ")))}
           {archived.length > 0 && (

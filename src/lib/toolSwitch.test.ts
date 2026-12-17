@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLASSROOM, closeTool, openTool, previous, touch } from "./toolSwitch";
+import { CLASSROOM, closeTool, keepSwitchedOn, openTool, previous, touch } from "./toolSwitch";
 
 describe("switching between the classroom and the tools", () => {
   it("puts the latest first", () => {
@@ -44,5 +44,15 @@ describe("switching between the classroom and the tools", () => {
     expect(previous([], "timer", ["timer"])).toBe(CLASSROOM);
     // A closed tool left in the order is skipped.
     expect(previous(["clock", "gone", CLASSROOM], "clock", ["clock"])).toBe(CLASSROOM);
+  });
+
+  it("closes a tool that is switched off, and leaves the lists alone when none is", () => {
+    const open = ["clock", "timer", "slope"];
+    const order = ["timer", CLASSROOM, "slope", "clock"];
+    expect(keepSwitchedOn(open, order, ["clock", "slope", "galvanic-cell"])).toEqual({ open: ["clock", "slope"], order: [CLASSROOM, "slope", "clock"] });
+    const same = keepSwitchedOn(open, order, ["clock", "timer", "slope"]);
+    expect(same.open).toBe(open);
+    expect(same.order).toBe(order);
+    expect(keepSwitchedOn(open, order, [])).toEqual({ open: [], order: [CLASSROOM] });
   });
 });

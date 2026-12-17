@@ -896,6 +896,80 @@ test.describe("circuit builder", () => {
     await page.getByRole("button", { name: "Run", exact: true }).click();
     await expect(page.locator(".cb-warnings")).toHaveCount(0);
   });
+
+  // Its temperature, read off its row of the memo, in °C.
+  const temperature = async (page: Page, label: RegExp) => {
+    const cells = await meterRow(page, label).locator("td").allInnerTexts();
+    const headers = await page.locator(".cb-memo table").last().locator("th").allInnerTexts();
+    return Number(cells[headers.indexOf("T (°C)")].replace(/\s/g, "").replace(",", "."));
+  };
+
+  test("time runs from switch-on: the resistors warm up, the most power the hottest, and Non-ohmic cuts the current", async ({ page }) => {
+    await page.getByLabel("Example circuit").selectOption("heating");
+    // Switched on a moment ago: everything at room temperature.
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await page.getByRole("button", { name: "Start again" }).click();
+    await expect.poll(() => temperature(page, /^Resistor R1$/)).toBe(20);
+    await expect(meterRow(page, /^A$/)).toContainText("1,50 A");
+    // A hundred times faster: within a few seconds they are near where they settle (R1 9 W, R2 6 W, R3 3 W).
+    await page.getByRole("button", { name: "×100", exact: true }).click();
+    await page.getByRole("button", { name: "Carry on" }).click();
+    await expect.poll(() => temperature(page, /^Resistor R1$/), { timeout: 10_000 }).toBeGreaterThan(120);
+    expect(await temperature(page, /^Resistor R2$/)).toBeGreaterThan(await temperature(page, /^Resistor R3$/));
+    expect(await temperature(page, /^Resistor R3$/)).toBeGreaterThan(40);
+    // Non-ohmic: warm resistors have more resistance, so the ammeter reads less.
+    await page.getByLabel(/^Non-ohmic/).check();
+    await expect(meterRow(page, /^A$/)).toContainText("1,45 A", { timeout: 10_000 });
+    await page.getByLabel(/^Non-ohmic/).uncheck();
+    await expect(meterRow(page, /^A$/)).toContainText("1,50 A");
+  });
+
+  test("Pause stops the clock, Space carries on, Start again goes back to switch-on", async ({ page }) => {
+    await page.getByLabel("Example circuit").selectOption("filament-lamp");
+    const clock = page.locator(".cb-time .cb-clock");
+    await expect(clock).not.toHaveText("t = 0,0 s");
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    const stopped = await clock.innerText();
+    await page.waitForTimeout(400);
+    await expect(clock).toHaveText(stopped);
+    await page.locator("body").press("Space");
+    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+    await expect(clock).not.toHaveText(stopped);
+    // Slowed right down and started again: the cold filament lets more current through than it will once it is hot.
+    await page.getByRole("button", { name: "×0,01", exact: true }).click();
+    await page.getByRole("button", { name: "Start again" }).click();
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    await expect(clock).toContainText("t = 0,0");
+    await expect(meterRow(page, /^A$/)).toContainText("0,25 A");
+    await page.getByRole("button", { name: "×1", exact: true }).click();
+    await page.getByRole("button", { name: "Carry on" }).click();
+    await expect(meterRow(page, /^A$/)).toContainText("0,23 A");
+  });
+
+  test("LEDs: one lights and one, turned round, stays dark; without its resistor an LED burns out until replaced", async ({ page }) => {
+    // Fewer animations: the view jumps to the whole grid at once in Build, so a tap lands where it is aimed.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.getByLabel("Example circuit").selectOption("led");
+    await expect(meterRow(page, /^LED1$/)).toContainText("lit");
+    await expect(meterRow(page, /^LED2$/)).toContainText("dark");
+    await expect(meterRow(page, /^V$/)).toContainText("2,00 V");
+    await page.getByRole("button", { name: "Build", exact: true }).click();
+    await tap(page, 13, 12);
+    await page.locator(".cb-part .seg button", { hasText: "Closed" }).click();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.locator(".cb-warnings")).toContainText("LED1 has burnt out");
+    await expect(meterRow(page, /^LED1$/)).toContainText("burnt out");
+    await expect(meterRow(page, /^V$/)).toContainText("6,00 V");
+    // Resistor back in, LED replaced: it lights again.
+    await page.getByRole("button", { name: "Build", exact: true }).click();
+    await tap(page, 13, 12);
+    await page.locator(".cb-part .seg button", { hasText: "Open" }).click();
+    await tap(page, 8, 10);
+    await page.getByRole("button", { name: "Replace the LED" }).click();
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.locator(".cb-warnings")).toHaveCount(0);
+    await expect(meterRow(page, /^LED1$/)).toContainText("lit");
+  });
 });
 
 test("galvanic cell: the reading follows the half-cells and the salt bridge, question mode hides it", async ({ page }) => {
@@ -1212,7 +1286,7 @@ test.describe("noise meter", () => {
     await page.getByRole("button", { name: "Side panel" }).click();
     await expect(page.locator(".noise-mini.inline")).toBeVisible();
     await expect(page.locator(".mini-stack .noise-mini")).toHaveCount(0);
-    await page.getByTitle("Exit teaching mode (Esc)").click();
+    await page.getByTitle("Exit teaching mode (Esc or T)").click();
 
     await page.locator(".noise-mini").getByRole("button", { name: "Open the noise meter" }).click();
     await expect(page.locator(".top-bar-title")).toHaveText("Class noise meter");

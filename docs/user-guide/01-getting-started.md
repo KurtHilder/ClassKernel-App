@@ -56,6 +56,10 @@ Every page has the same frame:
 | **Class** | The class's details, colour and free-form notes. |
 | **Settings** | App settings, students, room layout, seating rules, tools and export. |
 
+**Alt** with a number goes to a page from the keyboard, counting down the rail: **Alt+1** is Home, **Alt+2**
+Attendance, and so on, with **Alt+9** for Settings. Press **F1** on any screen for the list of every
+[keyboard shortcut](12-keyboard-shortcuts.md).
+
 Press the **☰** button at the top to expand the rail into a drawer with full names. The drawer also lists the
 [tools](09-teaching-tools.md) you've switched on. Press it again to collapse it. The app remembers your choice on
 this computer. When the list is too long for the screen, it scrolls; **Settings** stays put at the foot and the
@@ -73,6 +77,7 @@ Attendance, Seats, Lesson, Behaviour, Marks, Notes, the per-class Settings tabs 
 - Each class shows with its colour dot and its subject and room.
 - **New class** creates a class (see [Setting up a class](02-setting-up-a-class.md)).
 - Archived classes are tucked under **Archived** at the bottom of the menu.
+- **Ctrl+O** opens the menu from the keyboard: **↑** and **↓** choose a class, **Enter** opens it.
 
 ### Home
 
@@ -110,7 +115,7 @@ with flags, notes and history kept out of sight. You can change any of this unde
 ## Undo
 
 Most actions show a short message at the bottom of the screen. Where it makes sense, the message has an **Undo**
-button for a few seconds.
+button for a few seconds. **Ctrl+Z** presses it for you (see [Undo](12-keyboard-shortcuts.md#undo-ctrlz)).
 
 ![A message with Undo](../images/toast-undo.png)
 

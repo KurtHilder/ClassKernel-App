@@ -1,7 +1,8 @@
-import { Component, ReactNode, Suspense, lazy, useEffect, useMemo } from "react";
+import { Component, ReactNode, RefObject, Suspense, lazy, memo, useEffect, useMemo, useRef } from "react";
 import { useAppPick } from "../store/appStore";
 import { PluginManifest, enabledPlugins, pluginById } from "../plugins/registry";
-import { ToolActiveContext } from "../plugins/shared/toolActive";
+import { ToolActiveContext, useToolActive } from "../plugins/shared/toolActive";
+import { useSpaceRuns } from "../plugins/shared/spaceRuns";
 import Icon from "./Icon";
 // How the simulations fit each screen, after the app's own styles.
 import "../plugins/shared/simulations.css";
@@ -97,12 +98,16 @@ function ToolUnavailable() {
 
 // The app bar above carries the plugin's name, the switcher and the way back
 // to the classroom. Also used by the tools website, which shows one tool at a time.
-export function PluginPane({ plugin }: { plugin: PluginManifest }) {
+// Memoised: switching tools re-renders only the two whose place changes (through
+// useToolActive), not every tool open behind them.
+export const PluginPane = memo(function PluginPane({ plugin }: { plugin: PluginManifest }) {
   // lazy() wants a module; the manifest hands back the component itself.
   const View = useMemo(() => lazy(() => plugin.load().then((c) => ({ default: c }))), [plugin]);
+  const box = useRef<HTMLDivElement>(null);
 
   return (
-    <div className="plugin-view">
+    <div className="plugin-view" ref={box}>
+      <SpaceRuns box={box} />
       <div className="plugin-body">
         <PluginBoundary name={plugin.name}>
           <Suspense fallback={<div className="plugin-loading muted">Loading {plugin.name}…</div>}>
@@ -112,4 +117,14 @@ export function PluginPane({ plugin }: { plugin: PluginManifest }) {
       </div>
     </div>
   );
+});
+
+/**
+ * Space presses the tool's run button while it is in front (see
+ * plugins/shared/spaceRuns.ts). On its own, so bringing a tool to the front
+ * re-renders this, not the whole tool.
+ */
+function SpaceRuns({ box }: { box: RefObject<HTMLDivElement | null> }) {
+  useSpaceRuns(box, useToolActive());
+  return null;
 }

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { currentTimeZone, listTimeZones } from "../../lib/time";
 import { FlipDisplay } from "../shared/FlipDigits";
 import { clockParts, digitalText, handAngles, offsetLabel, zoneCity } from "./clock";
+import { useToolActive } from "../shared/toolActive";
 import "./clock.css";
 import Icon from "../../components/Icon";
 
@@ -39,13 +40,15 @@ function writeOptions(o: ClockOptions) {
   }
 }
 
-/** Re-render every `ms` milliseconds with the current time. */
-function useNow(ms: number): Date {
+/** Re-render every `ms` milliseconds with the current time, while `active`. */
+function useNow(ms: number, active: boolean): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
+    if (!active) return;
+    setNow(new Date());
     const id = setInterval(() => setNow(new Date()), ms);
     return () => clearInterval(id);
-  }, [ms]);
+  }, [ms, active]);
   return now;
 }
 
@@ -124,7 +127,8 @@ export default function ClockView() {
       return next;
     });
 
-  const now = useNow(250);
+  // Hidden behind the classroom or another tool, it stops ticking until it is back in front.
+  const now = useNow(250, useToolActive());
   const appZone = currentTimeZone();
   // The tools website has no Settings: the zone it follows is the device's own.
   const ownZoneName = import.meta.env.MODE === "tools" ? "This device's time zone" : "App time zone";

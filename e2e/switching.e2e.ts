@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { enableTools, expect, nav, openTool, reveal, test } from "./fixtures";
+import { enableTools, expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
 
 // Switching between the classroom and the open tools, like switching between
 // apps: each stays just as it was left, the switcher in the top bar brings any
@@ -70,6 +70,28 @@ test("Ctrl+Tab flicks between the last two, and × closes a tool, which then ope
   await expect(page.locator("main .md-tab.active")).toHaveText("Periodic table");
 });
 
+test("a tool switched off in Settings closes; one shown to the class keeps the screen from Ctrl+Tab", async ({ page }) => {
+  await enableTools(page, ["clock", "collisions"]);
+  await openTool(page, "Clock");
+  await settingsTab(page, "Tools");
+  await page.locator("#plugin-clock").uncheck();
+  // Closed with it: nothing left in the switcher, and Ctrl+Tab has nowhere to go.
+  await expect(switcher(page)).toHaveCount(0);
+  await page.keyboard.press("Control+Tab");
+  await expect(page.locator("#plugin-clock")).toBeVisible();
+
+  // Shown to the class, a tool keeps the screen until it hands it back.
+  await openTool(page, "Collisions and impulse");
+  await page.getByRole("button", { name: "Show to class" }).click();
+  const board = page.locator(".sim-board.class-view");
+  await expect(board).toBeVisible();
+  await page.keyboard.press("Control+Tab");
+  await expect(board).toBeVisible();
+  await board.getByRole("button", { name: "Back to the controls" }).click();
+  await page.keyboard.press("Control+Tab");
+  await expect(page.locator(".top-bar-title")).not.toHaveText("Collisions and impulse");
+});
+
 test("a tool behind the classroom leaves the keys alone", async ({ page }) => {
   await enableTools(page, ["stopwatch"]);
   await openTool(page, "Stopwatch");
@@ -85,6 +107,24 @@ test("a tool behind the classroom leaves the keys alone", async ({ page }) => {
   // In front, Space starts it as before.
   await page.locator("body").press("Space");
   await expect(panel.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+});
+
+test("a simulation behind the classroom stands still, and carries on from there when it is back", async ({ page }) => {
+  await enableTools(page, ["collisions"]);
+  await openTool(page, "Collisions and impulse");
+  const time = page.locator(".sim-readout", { hasText: /^Time/ }).locator(".sim-readout-value");
+  const seconds = async () => Number((await time.textContent())!.replace(" s", "").replace(",", "."));
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect.poll(seconds).toBeGreaterThan(0.05);
+  await classroom(page).click();
+  await page.waitForTimeout(150);
+  const left = await seconds();
+  await page.waitForTimeout(800);
+  expect(await seconds()).toBe(left);
+  // Back in front, still running, from the moment it was left.
+  await chip(page, "Collisions and impulse").click();
+  await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await expect.poll(seconds).toBeGreaterThan(left);
 });
 
 test("the Tools list finds a tool and switches it on; past eight open, the one used longest ago closes", async ({ page }) => {

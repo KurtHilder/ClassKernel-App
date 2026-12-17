@@ -154,13 +154,14 @@ function useFrameNow(active: boolean): number {
 
 export default function StopwatchView() {
   const { sw, start, pause, lap, restart } = useStopwatch();
-  const now = useFrameNow(sw.running);
+  // Open behind another screen (the desktop app keeps it running there), it leaves the keys alone,
+  // and its face stops redrawing: the time is kept by the clock, so it is right again once it is back.
+  const inFront = useToolActive();
+  const now = useFrameNow(sw.running && inFront);
   const total = elapsed(sw, now);
   const rows = lapRows(sw.laps);
   const lastLap = sw.laps.length ? sw.laps[sw.laps.length - 1] : 0;
   const rootRef = useRef<HTMLDivElement>(null);
-  // Open behind another screen (the desktop app keeps it running there), it leaves the keys alone.
-  const inFront = useToolActive();
 
   const toggle = sw.running ? pause : start;
   const startLabel = sw.running ? "Pause" : total > 0 ? "Resume" : "Start";

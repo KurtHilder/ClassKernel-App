@@ -71,3 +71,14 @@ export function closeTool(open: readonly string[], order: readonly string[], id:
 export function previous(order: readonly string[], current: string, open: readonly string[]): string | null {
   return order.find((k) => k !== current && (k === CLASSROOM || open.includes(k))) ?? (current !== CLASSROOM ? CLASSROOM : null);
 }
+
+/**
+ * Only the tools still switched on stay open: a tool switched off in Settings
+ * (or in the settings of a data folder opened later) closes with it, so it
+ * holds no place among the eight and Ctrl+Tab never goes to it. The same
+ * lists come back when nothing closes.
+ */
+export function keepSwitchedOn(open: string[], order: string[], on: readonly string[]): { open: string[]; order: string[] } {
+  if (open.every((t) => on.includes(t))) return { open, order };
+  return { open: open.filter((t) => on.includes(t)), order: order.filter((k) => k === CLASSROOM || on.includes(k)) };
+}

@@ -6,7 +6,8 @@ import { openToolLauncher } from "./ToolLauncher";
 // The switcher in the top bar, like a taskbar: the classroom first, then each
 // open tool. A tap brings one to the front just as it was left (the tools keep
 // running behind, see lib/toolSwitch.ts); the × closes a tool; + opens the
-// list of every tool. Ctrl+Tab goes back to whatever was in front before.
+// list of every tool. Ctrl+Tab goes back to whatever was in front before,
+// Ctrl+W closes the tool in front and Ctrl+K opens the list (hooks/useAppShortcuts.ts).
 
 export default function AppSwitcher({ classroomPage }: { classroomPage: string }) {
   const { view, activePlugin, openTools, userPrefs, openPlugin, closeTool, goToClassroom } = useAppPick(
@@ -48,13 +49,18 @@ export default function AppSwitcher({ classroomPage }: { classroomPage: string }
               <Icon name={p.icon} size={20} />
               <span className="switch-chip-label">{p.name}</span>
             </button>
-            <button className="switch-chip-close" onClick={() => closeTool(p.id)} aria-label={`Close ${p.name}`} title={`Close ${p.name}`}>
+            <button
+              className="switch-chip-close"
+              onClick={() => closeTool(p.id)}
+              aria-label={`Close ${p.name}`}
+              title={active ? `Close ${p.name} (Ctrl+W)` : `Close ${p.name}`}
+            >
               <Icon name="close" size={16} />
             </button>
           </span>
         );
       })}
-      <button className="icon-btn switch-add" onClick={openToolLauncher} aria-label="Open another tool" title="Open another tool">
+      <button className="icon-btn switch-add" onClick={openToolLauncher} aria-label="Open another tool" title="Open another tool (Ctrl+K)">
         <Icon name="add" />
       </button>
     </nav>

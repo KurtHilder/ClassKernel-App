@@ -27,6 +27,11 @@ immediately. Students are listed by surname.
 
 To take or correct the register for another day, change the **date** at the top left.
 
+**From the keyboard:** press **P**, **A**, **L** or **E** to mark the first student without a mark; the next one
+without a mark is chosen straight away, so a class called in order is one key per student. **↑** and **↓** choose
+another student to change, and **Ctrl+Z** takes back **All present**. See
+[Taking the register from the keyboard](12-keyboard-shortcuts.md#taking-the-register-from-the-keyboard).
+
 Starting a lesson (**Start lesson** on the Lesson page, or **Randomise**) also marks everyone present who has no mark
 for today yet. Marks you've already made, such as an absence, stay as they are. See
 [Start lesson](05-lesson.md#start-lesson).

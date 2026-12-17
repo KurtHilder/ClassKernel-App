@@ -48,7 +48,7 @@ There are three kinds of note:
 
 | Kind | What it is | Written from |
 | --- | --- | --- |
-| **Quick note** | A line or two, with tags. About one student, or about the lesson. | A student's pop-up in a lesson (**Note**), the lesson toolbar's **Quick note**, or **Quick note** here. See [Notes in a lesson](05-lesson.md#notes). |
+| **Quick note** | A line or two, with tags. About one student, or about the lesson. | A student's pop-up in a lesson (**Note**), the lesson toolbar's **Quick note**, or **Quick note** here (or press **N**). See [Notes in a lesson](05-lesson.md#notes). |
 | **Detailed note** | A dated entry about one student, in sections: *Work ethic*, *Behaviour*, *Assessment*… | **Detailed note** here. |
 | **Form F** | The IEB teacher comment form for an accommodation/exemption application. | **Form F** here. |
 

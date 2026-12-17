@@ -1,7 +1,7 @@
 import { Locator, Page, test as base } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { ALL_TOOLS, enableTools, expect, nav, openTool, reveal, settingsTab, test } from "../../e2e/fixtures";
+import { ALL_TOOLS, enableTools, expect, nav, openTool as openOneMore, reveal, settingsTab, test } from "../../e2e/fixtures";
 import { ReadSheet, readXlsx } from "../../src/lib/xlsxRead";
 import { buildXlsx } from "../../src/lib/xlsx";
 
@@ -29,6 +29,16 @@ async function settle(page: Page, ms = 300) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(ms);
+}
+
+/**
+ * Open a tool on its own. The app keeps the tools opened before it running behind, hidden, where their controls would
+ * still match this script's selectors: close them first, as a teacher would with the ✕ on each in the switcher.
+ */
+async function openTool(page: Page, name: string) {
+  const close = page.locator(".switch-chip-close");
+  while ((await close.count()) > 0) await close.first().click();
+  await openOneMore(page, name);
 }
 
 /** Scroll the page (and any scrolling column on it) back to the top. */
@@ -500,7 +510,7 @@ test("teaching tools", async ({ page }) => {
   await nav(page, "Home");
   await shotOf(page, page.locator(".mini-stack .timer-mini"), "timer-mini", 4);
   await page.locator(".timer-mini").getByRole("button", { name: "Open the test timer" }).click();
-  await page.locator("main button", { hasText: "Stop" }).click();
+  await page.locator("main button:visible", { hasText: "Stop" }).click();
 
   await openTool(page, "Clock");
   await page.locator(".clock-toolbar button", { hasText: "Analog" }).click();
@@ -511,11 +521,11 @@ test("teaching tools", async ({ page }) => {
   await openTool(page, "Stopwatch");
   await page.locator("main .sw-main").click();
   await page.waitForTimeout(1300);
-  await page.locator("main button", { hasText: "Lap" }).click();
+  await page.locator("main button:visible", { hasText: "Lap" }).click();
   await page.waitForTimeout(1100);
-  await page.locator("main button", { hasText: "Lap" }).click();
+  await page.locator("main button:visible", { hasText: "Lap" }).click();
   await page.waitForTimeout(1500);
-  await page.locator("main button", { hasText: "Lap" }).click();
+  await page.locator("main button:visible", { hasText: "Lap" }).click();
   await page.waitForTimeout(600);
   await page.locator("main .sw-main").click();
   await shot(page, "stopwatch");
@@ -574,6 +584,13 @@ test("teaching tools", async ({ page }) => {
   await page.getByLabel("Example circuit").selectOption("series-parallel-lamps");
   await toTop(page, ".cb-controls");
   await shot(page, "circuit-builder", 1200);
+  // Five minutes after switch-on, at a hundred times the speed: the resistors in their heat colours, and the Heat panel.
+  await page.getByLabel("Example circuit").selectOption("heating");
+  await page.getByRole("button", { name: "×100", exact: true }).click();
+  await expect(page.locator(".cb-time .cb-clock")).toHaveText(/^t = [3-9]\d\d s$/, { timeout: 15_000 });
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.locator(".cb-controls").evaluate((e) => (e.scrollTop = 266));
+  await shot(page, "circuit-builder-heat", 300);
 
   await openTool(page, "Photoelectric effect and spectra");
   await page.getByLabel("Compare with").selectOption("zinc");

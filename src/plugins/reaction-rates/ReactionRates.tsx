@@ -12,6 +12,8 @@ import { GRAPHS_H, GRAPHS_W, SCENE_H, SCENE_W, drawGraphs, drawScene } from "./d
 import { conditionsLabel, explainChange } from "./explain";
 import { INITIAL_SPAN, Reaction, SOLIDS, Solid, Surface, activationEnergy, initialRate, limiting, metalLeft, recentRate, stepSim } from "./rates";
 import { Speed, useRates } from "./rateStore";
+import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "../shared/sim-controls.css";
 
 const PRINT_MM_PER_UNIT = 0.15;
@@ -47,7 +49,10 @@ export default function ReactionRates() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Hidden behind the classroom or another tool, it stands still until it is back in front.
+  const inFront = useToolActive();
   useEffect(() => {
+    if (!inFront) return;
     let frame = 0;
     let last = performance.now();
     let sinceBump = 0;
@@ -75,7 +80,7 @@ export default function ReactionRates() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [inFront]);
 
   const draw = () => {
     const st = useRates.getState();
@@ -184,7 +189,7 @@ export default function ReactionRates() {
   );
 
   const runButton = (
-    <button className={running ? "" : "primary"} onClick={run}>
+    <button className={running ? "" : "primary"} onClick={run} {...SPACE_RUNS}>
       <Icon name={running ? "pause" : "play_arrow"} size={20} /> {running ? "Pause" : sim.done ? "Run again" : "Run"}
     </button>
   );

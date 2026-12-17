@@ -58,6 +58,11 @@ Every setting saves as soon as you change it.
 
 ![The room plan in navy and gold](../images/lesson-navy.png)
 
+### Keyboard shortcuts
+
+**Show the shortcuts** opens the list of every keyboard shortcut, as **F1** does on any screen. Nothing here needs
+setting up. See [Keyboard shortcuts](12-keyboard-shortcuts.md).
+
 ### Classes and students from a spreadsheet
 
 ![Classes and students from a spreadsheet](../images/settings-classes-spreadsheet.png)

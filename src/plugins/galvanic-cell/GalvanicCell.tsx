@@ -36,6 +36,8 @@ import {
   voltsText,
 } from "./cell";
 import { CellAnimator, SCENE_H, SCENE_W, buildScene } from "./drawing";
+import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "./galvanic-cell.css";
 
 type Speed = 1 | 5 | 20;
@@ -160,11 +162,15 @@ export default function GalvanicCell() {
     return () => observer.disconnect();
   }, [fit, classView]);
 
+  // Hidden behind the classroom or another tool, it stands still until it is back in front.
+  const inFront = useToolActive();
+
   // The loop: move the cell on, move the particles, draw.
   // The electrons, ions and bubbles keep moving even when the computer asks
   // for fewer animations (Windows' "Animation effects" off, common on school
   // machines): here the movement is the lesson, not decoration.
   useEffect(() => {
+    if (!inFront) return;
     let frame = 0;
     let last = performance.now();
     let lastPublished = last;
@@ -200,7 +206,7 @@ export default function GalvanicCell() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [inFront]);
 
   // The class view owns the screen; Escape (or ✕) hands it back.
   const openClassView = () => {
@@ -255,7 +261,7 @@ export default function GalvanicCell() {
   const logK = logCoefficient(state.temperature, a.n);
 
   const runButton = (
-    <button className={running ? "" : "primary"} onClick={() => setRunning((r) => !r)} disabled={!a.running && !running}>
+    <button className={running ? "" : "primary"} onClick={() => setRunning((r) => !r)} disabled={!a.running && !running} {...SPACE_RUNS}>
       <Icon name={running ? "pause" : "play_arrow"} size={20} /> {running ? "Pause" : a.flat ? "Flat" : "Run the cell"}
     </button>
   );

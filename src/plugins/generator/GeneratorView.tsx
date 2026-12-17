@@ -9,6 +9,8 @@ import Segmented from "../../components/Segmented";
 import { APP_H, APP_W, Across, END_VIEW, GRAPH_H, GRAPH_W, drawApparatus, drawGraphs } from "./drawing";
 import { GenParams, Kind, StartPlane, angleStep, degrees, drive, driveOmega, flux, fluxRate, outputEmf, peakEmf, position, sample, turned } from "./generator";
 import { GenOptions, GenState, GraphAxis, useGenerator } from "./generatorStore";
+import { useToolActive } from "../shared/toolActive";
+import { SPACE_RUNS } from "../shared/spaceRuns";
 import "./generator.css";
 
 const WINDOWS = [1, 2, 4, 8].map((s) => ({ value: s, label: `${s} s` }));
@@ -163,7 +165,10 @@ export default function GeneratorView() {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
+  // Hidden behind the classroom or another tool, it stands still until it is back in front.
+  const inFront = useToolActive();
   useEffect(() => {
+    if (!inFront) return;
     let frame = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -224,7 +229,7 @@ export default function GeneratorView() {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [inFront]);
 
   const draw = () => {
     const st = useGenerator.getState();
@@ -380,7 +385,7 @@ export default function GeneratorView() {
     </div>
   );
   const runButton = (
-    <button className={running ? "" : "primary"} onClick={run}>
+    <button className={running ? "" : "primary"} onClick={run} {...SPACE_RUNS}>
       <Icon name={running ? "pause" : "play_arrow"} size={20} /> {running ? "Stop" : "Turn it"}
     </button>
   );
