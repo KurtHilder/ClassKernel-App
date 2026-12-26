@@ -25,7 +25,8 @@ Open **Attendance** in the navigation rail. The register is for the class chosen
 The counts across the top (*present, absent, late, excused, unmarked*) update as you go. Every tap saves
 immediately. Students are listed by surname.
 
-To take or correct the register for another day, change the **date** at the top left.
+To take or correct the register for another day, change the **date** at the top left. The heading over the buttons
+says which day you're marking: *Today*, or the date. It goes back to today when you open another class.
 
 **From the keyboard:** press **P**, **A**, **L** or **E** to mark the first student without a mark; the next one
 without a mark is chosen straight away, so a class called in order is one key per student. **↑** and **↓** choose

@@ -171,3 +171,58 @@ test("a comment on a student's paper, from the button at the end of their row", 
   await dialog.getByRole("button", { name: "Clear" }).click();
   await expect(button).not.toHaveClass(/has-comment/);
 });
+
+test("taking out a question asks first, and every mark stays with its question", async ({ page }) => {
+  await nav(page, "Marks");
+  await page.locator("tr", { hasText: "Forces & energy test" }).getByRole("button", { name: "Enter marks" }).click();
+  await reveal(page);
+  const grid = page.locator(".mark-grid");
+  // A student with a mark for every question.
+  const row = grid.locator("tbody tr.done").first();
+  const name = await row.locator("td.col-name").allInnerTexts();
+  const marks = () => row.locator("input.grid-input").evaluateAll((els) => els.map((e) => Number((e as HTMLInputElement).value)));
+  const outOf = () => grid.locator("thead th.col-q .q-sub").allInnerTexts();
+  const [marksBefore, outOfBefore] = [await marks(), await outOf()];
+  const withoutQ2 = <T>(list: T[]) => list.filter((_, i) => i !== 1);
+
+  const editQuestions = page.getByRole("button", { name: "Edit questions" });
+  const startMarking = page.getByRole("button", { name: "Start marking" });
+  const questions = page.locator("table.data tbody tr");
+  const dialog = page.locator(".modal");
+  await editQuestions.click();
+  const n = await questions.count();
+  await questions.nth(1).getByTitle("Remove question").click();
+  await expect(dialog).toContainText("Remove question 2?");
+  await expect(dialog).toContainText(/\(\d+ students\)/);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(questions).toHaveCount(n);
+  await questions.nth(1).getByTitle("Remove question").click();
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(questions).toHaveCount(n - 1);
+  await startMarking.click();
+
+  await expect(row).toBeVisible();
+  expect(await marks()).toEqual(withoutQ2(marksBefore));
+  expect(await outOf()).toEqual(withoutQ2(outOfBefore));
+  await expect(grid.locator("input.over")).toHaveCount(0);
+  const total = withoutQ2(marksBefore).reduce((a, b) => a + b, 0);
+  await expect(row.locator("td.col-total").first()).toHaveText(String(total));
+
+  // The Markbook agrees with the marking grid.
+  const percentage = await row.locator("td.col-total").nth(1).innerText();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "Markbook" }).click();
+  const heads = await page.locator(".markbook thead tr").first().locator("th").allInnerTexts();
+  const inBook = page.locator(".markbook tbody tr").filter({ hasText: name[0] }).filter({ hasText: name[1] });
+  await expect(inBook.locator("td").nth(heads.findIndex((h) => h.includes("Forces & energy test")))).toHaveText(percentage);
+
+  // A question added now starts without marks: none were left behind by the one that used to be last.
+  await page.locator(".top-bar").getByRole("button", { name: "Back" }).click();
+  await page.getByTitle("Set up the questions").first().click();
+  await page.getByRole("button", { name: "Add question" }).click();
+  await questions.last().locator('input[type="number"]').fill("5");
+  await startMarking.click();
+  const added = page.getByRole("textbox", { name: `Q${n} for ` });
+  await expect(added.first()).toBeVisible();
+  for (const cell of await added.all()) await expect(cell).toHaveValue("");
+});

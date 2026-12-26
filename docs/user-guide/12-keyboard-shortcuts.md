@@ -195,7 +195,7 @@ opens **New class**.
 ## Undo: Ctrl+Z
 
 When a change can be taken back, a message at the bottom of the screen offers **Undo** (or **Restore**) for about
-six seconds. **Ctrl+Z** presses that button for you. It undoes:
+six seconds, or until you open another class. **Ctrl+Z** presses that button for you. It undoes:
 
 - **All present** on the Attendance page
 - a behaviour recorded for a student (from their seat, the side panel or Pick a student), and a batch once it's
@@ -207,6 +207,8 @@ six seconds. **Ctrl+Z** presses that button for you. It undoes:
 - removing a student
 - deleting a desk, or clearing the room, in the room layout
 - discarding a batch selection (**Restore**)
+
+It takes back only that one change: anything else done since, on this computer or another, stays.
 
 **Ctrl+Z** does nothing once the message has gone, and it leaves a tool's own undo alone: in the circuit builder it
 undoes your last change to the circuit. While you're typing in a box, it undoes your typing, as it always does.
@@ -302,6 +304,6 @@ box. The app's own keys (**Alt** with a number, **Ctrl+K** and the rest) are for
 | --- | --- |
 | A letter key does nothing | Is the cursor in a box? Click an empty part of the page. Is a pop-up, a dialog or the student picker open? Close it. Is the page hidden behind a tool? Press **Ctrl+Tab** to bring it back. On the Lesson page, is a batch being picked? |
 | **Space** doesn't run the simulation | Is the simulation the one in front? Did you move to a button with **Tab**? Click an empty part of the page. |
-| **Ctrl+Z** does nothing | The **Undo** message has gone (it stays about six seconds), the cursor is in a box, or a tool is in front. |
+| **Ctrl+Z** does nothing | The **Undo** message has gone (it stays about six seconds, and goes when you open another class), the cursor is in a box, or a tool is in front. |
 | **Alt** and a number do nothing | Use the number keys along the top of the keyboard, not the number pad. In teaching mode and while a tool is shown to the class they wait on purpose. |
 | **Ctrl+Tab**, **Ctrl+W** or **Ctrl+K** do nothing | A tool is shown to the class (press **Esc** first), a dialog is open, or you're in teaching mode. |

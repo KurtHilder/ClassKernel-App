@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useApp, useAppPick } from "../store/appStore";
 import { AttendanceStatus, BehaviourCode, SeatAssignment } from "../lib/types";
 import { displayStudentName, seatSurname } from "../lib/privacy";
+import { seatedInPlan } from "../lib/seating";
 import { useSeatingShuffle } from "../hooks/useSeatingShuffle";
 import { seatBadge, useLessonSession } from "../hooks/useLessonSession";
 import { useBatchEntry } from "../hooks/useBatchEntry";
@@ -65,10 +66,7 @@ export default function LessonView() {
   const { byId, lessonEvents, pointsToday, pointsVisible, statusOf, outNow, outVisitOf } = lesson;
   const batch = useBatchEntry(lesson.logBatch);
 
-  const planSeats = useMemo(
-    () => seating.filter((s) => s.planName === activePlan && s.studentId),
-    [seating, activePlan],
-  );
+  const planSeats = useMemo(() => seatedInPlan(seating, activePlan, byId), [seating, activePlan, byId]);
   // While rerolling, draw the live shuffle frame instead of the saved seats.
   const shownSeats = shuffleFrame ?? planSeats;
   // Who sits where, as lookups: the room plan asks once per seat.

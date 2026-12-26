@@ -51,6 +51,14 @@ export function allSeatSlots(desks: Desk[]): SeatSlot[] {
 }
 
 /**
+ * Who sits where in one plan. A seat still kept for a student who is no longer
+ * in the class (removed on another computer, say) counts as empty.
+ */
+export function seatedInPlan(seating: SeatAssignment[], planName: string, byId: Map<string, Student>): SeatAssignment[] {
+  return seating.filter((s) => s.planName === planName && byId.has(s.studentId));
+}
+
+/**
  * How close a seat is to the front of the room: 0 at the front edge, growing
  * toward the back. Which canvas edge is "front" is configurable per room.
  */

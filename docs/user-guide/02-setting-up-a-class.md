@@ -51,7 +51,8 @@ Go to **Settings → Students**. Like every per-class Settings tab, it works on 
   and dashboards. **Notes** are free text. Both stay off class-facing screens unless you choose otherwise in
   [Settings → General](10-settings.md#privacy-on-the-big-screen).
 - **Attendance** and **Behaviour** show each student's attendance rate and net behaviour points so far.
-- **✕** removes a student (with Undo). Their attendance, behaviour and marks stay in the class's files.
+- **✕** removes a student and frees their seat in every seating plan (with Undo, which gives it back). Their
+  attendance, behaviour and marks stay in the class's files.
 - With the dashboards tool switched on, a **chart** button opens that student's dashboard.
 
 ### Import a list

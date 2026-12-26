@@ -1,8 +1,9 @@
 import { useRef, useState } from "react";
-import { NEEDS_DATA_FOLDER, useAppPick, useWorkingFromCopy } from "../store/appStore";
+import { NEEDS_DATA_FOLDER, useApp, useAppPick, useWorkingFromCopy } from "../store/appStore";
 import { newId } from "../lib/id";
 import { DEFAULT_DESK_SIZES, Desk, DeskShape, FrontEdge } from "../lib/types";
 import { PASTEL_PRESETS } from "../lib/tableColours";
+import { putBack } from "../lib/undo";
 import { useCanvasZoom } from "../hooks/useCanvasZoom";
 import RoomCanvas, { GRID, ROOM_H, ROOM_W, svgPointFromClient, toRoomCoords } from "./RoomCanvas";
 import Icon from "./Icon";
@@ -250,10 +251,13 @@ export default function LayoutDesigner() {
 
   const deleteSelected = () => {
     if (!selectedDesk) return;
-    const previous = desks;
-    void setDesks(desks.filter((d) => d.id !== selectedDesk.id));
+    const before = desks;
+    void setDesks(before.filter((d) => d.id !== selectedDesk.id));
     setSelected(null);
-    showToast("Desk deleted", { label: "Undo", run: () => void setDesks(previous) });
+    showToast("Desk deleted", {
+      label: "Undo",
+      run: () => void setDesks(putBack(useApp.getState().desks, selectedDesk, before, (d) => d.id)),
+    });
   };
 
   const duplicateSelected = () => {
@@ -276,10 +280,17 @@ export default function LayoutDesigner() {
       danger: true,
     });
     if (!ok) return;
-    const previous = desks;
+    const cleared = useApp.getState().desks;
     void setDesks([]);
     setSelected(null);
-    showToast("Room cleared", { label: "Undo", run: () => void setDesks(previous) });
+    showToast("Room cleared", {
+      label: "Undo",
+      run: () => {
+        // The desks as they were, with any put in since.
+        const now = useApp.getState().desks;
+        void setDesks([...cleared.filter((c) => !now.some((d) => d.id === c.id)), ...now]);
+      },
+    });
   };
 
   const addCrop = () => {

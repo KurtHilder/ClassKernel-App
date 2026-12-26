@@ -3,7 +3,9 @@ import { useApp, useAppPick } from "../store/appStore";
 import { today } from "../lib/id";
 import { AttendanceStatus, studentName, sortByName } from "../lib/types";
 import { attendanceByStudent, attendanceSummary } from "../lib/stats";
+import { longDate } from "../lib/format";
 import { isTyping, overlayUp } from "../lib/shortcuts";
+import { takeBackMarks } from "../lib/undo";
 
 const STATUSES: Array<{ code: AttendanceStatus; label: string }> = [
   { code: "P", label: "Present" },
@@ -39,12 +41,13 @@ export default function AttendanceView() {
   };
 
   const markAllPresent = () => {
-    const previous = attendance;
+    const before = attendance.filter((e) => e.date === date);
     const rest = attendance.filter((e) => e.date !== date);
-    void setAttendance([...rest, ...students.map((s) => ({ date, studentId: s.id, status: "P" as const, note: "" }))]);
+    const marks = students.map((s) => ({ date, studentId: s.id, status: "P" as const, note: "" }));
+    void setAttendance([...rest, ...marks]);
     showToast("Everyone marked present — adjust the exceptions", {
       label: "Undo",
-      run: () => void setAttendance(previous),
+      run: () => void setAttendance(takeBackMarks(useApp.getState().attendance, marks, before)),
     });
   };
 
@@ -110,7 +113,13 @@ export default function AttendanceView() {
   return (
     <div>
       <div className="view-header">
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        {/* The box holds what is being typed. Left empty, it goes back to the date below: every mark has a day. */}
+        <input
+          type="date"
+          defaultValue={date}
+          onChange={(e) => e.target.value && setDate(e.target.value)}
+          onBlur={(e) => (e.target.value = date)}
+        />
         <div className="spacer" />
         <div className="att-summary">
           <span>✓ {summary.present} present</span>
@@ -132,7 +141,7 @@ export default function AttendanceView() {
         <thead>
           <tr>
             <th>Student</th>
-            <th style={{ width: 220 }}>Today</th>
+            <th style={{ width: 220 }}>{date === today() ? "Today" : longDate(date)}</th>
             {showDetails && (
               <>
                 <th style={{ width: 130 }}>Attendance rate</th>

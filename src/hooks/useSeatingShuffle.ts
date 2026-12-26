@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "../store/appStore";
 import { SeatAssignment } from "../lib/types";
 import { assignRandomSeats } from "../lib/seating";
 import { lessonStartedMessage } from "../lib/lessonState";
-import { today } from "../lib/id";
 import { flashTiming } from "../lib/motion";
+import { takeBackMarks } from "../lib/undo";
 
 const SHUFFLE_FRAMES = 12;
 const SHUFFLE_INTERVAL = 90;
@@ -18,7 +18,8 @@ const SHUFFLE_INTERVAL = 90;
  * Seats are assigned once per lesson: after a successful reroll the class is
  * locked (see lessonState.ts) until End lesson, a new day, or the reseat PIN.
  * Every Randomise button goes through here, so the lock can't be sidestepped.
- * A reroll also starts the lesson if one isn't running yet.
+ * A reroll also starts the lesson if one isn't running yet. Opening another
+ * class while the names are still flashing calls it off: neither class changes.
  */
 export function useSeatingShuffle() {
   const [shuffleFrame, setShuffleFrame] = useState<SeatAssignment[] | null>(null);
@@ -30,20 +31,18 @@ export function useSeatingShuffle() {
 
   // Clear the handle too, not just the interval: StrictMode's dev remount
   // reuses this ref, and a stale handle would make randomise() bail forever.
-  useEffect(
-    () => () => {
-      if (timer.current) clearInterval(timer.current);
-      timer.current = null;
-    },
-    [],
-  );
+  const stop = useCallback(() => {
+    if (timer.current) clearInterval(timer.current);
+    timer.current = null;
+  }, []);
+  useEffect(() => stop, [stop]);
 
   const isShuffling = shuffleFrame !== null;
 
   const randomise = (activePlan: string) => {
     if (timer.current) return;
     // Read live state at call time so the result is never stale.
-    const { students, desks, seatingPrefs, roomConfig, showToast, seatingLocked } = useApp.getState();
+    const { currentClass, students, desks, seatingPrefs, roomConfig, showToast, seatingLocked } = useApp.getState();
     if (seatingLocked()) {
       showToast("Seats already assigned this lesson — use Reseat… to unlock with your PIN");
       return;
@@ -61,6 +60,12 @@ export function useSeatingShuffle() {
     let frame = 0;
     const { frames, intervalMs } = flashTiming(SHUFFLE_FRAMES, SHUFFLE_INTERVAL);
     timer.current = setInterval(() => {
+      // The names and seats are those of the class it was pressed in.
+      if (useApp.getState().currentClass !== currentClass) {
+        stop();
+        setShuffleFrame(null);
+        return;
+      }
       frame++;
       const shuffled = [...ids];
       for (let i = shuffled.length - 1; i > 0; i--) {
@@ -71,15 +76,12 @@ export function useSeatingShuffle() {
         targetSeats.map((s, i) => ({ planName: activePlan, deskId: s.deskId, seatIndex: s.seatIndex, studentId: shuffled[i] })),
       );
       if (frame >= frames) {
-        if (timer.current) clearInterval(timer.current);
-        timer.current = null;
+        stop();
         setShuffleFrame(null);
         const cur = useApp.getState();
-        // What Undo puts back: this plan's seats and, if Randomise started the
-        // lesson, today's register as it was.
+        // For Undo: this plan's seats as they were. (startLesson, below, gives
+        // the marks to take back if Randomise started the lesson.)
         const previousPlan = cur.seating.filter((s) => s.planName === activePlan);
-        const day = today();
-        const registerBefore = cur.attendance.filter((e) => e.date === day);
         cur.markSeated();
         void cur.setSeating([
           ...cur.seating.filter((s) => s.planName !== activePlan),
@@ -88,8 +90,10 @@ export function useSeatingShuffle() {
         const seated = result.violations.length
           ? `Seated with ${result.violations.length} unmet constraint${result.violations.length > 1 ? "s" : ""}`
           : "Seating randomised";
-        void cur.startLesson().then((added) =>
-          useApp.getState().showToast(added === null ? seated : lessonStartedMessage(`${seated}, lesson started`, added), {
+        void cur.startLesson().then((added) => {
+          // Another class was opened while the register was being saved: its Undo would act on that one.
+          if (useApp.getState().currentClass !== currentClass) return;
+          useApp.getState().showToast(added === null ? seated : lessonStartedMessage(`${seated}, lesson started`, added.length), {
             label: "Undo",
             run: () => {
               // The seat lock stays on: Undo puts back a mistaken tap, it isn't
@@ -98,11 +102,11 @@ export function useSeatingShuffle() {
               void st.setSeating([...st.seating.filter((s) => s.planName !== activePlan), ...previousPlan]);
               if (added !== null) {
                 st.stopLesson();
-                void st.setAttendance([...st.attendance.filter((e) => e.date !== day), ...registerBefore]);
+                void st.setAttendance(takeBackMarks(st.attendance, added, []));
               }
             },
-          }),
-        );
+          });
+        });
       }
     }, intervalMs);
   };

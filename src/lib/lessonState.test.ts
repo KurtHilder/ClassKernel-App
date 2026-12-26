@@ -57,7 +57,11 @@ describe("markUnmarkedPresent", () => {
       { date: "2026-10-02", studentId: "b", status: "A" as const, note: "" },
     ];
     const { attendance: next, added } = markUnmarkedPresent(attendance, ["a", "b", "c"], date);
-    expect(added).toBe(2);
+    // The marks it made, for Undo to take back.
+    expect(added.map((e) => [e.studentId, e.status])).toEqual([
+      ["b", "P"],
+      ["c", "P"],
+    ]);
     expect(next.filter((e) => e.date === date).map((e) => [e.studentId, e.status])).toEqual([
       ["a", "A"],
       ["b", "P"],
@@ -69,7 +73,7 @@ describe("markUnmarkedPresent", () => {
   it("changes nothing once everyone has a mark", () => {
     const attendance = [{ date, studentId: "a", status: "L" as const, note: "" }];
     const result = markUnmarkedPresent(attendance, ["a"], date);
-    expect(result).toEqual({ attendance, added: 0 });
+    expect(result).toEqual({ attendance, added: [] });
   });
 });
 

@@ -1,12 +1,10 @@
 import { useEffect } from "react";
 import { useApp } from "../store/appStore";
 import { PAGE_KEYS, classViewUp, isTyping, overlayUp } from "../lib/shortcuts";
+import { isUndo } from "../lib/undo";
 import { openToolLauncher } from "../components/ToolLauncher";
 import { closeShortcuts, openShortcuts, useShortcutsList } from "../components/ShortcutsDialog";
 import { toggleClassMenu } from "../components/ClassPicker";
-
-/** The toasts whose button takes a change back (not Update or OK). */
-const UNDO_LABELS = new Set(["Undo", "Restore"]);
 
 /**
  * The keys that work on every screen of the app (the shortcuts list has them
@@ -47,7 +45,7 @@ export function useAppShortcuts(): void {
       // own typing) or a tool does (the circuit builder has its own undo).
       if (e.ctrlKey && !e.altKey && !e.shiftKey && key === "z") {
         const { toast } = app;
-        if (!toast?.onAction || !UNDO_LABELS.has(toast.actionLabel ?? "")) return;
+        if (!toast?.onAction || !isUndo(toast)) return;
         if (isTyping(e.target) || (app.view === "plugin" && !app.focusMode)) return;
         e.preventDefault();
         toast.onAction();

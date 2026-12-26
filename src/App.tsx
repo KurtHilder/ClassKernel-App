@@ -15,6 +15,7 @@ import TeachingStrip from "./components/TeachingStrip";
 import BehaviourLogView from "./components/BehaviourLogView";
 import AssessmentsView from "./components/marks/AssessmentsView";
 import ClassNotesView from "./components/ClassNotesView";
+import { PageBoundary } from "./components/ErrorBoundary";
 import { ToolDeck } from "./components/PluginView";
 import ToolLauncher from "./components/ToolLauncher";
 import ShortcutsDialog from "./components/ShortcutsDialog";
@@ -193,11 +194,24 @@ export default function App() {
   const teaching = focusMode && !!currentClass;
   const onTool = view === "plugin";
 
+  // Each class gets its pages afresh: nothing half done in one (a student picked
+  // up to be seated, a date or filter chosen) carries over into the next. Home
+  // isn't about one class; Settings and Marks stay on the tab or page they were
+  // on, and see to this themselves.
+  const keepsPage = classroomView === "home" || classroomView === "settings" || classroomView === "assessments";
+  const pageKey = keepsPage ? classroomView : `${classroomView}|${currentClass}`;
+
   return (
     <>
       {teaching && (
         <div className={`focus-shell ${focusStyle === "strip" ? "strip-mode" : ""}`}>
-          {focusStyle === "strip" ? <TeachingStrip /> : <LessonView />}
+          <PageBoundary
+            key={`${focusStyle}|${currentClass}`}
+            name="Teaching mode"
+            actions={<button onClick={() => setFocusMode(false)}>Exit teaching mode</button>}
+          >
+            {focusStyle === "strip" ? <TeachingStrip /> : <LessonView />}
+          </PageBoundary>
           <CopyChip />
         </div>
       )}
@@ -224,7 +238,7 @@ export default function App() {
                   Pick a class from the menu at the top right, or create one there.
                 </EmptyState>
               ) : (
-                <>
+                <PageBoundary key={pageKey} name="This page">
                   {classroomView === "home" && <HomeView />}
                   {classroomView === "roster" && <RosterView />}
                   {classroomView === "attendance" && <AttendanceView />}
@@ -236,7 +250,7 @@ export default function App() {
                   {classroomView === "notes" && <StudentNotesView />}
                   {classroomView === "classInfo" && <ClassNotesView />}
                   {classroomView === "settings" && <SettingsView />}
-                </>
+                </PageBoundary>
               )}
             </div>
             <ToolDeck hidden={teaching} />

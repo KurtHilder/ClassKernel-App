@@ -79,6 +79,9 @@ Attendance, Seats, Lesson, Behaviour, Marks, Notes, the per-class Settings tabs 
 - Archived classes are tucked under **Archived** at the bottom of the menu.
 - **Ctrl+O** opens the menu from the keyboard: **↑** and **↓** choose a class, **Enter** opens it.
 
+Each class starts with a clean page. A date, a filter or a batch you had chosen in the last class isn't carried
+over, and a **Randomise** still flashing its names stops without changing either class.
+
 ### Home
 
 Home shows every active class as a card.
@@ -115,9 +118,16 @@ with flags, notes and history kept out of sight. You can change any of this unde
 ## Undo
 
 Most actions show a short message at the bottom of the screen. Where it makes sense, the message has an **Undo**
-button for a few seconds. **Ctrl+Z** presses it for you (see [Undo](12-keyboard-shortcuts.md#undo-ctrlz)).
+button for a few seconds. **Ctrl+Z** presses it for you (see [Undo](12-keyboard-shortcuts.md#undo-ctrlz)). Undo
+takes back only that one action, and it goes when you open another class.
 
 ![A message with Undo](../images/toast-undo.png)
+
+## If a page stops working
+
+If something goes wrong on a page, a message takes its place and the rest of the app carries on. Everything you've
+saved is safe. Press **Try again**, or open another page from the navigation rail. In teaching mode, **Exit teaching
+mode** takes you back to the app.
 
 ## If a save fails
 
