@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { expect, nav, settingsTab, test } from "./fixtures";
+import { expect, nav, reveal, settingsTab, test } from "./fixtures";
 
 // Changes are saved on this computer and sent to the data folder (Google
 // Drive) in batches: every few minutes and at natural pauses, not after every
@@ -77,6 +77,28 @@ test("Undo takes back its own change only, not one that came in from another com
   await chip(page).click();
   await expect(chip(page)).toContainText("Sent");
   expect(await onDrive(page, ATTENDANCE)).toContain(theirs);
+});
+
+test("All present keeps the mark of a student who has been removed from the class", async ({ page }) => {
+  await launch(page, 60);
+  await markFirstAbsent(page);
+  const name = (await page.locator("table.data tbody td").first().innerText()).trim();
+  const today = await page.locator('.view-header input[type="date"]').inputValue();
+  await settingsTab(page, "Students");
+  await reveal(page);
+  const theirRow = page.locator("table.data tbody tr").filter({ has: page.getByLabel(`Adam number for ${name}`) });
+  await theirRow.getByTitle("Remove student").click();
+  await page.locator(".modal").getByRole("button", { name: "Remove" }).click();
+
+  await nav(page, "Attendance");
+  await page.getByRole("button", { name: "All present" }).click();
+  await expect(page.locator(".att-summary")).toContainText("0 absent");
+  await expect(page.locator(".att-summary")).toContainText("0 unmarked");
+  await chip(page).click();
+  await expect(chip(page)).toContainText("Sent");
+  // Their absence is still in the file, as the rest of their history is.
+  const marks = (await onDrive(page, ATTENDANCE))!.split(/\r?\n/).filter((line) => line.startsWith(`${today},`));
+  expect(marks.filter((line) => line.split(",")[2] === "A")).toHaveLength(1);
 });
 
 test("End lesson is a natural pause: what it saved is sent at once", async ({ page }) => {
