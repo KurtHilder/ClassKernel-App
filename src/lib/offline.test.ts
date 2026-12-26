@@ -202,11 +202,12 @@ describe("syncBack", () => {
   });
 
   it("works test totals out again from the joined question marks", async () => {
-    await repo.saveAssessmentQuestions(REAL, CLS, [
-      { assessmentId: "t1", number: 1, topic: "", marks: 5, cognitiveLevel: "" },
-      { assessmentId: "t1", number: 2, topic: "", marks: 5, cognitiveLevel: "" },
-    ]);
-    await repo.saveQuestionMarks(REAL, CLS, [{ assessmentId: "t1", studentId: "s1", number: 1, mark: 2 }]);
+    const questions = [
+      { assessmentId: "t1", id: "1", number: 1, topic: "", marks: 5, cognitiveLevel: "" },
+      { assessmentId: "t1", id: "2", number: 2, topic: "", marks: 5, cognitiveLevel: "" },
+    ];
+    await repo.saveAssessmentQuestions(REAL, CLS, questions);
+    await repo.saveQuestionMarks(REAL, CLS, [{ assessmentId: "t1", studentId: "s1", number: 1, mark: 2 }], questions);
     await repo.saveMarks(REAL, CLS, [{ assessmentId: "t1", studentId: "s1", mark: 2, comment: "" }]);
     await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
     await startOfflineSession(paths, REAL);
@@ -233,12 +234,56 @@ describe("syncBack", () => {
     expect(marks.find((m) => m.studentId === "s1")?.mark).toBe(7);
   });
 
+  it("keeps a mark with its question when another computer took one out meanwhile", async () => {
+    const question = (id: string, number: number) => ({ assessmentId: "t1", id, number, topic: "", marks: 5, cognitiveLevel: "" });
+    const marks = (...list: number[]) => list.map((mark, i) => ({ assessmentId: "t1", studentId: "s1", number: i + 1, mark }));
+    const save = async (dir: string, questions: ReturnType<typeof question>[], ...list: number[]) => {
+      await repo.saveAssessmentQuestions(dir, CLS, questions);
+      await repo.saveQuestionMarks(dir, CLS, marks(...list), questions);
+      await repo.saveMarks(dir, CLS, [{ assessmentId: "t1", studentId: "s1", mark: list.reduce((a, b) => a + b, 0), comment: "" }]);
+    };
+    const three = [question("1", 1), question("2", 2), question("3", 3)];
+    await save(REAL, three, 4, 3, 2);
+    await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
+    await startOfflineSession(paths, REAL);
+    // Offline the mark for question 3 changes to 5; at home question 2 is taken out.
+    await save(paths.copy, three, 4, 3, 5);
+    await save(REAL, [question("1", 1), question("3", 2)], 4, 2);
+    await syncBack(paths, REAL, "s1");
+    expect(await repo.loadQuestionMarks(REAL, CLS)).toEqual(marks(4, 5));
+    expect((await repo.loadMarks(REAL, CLS)).map((m) => m.mark)).toEqual([9]);
+    expect(await disk.readText(`${REAL}/classes/${CLS}/question_marks.csv`)).toContain("t1,s1,2,5,3"); // its number now, and its id
+  });
+
+  it("leaves no total for a student whose only mark was for a question taken out meanwhile", async () => {
+    const questions = ["1", "2"].map((id, i) => ({ assessmentId: "t1", id, number: i + 1, topic: "", marks: 5, cognitiveLevel: "" }));
+    /** Each student's one mark: for which question, and their comment. s3's is always there. */
+    const save = async (dir: string, count: number, ...list: Array<[string, number, number, string]>) => {
+      const all = [["s3", 1, 5, ""] as const, ...list];
+      await repo.saveAssessmentQuestions(dir, CLS, questions.slice(0, count));
+      await repo.saveQuestionMarks(dir, CLS, all.map(([studentId, number, mark]) => ({ assessmentId: "t1", studentId, number, mark })), questions);
+      await repo.saveMarks(dir, CLS, all.map(([studentId, , mark, comment]) => ({ assessmentId: "t1", studentId, mark, comment })));
+    };
+    await save(REAL, 2, ["s1", 2, 3, ""], ["s2", 2, 3, "Late"]);
+    await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
+    await startOfflineSession(paths, REAL);
+    // Offline both get 4 for question 2; at home it is taken out.
+    await save(paths.copy, 2, ["s1", 2, 4, ""], ["s2", 2, 4, "Late"]);
+    await save(REAL, 1);
+    const report = await syncBack(paths, REAL, "s1");
+    expect((await repo.loadMarks(REAL, CLS)).map((m) => [m.studentId, m.mark, m.comment])).toEqual([["s3", 5, ""], ["s2", null, "Late"]]);
+    // The marks typed offline aren't thrown away: they are listed, and still in the file.
+    expect(report.clashes.filter((c) => c.file.endsWith("question_marks.csv")).map((c) => c.clash.ours)).toEqual(["t1, s1, 2, 4", "t1, s2, 2, 4"]);
+    expect((await repo.loadQuestionMarks(REAL, CLS)).filter((m) => m.number === null).map((m) => [m.studentId, m.mark, m.questionId])).toEqual([["s1", 4, "2"], ["s2", 4, "2"]]);
+  });
+
   it("keeps the mark typed for a test cut down to one question, not the sum of its older question marks", async () => {
     const test = (id: string) => ({ id, title: id, date: "2026-03-02", totalMarks: 10, category: "Test", questionCount: 1, contentArea: "", kind: "informal" as const, weight: 1 });
     const typed = (assessmentId: string, studentId: string, mark: number) => ({ assessmentId, studentId, mark, comment: "" });
     await repo.saveAssessments(REAL, CLS, [test("t1"), test("t2")]);
-    await repo.saveAssessmentQuestions(REAL, CLS, [{ assessmentId: "t1", number: 1, topic: "", marks: 10, cognitiveLevel: "" }]);
-    await repo.saveQuestionMarks(REAL, CLS, [{ assessmentId: "t1", studentId: "s1", number: 1, mark: 4 }]);
+    const left = [{ assessmentId: "t1", id: "1", number: 1, topic: "", marks: 10, cognitiveLevel: "" }];
+    await repo.saveAssessmentQuestions(REAL, CLS, left);
+    await repo.saveQuestionMarks(REAL, CLS, [{ assessmentId: "t1", studentId: "s1", number: 1, mark: 4 }], left);
     await repo.saveMarks(REAL, CLS, [typed("t1", "s1", 4)]);
     await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
     await startOfflineSession(paths, REAL);

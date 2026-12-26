@@ -313,9 +313,11 @@ export async function noteConflictCopies(dir: string, rel: string, report: SyncR
 }
 
 /**
- * A multi-question test's total is the sum of its question marks; join the two
- * and they could disagree. A test marked with one overall mark keeps it as it
- * was typed, even if it has question marks from when it had more questions.
+ * Put right what joining a class's files one by one can leave out of step: the
+ * numbers of the questions the marks are for, and the totals. A multi-question
+ * test's total is the sum of its question marks; join the two and they could
+ * disagree. A test marked with one overall mark keeps it as it was typed, even
+ * if it has question marks from when it had more questions.
  */
 export async function recalculateTotals(dir: string, cls: string): Promise<void> {
   const [assessments, questions, qmarks, marks] = await Promise.all([
@@ -324,24 +326,28 @@ export async function recalculateTotals(dir: string, cls: string): Promise<void>
     repo.loadQuestionMarks(dir, cls),
     repo.loadMarks(dir, cls),
   ]);
+  await repo.renumberQuestionMarks(dir, cls, qmarks, questions);
   const perQuestion = new Set(questions.map((q) => q.assessmentId));
   for (const a of assessments) if (a.questionCount <= 1) perQuestion.delete(a.id);
-  const totals = new Map<string, number>();
+  // Null for a student whose only marks are for questions that aren't in the test.
+  const totals = new Map<string, number | null>();
   for (const m of qmarks) {
     if (!perQuestion.has(m.assessmentId) || m.mark === null) continue;
     const k = `${m.assessmentId}|${m.studentId}`;
-    totals.set(k, (totals.get(k) ?? 0) + m.mark);
+    const total = totals.get(k) ?? null;
+    totals.set(k, m.number === null ? total : (total ?? 0) + m.mark);
   }
   let changed = false;
-  const next: Mark[] = marks.map((m) => {
+  const next: Mark[] = marks.flatMap((m) => {
     const total = totals.get(`${m.assessmentId}|${m.studentId}`);
-    if (total === undefined || (m.mark !== null && Math.abs(m.mark - total) < 1e-9)) return m;
+    if (total === undefined || total === m.mark || (total !== null && m.mark !== null && Math.abs(m.mark - total) < 1e-9)) return [m];
     changed = true;
-    return { ...m, mark: total };
+    // The row goes with the last mark, unless it still holds a comment (as in the marking grid).
+    return total === null && !m.comment ? [] : [{ ...m, mark: total }];
   });
   for (const [k, total] of totals) {
     const [assessmentId, studentId] = k.split("|");
-    if (!marks.some((m) => m.assessmentId === assessmentId && m.studentId === studentId)) {
+    if (total !== null && !marks.some((m) => m.assessmentId === assessmentId && m.studentId === studentId)) {
       next.push({ assessmentId, studentId, mark: total, comment: "" });
       changed = true;
     }

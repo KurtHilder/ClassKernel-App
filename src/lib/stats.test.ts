@@ -236,8 +236,8 @@ describe("atRiskStudents", () => {
 
 describe("per-question grid helpers", () => {
   const questions: AssessmentQuestion[] = [
-    { assessmentId: "a1", number: 1, topic: "Kinematics", marks: 10, cognitiveLevel: "L1" },
-    { assessmentId: "a1", number: 2, topic: "Kinematics", marks: 20, cognitiveLevel: "L2" },
+    { assessmentId: "a1", id: "1", number: 1, topic: "Kinematics", marks: 10, cognitiveLevel: "L1" },
+    { assessmentId: "a1", id: "2", number: 2, topic: "Kinematics", marks: 20, cognitiveLevel: "L2" },
   ];
   // s1 = 8 + 10 = 18/30; s2 = 6 + 18 = 24/30; s3 = only Q1 (5/10); s4 = nothing.
   const qmarks: QuestionMark[] = [

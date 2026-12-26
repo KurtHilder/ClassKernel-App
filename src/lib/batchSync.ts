@@ -18,6 +18,7 @@
 import { diskFS, getFS } from "./fs";
 import { mergeFile } from "./merge";
 import { LocalPaths, SyncReport, changedFiles, describeError, isDataFile, noteConflictCopies, recalculateTotals, walk } from "./offline";
+import { hasMarksToNumber } from "./repo";
 
 export interface SendReport extends SyncReport {
   /** Changed in both places, waiting for the next pause to be joined. */
@@ -186,6 +187,13 @@ export async function sendChanges(paths: LocalPaths, realDir: string, stamp: str
       report.pulled.push(rel);
       report.localChanged = true;
     }
+  }
+
+  // Marks that were joined before their question had arrived were left out of
+  // the totals: once it's here, theirs are worked out again as well.
+  for (const rel of report.pulled) {
+    const cls = rel.match(/^classes\/([^/]+)\/(assessment_questions|question_marks)\.csv$/)?.[1];
+    if (cls && (await hasMarksToNumber(dir, cls))) joinedClasses.add(cls);
   }
 
   // A joined set of question marks can disagree with the totals: work them out

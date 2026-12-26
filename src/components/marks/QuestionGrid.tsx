@@ -1,7 +1,7 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useMemo, useRef, useState } from "react";
 import { useApp, useAppPick } from "../../store/appStore";
 import { Assessment, Mark, studentName, sortByName } from "../../lib/types";
-import { withQuestionMark } from "../../lib/questionMarks";
+import { questionTotal, withQuestionMark } from "../../lib/questionMarks";
 import {
   GRADE_SCALES,
   gradeForPct,
@@ -106,14 +106,13 @@ export default function QuestionGrid({
     void store.setQuestionMarks(nextQM);
 
     // Recompute this student's assessment total from their entered questions.
-    const mine = nextQM.filter((m) => m.assessmentId === assessment.id && m.studentId === studentId && m.mark != null);
-    const total = mine.reduce((s, m) => s + (m.mark as number), 0);
+    const total = questionTotal(nextQM, assessment.id, studentId);
     const existing = store.marks.find((m) => m.assessmentId === assessment.id && m.studentId === studentId);
     const restMarks = store.marks.filter((m) => !(m.assessmentId === assessment.id && m.studentId === studentId));
     const comment = existing?.comment ?? "";
     // No marks left: the row goes, unless it still holds a comment.
     const nextMarks: Mark[] =
-      mine.length === 0
+      total === null
         ? comment
           ? [...restMarks, { assessmentId: assessment.id, studentId, mark: null, comment }]
           : restMarks

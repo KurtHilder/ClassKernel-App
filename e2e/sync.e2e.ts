@@ -8,6 +8,8 @@ import { expect, nav, reveal, settingsTab, test } from "./fixtures";
 
 const CLASS = "7B-Science";
 const ATTENDANCE = `classes/${CLASS}/attendance.csv`;
+const MARKS = `classes/${CLASS}/marks.csv`;
+const QUESTION_MARKS = `classes/${CLASS}/question_marks.csv`;
 
 async function launch(page: Page, minuteSeconds: number) {
   await page.goto(`/?simulate=drive&minute=${minuteSeconds}`);
@@ -23,6 +25,13 @@ async function markFirstAbsent(page: Page) {
   const first = page.locator(".att-seg").first();
   await first.locator(".att-btn.A").click();
   await expect(first.locator(".att-btn.A")).toHaveClass(/\bon\b/);
+}
+
+/** Open the marks of the demo's test marked per question. */
+async function enterMarks(page: Page) {
+  await nav(page, "Marks");
+  await page.locator("tr", { hasText: "Forces & energy test" }).getByRole("button", { name: "Enter marks" }).click();
+  await reveal(page);
 }
 
 test("a change waits on this computer, then goes to the data folder with the next batch", async ({ page }) => {
@@ -102,14 +111,8 @@ test("All present keeps the mark of a student who has been removed from the clas
 });
 
 test("a test cut down to one question keeps the mark typed for it when another computer's marks are joined in", async ({ page }) => {
-  const MARKS = `classes/${CLASS}/marks.csv`;
-  const enterMarks = async () => {
-    await nav(page, "Marks");
-    await page.locator("tr", { hasText: "Forces & energy test" }).getByRole("button", { name: "Enter marks" }).click();
-    await reveal(page);
-  };
   await launch(page, 60);
-  await enterMarks();
+  await enterMarks(page);
   await page.getByRole("button", { name: "Edit questions" }).click();
   const questions = page.locator("table.data tbody tr");
   for (let n = await questions.count(); n > 1; n--) {
@@ -139,11 +142,55 @@ test("a test cut down to one question keeps the mark typed for it when another c
     const cells = (await onDrive(page, rel))!.split(/\r?\n/).map((line) => line.split(","));
     return Object.fromEntries(cells.filter((c) => c[0] === test).map((c) => [c[1], c[markColumn]]));
   };
-  expect(await byStudent(`classes/${CLASS}/question_marks.csv`, 3)).toEqual(await byStudent(MARKS, 2));
+  expect(await byStudent(QUESTION_MARKS, 3)).toEqual(await byStudent(MARKS, 2));
 
   await nav(page, "Home");
-  await enterMarks();
+  await enterMarks(page);
   await expect(mark).toHaveValue(typed);
+});
+
+test("a question taken out here doesn't lose or move a mark changed on another computer", async ({ page }) => {
+  await launch(page, 60);
+  await enterMarks(page);
+  // A student with a mark for every question.
+  const row = page.locator(".mark-grid tbody tr.done").first();
+  const marks = () => row.locator("input.grid-input").evaluateAll((els) => els.map((e) => Number((e as HTMLInputElement).value)));
+  const [lastName, firstName] = await row.locator("td.col-name").allInnerTexts();
+  const before = await marks();
+
+  // Question 2 is taken out here, and not sent yet.
+  await page.getByRole("button", { name: "Edit questions" }).click();
+  await page.locator("table.data tbody tr").nth(1).getByTitle("Remove question").click();
+  await page.locator(".modal").getByRole("button", { name: "Remove" }).click();
+  await page.getByRole("button", { name: "Start marking" }).click();
+  await expect(row).toBeVisible();
+
+  // Meanwhile another computer, where it is still there, changes the student's mark for question 5.
+  const lines = async (rel: string) => (await onDrive(page, rel))!.split("\r\n").map((line) => line.split(","));
+  const student = (await lines(`classes/${CLASS}/students.csv`)).find((c) => c[1] === firstName && c[2] === lastName)![0];
+  const changed = before[4] === 3 ? 2 : 3;
+  const setOnDrive = async (rel: string, column: number, value: number, mine: (cells: string[]) => boolean) => {
+    const rows = await lines(rel);
+    rows.find(mine)![column] = String(value);
+    await page.evaluate(([r, text]) => window.__ckDemo!.editOnDrive(r, text), [rel, rows.map((c) => c.join(",")).join("\r\n")]);
+  };
+  const test = (await lines(`classes/${CLASS}/assessment_questions.csv`))[1][0];
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  await setOnDrive(QUESTION_MARKS, 3, changed, (c) => c[0] === test && c[1] === student && c[2] === "5");
+  await setOnDrive(MARKS, 2, sum(before) - before[4] + changed, (c) => c[0] === test && c[1] === student);
+  await chip(page).click();
+  await expect(chip(page)).toContainText("Sent");
+
+  // Question 2 is gone, and the changed mark is still for the same question, now the fourth.
+  const after = [before[0], before[2], before[3], changed, before[5]];
+  await nav(page, "Home");
+  await enterMarks(page);
+  await expect(row).toBeVisible();
+  expect(await marks()).toEqual(after);
+  await expect(row.locator("td.col-total").first()).toHaveText(String(sum(after)));
+  const saved = (await lines(QUESTION_MARKS)).filter((c) => c[0] === test && c[1] === student);
+  expect(saved.map((c) => [Number(c[2]), Number(c[3])]).sort((a, b) => a[0] - b[0])).toEqual(after.map((mark, i) => [i + 1, mark]));
+  expect((await lines(MARKS)).find((c) => c[0] === test && c[1] === student)![2]).toBe(String(sum(after)));
 });
 
 test("End lesson is a natural pause: what it saved is sent at once", async ({ page }) => {

@@ -1,7 +1,31 @@
-// Marks are kept by question number, so when a test's questions change after
-// marking has started, its marks have to move with them.
+// While the app runs, marks are kept by question number, so when a test's
+// questions change after marking has started, its marks have to move with them.
+// In the files each mark also has its question's id, which never changes: that
+// is what keeps it with its question when two computers' work is joined.
 
 import { Assessment, AssessmentQuestion, Mark, QuestionMark } from "./types";
+
+/**
+ * The questions with an id each. One without (saved before questions had ids,
+ * or added to the file by hand) gets its number, so every computer gives it the
+ * same id, with a "+" if another question in the test has that id already.
+ */
+export function withQuestionIds(questions: AssessmentQuestion[]): AssessmentQuestion[] {
+  const taken = new Set(questions.filter((q) => q.id).map((q) => `${q.assessmentId}|${q.id}`));
+  return questions.map((q) => {
+    if (q.id) return q;
+    let id = String(q.number);
+    while (taken.has(`${q.assessmentId}|${id}`)) id += "+";
+    taken.add(`${q.assessmentId}|${id}`);
+    return { ...q, id };
+  });
+}
+
+/** A student's total for a test marked per question, or null with no marks: the sum of their marks for its questions. */
+export function questionTotal(questionMarks: QuestionMark[], assessmentId: string, studentId: string): number | null {
+  const mine = questionMarks.filter((m) => m.assessmentId === assessmentId && m.studentId === studentId && m.number !== null && m.mark !== null);
+  return mine.length === 0 ? null : mine.reduce((sum, m) => sum + (m.mark as number), 0);
+}
 
 /** The question marks with one student's mark for a question set, or taken out (null). */
 export function withQuestionMark(questionMarks: QuestionMark[], assessmentId: string, studentId: string, number: number, mark: number | null): QuestionMark[] {
@@ -40,7 +64,7 @@ export function moveQuestionMarks(
   const totals = new Map<string, number | null>();
   const nextQM: QuestionMark[] = [];
   for (const m of questionMarks) {
-    if (m.assessmentId !== assessmentId) {
+    if (m.assessmentId !== assessmentId || m.number === null) {
       nextQM.push(m);
       continue;
     }

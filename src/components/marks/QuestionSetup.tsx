@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { useApp, useAppPick } from "../../store/appStore";
-import { moveQuestionMarks } from "../../lib/questionMarks";
+import { newId } from "../../lib/id";
+import { moveQuestionMarks, withQuestionIds } from "../../lib/questionMarks";
 import { Assessment, AssessmentQuestion } from "../../lib/types";
 import { subtopicsForGrade } from "../../lib/topics";
 import Icon from "../Icon";
 
 interface QRow {
-  /** Its number when the page opened, for its marks to follow; null for a question added here. */
-  was: number | null;
+  /** The question's id, for its marks to go with it. Empty while a new test is set up: its questions get their numbers. */
+  id: string;
   topic: string;
   marks: string;
   cognitiveLevel: string;
@@ -40,7 +41,7 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
     "confirmDialog",
   );
   const existing = useMemo(
-    () => assessmentQuestions.filter((q) => q.assessmentId === assessment.id).sort((a, b) => a.number - b.number),
+    () => withQuestionIds(assessmentQuestions.filter((q) => q.assessmentId === assessment.id)).sort((a, b) => a.number - b.number),
     [assessmentQuestions, assessment.id],
   );
   const subtopics = useMemo(
@@ -48,19 +49,19 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
     [topics, grade, assessment.contentArea],
   );
 
-  const blank = (): QRow => ({ was: null, topic: "", marks: "", cognitiveLevel: cognitiveLevels[0]?.code ?? "" });
+  const blank = (): QRow => ({ id: existing.length ? newId("q") : "", topic: "", marks: "", cognitiveLevel: cognitiveLevels[0]?.code ?? "" });
   const [rows, setRows] = useState<QRow[]>(() =>
     existing.length
-      ? existing.map((q) => ({ was: q.number, topic: q.topic, marks: String(q.marks), cognitiveLevel: q.cognitiveLevel }))
+      ? existing.map((q) => ({ id: q.id, topic: q.topic, marks: String(q.marks), cognitiveLevel: q.cognitiveLevel }))
       : Array.from({ length: assessment.questionCount }, blank),
   );
 
   const update = (i: number, patch: Partial<QRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const addRow = () => setRows([...rows, blank()]);
   const removeRow = async (i: number) => {
-    const { was } = rows[i];
     // A question takes its marks with it, so ask first if it has any.
-    const n = questionMarks.filter((m) => m.assessmentId === assessment.id && m.number === was && m.mark !== null).length;
+    const was = existing.find((q) => q.id === rows[i].id);
+    const n = was ? questionMarks.filter((m) => m.assessmentId === assessment.id && m.number === was.number && m.mark !== null).length : 0;
     if (n > 0) {
       const ok = await confirmDialog({
         title: `Remove question ${i + 1}?`,
@@ -79,18 +80,18 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
   const save = () => {
     const questions: AssessmentQuestion[] = rows.map((r, i) => ({
       assessmentId: assessment.id,
+      id: r.id,
       number: i + 1,
       topic: r.topic,
       marks: Number(r.marks) || 0,
       cognitiveLevel: r.cognitiveLevel,
     }));
     // Where each question there was is now, for its marks to go with it.
-    const moved = new Map(existing.map((q) => [q.number, rows.findIndex((r) => r.was === q.number) + 1 || null]));
+    const moved = new Map(existing.map((q) => [q.number, rows.findIndex((r) => r.id === q.id) + 1 || null]));
     const now = useApp.getState();
     const next = moveQuestionMarks(assessment.id, moved, now.questionMarks, now.marks);
-    if (next.questionMarks !== now.questionMarks) void now.setQuestionMarks(next.questionMarks);
+    void setAssessmentQuestions([...assessmentQuestions.filter((q) => q.assessmentId !== assessment.id), ...questions], next.questionMarks);
     if (next.marks !== now.marks) void now.setMarks(next.marks);
-    void setAssessmentQuestions([...assessmentQuestions.filter((q) => q.assessmentId !== assessment.id), ...questions]);
     void setAssessments(assessments.map((a) => (a.id === assessment.id ? { ...a, totalMarks: total, questionCount: questions.length } : a)));
     onStart();
   };

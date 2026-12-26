@@ -139,8 +139,9 @@ launch. A short message says when it's done:
 
 - If nothing else changed the files meanwhile, your changes are simply copied across.
 - If another computer changed the same file (say you entered marks at home last night), the two are **joined row by
-  row**: every register entry, mark, behaviour and comment from both is kept. Only where both changed the very same
-  thing (the same boy's mark in the same test) does this computer's version win. Then a summary stays at the top
+  row**: every register entry, mark, behaviour and comment from both is kept. A mark stays with its question, even if
+  you took a question out of the test on one computer while marking on the other. Only where both changed the very
+  same thing (the same boy's mark in the same test) does this computer's version win. Then a summary stays at the top
   of the screen, listing each one, until you dismiss it.
   Seating plans, room layouts and the behaviour buttons are joined as whole units, so a plan never mixes two
   arrangements.

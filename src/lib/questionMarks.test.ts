@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moveQuestionMarks, onlyQuestion, withQuestionMark } from "./questionMarks";
+import { moveQuestionMarks, onlyQuestion, questionTotal, withQuestionIds, withQuestionMark } from "./questionMarks";
 import { Assessment, AssessmentQuestion, Mark, QuestionMark } from "./types";
 
 /** One student's marks for a test's questions, 1 onwards. */
@@ -8,6 +8,31 @@ const paper = (studentId: string, marks: Array<number | null>, assessmentId = "t
 const total = (studentId: string, mark: number | null, comment = "", assessmentId = "t1"): Mark => ({ assessmentId, studentId, mark, comment });
 const marksOf = (qm: QuestionMark[], studentId: string, assessmentId = "t1") =>
   qm.filter((m) => m.assessmentId === assessmentId && m.studentId === studentId).map((m) => [m.number, m.mark]);
+
+const question = (number: number, assessmentId = "t1", id = ""): AssessmentQuestion => ({ assessmentId, id, number, topic: "", marks: 5, cognitiveLevel: "" });
+
+describe("withQuestionIds", () => {
+  const ids = (questions: AssessmentQuestion[]) => withQuestionIds(questions).map((q) => `${q.assessmentId}:${q.id}@${q.number}`);
+
+  it("gives each question without an id its number, so every computer gives it the same one", () => {
+    expect(ids([question(1), question(2), question(1, "t2")])).toEqual(["t1:1@1", "t1:2@2", "t2:1@1"]);
+  });
+
+  it("never changes an id, nor gives out one the test has already", () => {
+    expect(ids([question(1, "t1", "1"), question(2, "t1", "3"), question(3), question(4, "t1", "q-x")])).toEqual(["t1:1@1", "t1:3@2", "t1:3+@3", "t1:q-x@4"]);
+    expect(ids([question(3), question(3)])).toEqual(["t1:3@3", "t1:3+@3"]);
+  });
+});
+
+describe("questionTotal", () => {
+  it("adds up a student's marks for the test's questions", () => {
+    const elsewhere: QuestionMark = { assessmentId: "t1", studentId: "harry", number: null, mark: 9, questionId: "2" };
+    const marks = [...paper("harry", [4, null, 2.5]), elsewhere, ...paper("amy", [5]), ...paper("harry", [1], "t2")];
+    expect(questionTotal(marks, "t1", "harry")).toBe(6.5);
+    expect(questionTotal([...paper("harry", [0, null])], "t1", "harry")).toBe(0);
+    expect(questionTotal([...paper("harry", [null]), elsewhere], "t1", "harry")).toBeNull();
+  });
+});
 
 describe("withQuestionMark", () => {
   it("sets one mark, in place of the one there was, or takes it out", () => {
@@ -21,7 +46,6 @@ describe("withQuestionMark", () => {
 
 describe("onlyQuestion", () => {
   const test = (questionCount: number): Assessment => ({ id: "t1", title: "", date: "", totalMarks: 10, category: "Test", questionCount, contentArea: "", kind: "informal", weight: 1 });
-  const question = (number: number, assessmentId = "t1"): AssessmentQuestion => ({ assessmentId, number, topic: "", marks: 5, cognitiveLevel: "" });
 
   it("is the question a test was cut down to, and only then", () => {
     expect(onlyQuestion(test(1), [question(1, "t2"), question(1)])).toEqual(question(1));
@@ -61,6 +85,13 @@ describe("moveQuestionMarks", () => {
     const next = moveQuestionMarks("t1", withoutQ2, [...other, ...paper("harry", [4, 4, 4, 6, 2, 5])], marks);
     expect(marksOf(next.questionMarks, "harry", "t2")).toEqual([[1, 1], [2, 2], [3, 3]]);
     expect(next.marks).toEqual([total("harry", 6, "", "t2"), total("harry", 21), total("amy", 30)]);
+  });
+
+  it("keeps a mark whose question isn't in the test here, and leaves it out of the total", () => {
+    const elsewhere: QuestionMark = { assessmentId: "t1", studentId: "harry", number: null, mark: 3, questionId: "q-x" };
+    const next = moveQuestionMarks("t1", withoutQ2, [...paper("harry", [4, 4, 4]), elsewhere], [total("harry", 12)]);
+    expect(next.questionMarks).toEqual([...paper("harry", [4, 4]), elsewhere]);
+    expect(next.marks).toEqual([total("harry", 8)]);
   });
 
   it("drops the total of a student with no marks left, but keeps a comment", () => {

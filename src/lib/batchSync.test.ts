@@ -102,6 +102,78 @@ describe("saving while changes are sent in batches", () => {
     expect(await changedFiles(paths)).toEqual([]);
   });
 
+  describe("when one computer takes out a question and the other changes a mark", () => {
+    const [QUESTIONS, QUESTION_MARKS, MARKS] = ["assessment_questions", "question_marks", "marks"].map((f) => `${REAL}/classes/${CLS}/${f}.csv`);
+    const file = (header: string, rows: string[]) => [header, ...rows, ""].join("\r\n");
+    /** Test t1's questions ("number,id"), Harry's marks for them ("number,mark,id") and his total. */
+    const saved = (questions: string[], marks: string[], total: number): Array<[string, string]> => [
+      [QUESTIONS, file("assessment_id,q_number,topic,marks,cognitive_level,question_id", questions.map((q) => `t1,${q.replace(",", ",,5,,")}`))],
+      [QUESTION_MARKS, file("assessment_id,student_id,q_number,mark,question_id", marks.map((m) => `t1,harry,${m}`))],
+      [MARKS, file("assessment_id,student_id,mark,comment", [`t1,harry,${total},`])],
+    ];
+    const save = async (fs: { writeAtomic(path: string, text: string): Promise<void> }, files: Array<[string, string]>) => {
+      for (const [path, text] of files) await fs.writeAtomic(path, text);
+    };
+    const before = saved(["1,1", "2,2", "3,3"], ["1,4,1", "2,3,2", "3,2,3"], 9);
+    const tookOutQ2 = saved(["1,1", "2,3"], ["1,4,1", "2,2,3"], 6);
+    const changedQ3 = saved(["1,1", "2,2", "3,3"], ["1,4,1", "2,3,2", "3,5,3"], 12);
+    const both = saved(["1,1", "2,3"], ["1,4,1", "2,5,3"], 9);
+    const beforeIds = saved(["1,", "2,", "3,"], ["1,4,", "2,3,", "3,2,"], 9);
+
+    it.each([
+      ["here", before, tookOutQ2, changedQ3],
+      ["there", before, changedQ3, tookOutQ2],
+      ["here, in a test from before questions had ids", beforeIds, tookOutQ2, changedQ3],
+      ["there, in a test from before questions had ids", beforeIds, changedQ3, tookOutQ2],
+    ])("keeps every mark with its question, and the total right, in both places (taken out %s)", async (_, start, here, there) => {
+      await save(getFS(), start);
+      await sendChanges(paths, REAL, "s1", true); // both computers start from this
+      await save(getFS(), here);
+      await save(disk, there);
+      await sendChanges(paths, REAL, "s2", true);
+      for (const [path, text] of both) {
+        expect(await onDrive(path)).toBe(text);
+        expect(await getFS().readText(path)).toBe(text);
+      }
+      expect(await changedFiles(paths)).toEqual([]);
+    });
+
+    describe("and a question was added on the other computer, whose marks arrive before it does", () => {
+      /** Harry's files with Amy's one mark, for question 1, as well. */
+      const amyToo = (mark: number, files: Array<[string, string]>) =>
+        files.map(([path, text]): [string, string] => [path, text + (path === QUESTIONS ? "" : path === MARKS ? `t1,amy,${mark},\r\n` : `t1,amy,1,${mark},1\r\n`)]);
+      const start = saved(["1,1"], ["1,4,1"], 4);
+      const added = saved(["1,1", "2,q-a"], ["1,4,1", "2,5,q-a"], 9);
+
+      it("adds them to the total once the question is here", async () => {
+        await save(getFS(), amyToo(3, start));
+        await sendChanges(paths, REAL, "s1", true);
+        await save(getFS(), amyToo(2, start)); // Amy's mark changes here
+        await save(disk, amyToo(3, added).slice(1)); // Harry's 5 for question 2 is here, the question isn't yet
+        await sendChanges(paths, REAL, "s2", true);
+        expect(await onDrive(MARKS)).toContain("t1,harry,4,");
+        await save(disk, added.slice(0, 1));
+        await sendChanges(paths, REAL, "s3", true);
+        for (const [path, text] of amyToo(2, added)) {
+          expect(await onDrive(path)).toBe(text);
+          expect(await getFS().readText(path)).toBe(text);
+        }
+        expect(await changedFiles(paths)).toEqual([]);
+      });
+
+      it("does so on the computer that has the question, too", async () => {
+        await save(getFS(), added);
+        await sendChanges(paths, REAL, "s1", true);
+        await save(disk, saved([], ["1,4,1", ",5,q-a"], 4).slice(1)); // joined on the other before the question arrived there
+        await sendChanges(paths, REAL, "s2", true);
+        for (const [path, text] of added) {
+          expect(await onDrive(path)).toBe(text);
+          expect(await getFS().readText(path)).toBe(text);
+        }
+      });
+    });
+  });
+
   it("at a pause, takes in a file changed only in the data folder; not before", async () => {
     await disk.writeAtomic(NOTES, (await onDrive(NOTES))!.replace("Lab 3", "Lab 7"));
     expect((await sendChanges(paths, REAL, "s1", false)).pulled).toEqual([]);

@@ -11,8 +11,8 @@ const students = [student("s1", "Amelia", "Adams"), student("s2", "Harry", "Bake
 const single: Assessment = { id: "a1", title: "Cells test", date: "2026-08-28", totalMarks: 40, category: "Test", questionCount: 1, contentArea: "", kind: "informal", weight: 1 };
 const perQ: Assessment = { ...single, id: "a2", title: "Forces test", totalMarks: 20, questionCount: 2 };
 const questions: AssessmentQuestion[] = [
-  { assessmentId: "a2", number: 1, topic: "Forces", marks: 7.5, cognitiveLevel: "L1" },
-  { assessmentId: "a2", number: 2, topic: "Energy", marks: 12.5, cognitiveLevel: "L2" },
+  { assessmentId: "a2", id: "1", number: 1, topic: "Forces", marks: 7.5, cognitiveLevel: "L1" },
+  { assessmentId: "a2", id: "2", number: 2, topic: "Energy", marks: 12.5, cognitiveLevel: "L2" },
 ];
 
 /** Re-zip a stored workbook with every entry deflated, as Excel saves it. */

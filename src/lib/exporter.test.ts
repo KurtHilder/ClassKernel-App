@@ -60,16 +60,22 @@ beforeEach(async () => {
     { assessmentId: "a1", studentId: "s2", mark: 10, comment: "" },
     { assessmentId: "a2", studentId: "s1", mark: 25, comment: "" },
   ]);
-  await repo.saveAssessmentQuestions(DIR, CLS, [
-    { assessmentId: "a1", number: 1, topic: "Acids & Bases", marks: 10, cognitiveLevel: "L1" },
-    { assessmentId: "a1", number: 2, topic: "Particles", marks: 10, cognitiveLevel: "L3" },
-  ]);
-  await repo.saveQuestionMarks(DIR, CLS, [
-    { assessmentId: "a1", studentId: "s1", number: 1, mark: 9 },
-    { assessmentId: "a1", studentId: "s1", number: 2, mark: 9 },
-    { assessmentId: "a1", studentId: "s2", number: 1, mark: 6 },
-    { assessmentId: "a1", studentId: "s2", number: 2, mark: null },
-  ]);
+  const questions = [
+    { assessmentId: "a1", id: "1", number: 1, topic: "Acids & Bases", marks: 10, cognitiveLevel: "L1" },
+    { assessmentId: "a1", id: "2", number: 2, topic: "Particles", marks: 10, cognitiveLevel: "L3" },
+  ];
+  await repo.saveAssessmentQuestions(DIR, CLS, questions);
+  await repo.saveQuestionMarks(
+    DIR,
+    CLS,
+    [
+      { assessmentId: "a1", studentId: "s1", number: 1, mark: 9 },
+      { assessmentId: "a1", studentId: "s1", number: 2, mark: 9 },
+      { assessmentId: "a1", studentId: "s2", number: 1, mark: 6 },
+      { assessmentId: "a1", studentId: "s2", number: 2, mark: null },
+    ],
+    questions,
+  );
   await repo.saveDesks(DIR, CLS, [
     { id: "d1", label: "Front left", shape: "double", x: 0, y: 0, w: 160, h: 60, rotation: 0, color: "", textColor: "", stripColor: "" },
   ]);

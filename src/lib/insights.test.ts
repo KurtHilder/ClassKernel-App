@@ -79,8 +79,8 @@ function data(): ClassData {
       { assessmentId: "t2", studentId: "b", mark: 20, comment: "" },
     ],
     assessmentQuestions: [
-      { assessmentId: "t1", number: 1, topic: "Forces", marks: 10, cognitiveLevel: "L1" },
-      { assessmentId: "t1", number: 2, topic: "Energy", marks: 10, cognitiveLevel: "L3" },
+      { assessmentId: "t1", id: "1", number: 1, topic: "Forces", marks: 10, cognitiveLevel: "L1" },
+      { assessmentId: "t1", id: "2", number: 2, topic: "Energy", marks: 10, cognitiveLevel: "L3" },
     ],
     questionMarks: [
       { assessmentId: "t1", studentId: "a", number: 1, mark: 10 },

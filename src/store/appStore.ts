@@ -39,6 +39,7 @@ import { enterDock, enterFullscreen, restoreWindow } from "../lib/teachingWindow
 import { setTimeZone } from "../lib/time";
 import { applyRenames, describeRenames, shortenCodes } from "../lib/behaviourCodes";
 import { DEFAULT_NOTE_SECTIONS, Note, NoteKind, renameSectionInNotes } from "../lib/notes";
+import { withQuestionIds } from "../lib/questionMarks";
 import { DASHBOARDS_ID, pluginById } from "../plugins/registry";
 import * as switcher from "../lib/toolSwitch";
 import { isUndo } from "../lib/undo";
@@ -406,7 +407,8 @@ export interface AppState {
   addLessonRecords(records: LessonRecord[]): Promise<void>;
   setAssessments(assessments: Assessment[]): Promise<void>;
   setMarks(marks: Mark[]): Promise<void>;
-  setAssessmentQuestions(questions: AssessmentQuestion[]): Promise<void>;
+  /** Give the marks too if they moved with their questions: the two change, and are saved, together. */
+  setAssessmentQuestions(questions: AssessmentQuestion[], questionMarks?: QuestionMark[]): Promise<void>;
   setQuestionMarks(marks: QuestionMark[]): Promise<void>;
   setTopics(topics: TopicEntry[]): Promise<void>;
   setCognitiveLevels(levels: CognitiveLevel[]): Promise<void>;
@@ -1393,16 +1395,26 @@ export const useApp = create<AppState>((set, get) => {
     if (dataDir && currentClass) await guarded("marks", () => repo.saveMarks(dataDir, currentClass, marks));
   },
 
-  async setAssessmentQuestions(assessmentQuestions) {
+  async setAssessmentQuestions(questions, questionMarks = get().questionMarks) {
     const { dataDir, currentClass } = get();
-    set({ assessmentQuestions });
-    if (dataDir && currentClass) await guarded("assessment questions", () => repo.saveAssessmentQuestions(dataDir, currentClass, assessmentQuestions));
+    const assessmentQuestions = withQuestionIds(questions);
+    set({ assessmentQuestions, questionMarks });
+    if (!dataDir || !currentClass) return;
+    // Both files, so the ids the marks are saved with are always the questions' own.
+    await guarded("assessment questions", async () => {
+      await Promise.all([
+        repo.saveAssessmentQuestions(dataDir, currentClass, assessmentQuestions),
+        repo.saveQuestionMarks(dataDir, currentClass, questionMarks, assessmentQuestions),
+      ]);
+    });
   },
 
   async setQuestionMarks(questionMarks) {
-    const { dataDir, currentClass } = get();
+    const { dataDir, currentClass, assessmentQuestions } = get();
+    // Questions saved before they had ids get them with the first marks, not only once one is changed or taken out.
+    if (assessmentQuestions.some((q) => !q.id)) return get().setAssessmentQuestions(assessmentQuestions, questionMarks);
     set({ questionMarks });
-    if (dataDir && currentClass) await guarded("question marks", () => repo.saveQuestionMarks(dataDir, currentClass, questionMarks));
+    if (dataDir && currentClass) await guarded("question marks", () => repo.saveQuestionMarks(dataDir, currentClass, questionMarks, assessmentQuestions));
   },
 
   async setTopics(topics) {

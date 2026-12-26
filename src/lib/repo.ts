@@ -13,8 +13,8 @@
 //   classes/<class>/seating_prefs.csv     type,a,b   (random-seating constraints)
 //   classes/<class>/lessons.csv           session_id,date,timestamp,student_id,desk_id,desk_label,seatmates,points,positives,negatives
 //   classes/<class>/assessments.csv       assessment_id,title,date,total_marks,category,question_count,content_area,kind,weight
-//   classes/<class>/assessment_questions.csv  assessment_id,q_number,topic,marks,cognitive_level
-//   classes/<class>/question_marks.csv    assessment_id,student_id,q_number,mark
+//   classes/<class>/assessment_questions.csv  assessment_id,q_number,topic,marks,cognitive_level,question_id
+//   classes/<class>/question_marks.csv    assessment_id,student_id,q_number,mark,question_id
 //   classes/<class>/marks.csv             assessment_id,student_id,mark,comment
 //   classes/<class>/report_comments.csv   student_id,comment,updated  (parent-report comments)
 //   classes/<class>/notes.csv             id,timestamp,student_id,kind,section,text,tags  (see notes.ts)
@@ -747,19 +747,27 @@ export async function saveAssessments(dataDir: string, className: string, assess
 
 // ---------- assessment questions + per-question marks (per class) ----------
 
-const QUESTION_COLS = ["assessment_id", "q_number", "topic", "marks", "cognitive_level"];
+const QUESTION_COLS = ["assessment_id", "q_number", "topic", "marks", "cognitive_level", "question_id"];
 
 export async function loadAssessmentQuestions(dataDir: string, className: string): Promise<AssessmentQuestion[]> {
   const rows = await loadCsvFile(p(classDir(dataDir, className), "assessment_questions.csv"));
+  const seen = new Set<string>();
   return rows
     .filter((r) => r.assessment_id && r.q_number)
-    .map((r) => ({
-      assessmentId: r.assessment_id,
-      number: num(r.q_number),
-      topic: r.topic ?? "",
-      marks: num(r.marks),
-      cognitiveLevel: r.cognitive_level ?? "",
-    }));
+    .map((r) => {
+      // Two questions can't share an id: in a row copied by hand it doesn't count.
+      const key = `${r.assessment_id}|${r.question_id}`;
+      const id = seen.has(key) ? "" : (r.question_id ?? "");
+      seen.add(key);
+      return {
+        assessmentId: r.assessment_id,
+        id,
+        number: num(r.q_number),
+        topic: r.topic ?? "",
+        marks: num(r.marks),
+        cognitiveLevel: r.cognitive_level ?? "",
+      };
+    });
 }
 
 export async function saveAssessmentQuestions(
@@ -773,6 +781,7 @@ export async function saveAssessmentQuestions(
     topic: q.topic,
     marks: q.marks,
     cognitive_level: q.cognitiveLevel,
+    question_id: q.id,
   }));
   await getFS().writeAtomic(
     p(classDir(dataDir, className), "assessment_questions.csv"),
@@ -780,28 +789,71 @@ export async function saveAssessmentQuestions(
   );
 }
 
-const QUESTION_MARK_COLS = ["assessment_id", "student_id", "q_number", "mark"];
+// A mark's question_id says which question it is for; its q_number is where that
+// question stands in the test, for people and older versions of the app. The two
+// files can be a step apart (one still on its way from another computer), so on
+// loading the id decides. A row without one goes by its number, as does every
+// row of a test whose questions have no ids (an older version saved them last).
+
+const QUESTION_MARK_COLS = ["assessment_id", "student_id", "q_number", "mark", "question_id"];
+
+const questionMarkRows = async (dataDir: string, className: string) =>
+  (await loadCsvFile(p(classDir(dataDir, className), "question_marks.csv"))).filter((r) => r.assessment_id && r.student_id && (r.q_number || r.question_id));
 
 export async function loadQuestionMarks(dataDir: string, className: string): Promise<QuestionMark[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "question_marks.csv"));
-  return rows
-    .filter((r) => r.assessment_id && r.student_id && r.q_number)
-    .map((r) => ({
-      assessmentId: r.assessment_id,
-      studentId: r.student_id,
-      number: num(r.q_number),
-      mark: numOrNull(r.mark),
-    }));
+  const [rows, questions] = await Promise.all([questionMarkRows(dataDir, className), loadAssessmentQuestions(dataDir, className)]);
+  const withIds = questions.filter((q) => q.id);
+  const testsWithIds = new Set(withIds.map((q) => q.assessmentId));
+  const numberOf = new Map(withIds.map((q) => [`${q.assessmentId}|${q.id}`, q.number]));
+  return rows.map((r) => {
+    const byId = r.question_id && (testsWithIds.has(r.assessment_id) || !r.q_number);
+    const number = byId ? (numberOf.get(`${r.assessment_id}|${r.question_id}`) ?? null) : num(r.q_number);
+    const m: QuestionMark = { assessmentId: r.assessment_id, studentId: r.student_id, number, mark: numOrNull(r.mark) };
+    return number === null ? { ...m, questionId: r.question_id } : m;
+  });
 }
 
-export async function saveQuestionMarks(dataDir: string, className: string, marks: QuestionMark[]): Promise<void> {
-  const rows = marks.map((m) => ({
+/** Each mark's q_number and question_id in the file, given the questions as they are now. */
+function numberAndId(marks: QuestionMark[], questions: AssessmentQuestion[]): Array<{ q_number: string; question_id: string }> {
+  const idOf = new Map(questions.map((q) => [`${q.assessmentId}|${q.number}`, q.id]));
+  return marks.map((m) =>
+    m.number === null
+      ? { q_number: "", question_id: m.questionId ?? "" }
+      : { q_number: String(m.number), question_id: idOf.get(`${m.assessmentId}|${m.number}`) ?? "" },
+  );
+}
+
+/** `questions` are the class's questions now: each mark is saved with its question's id. */
+export async function saveQuestionMarks(dataDir: string, className: string, marks: QuestionMark[], questions: AssessmentQuestion[]): Promise<void> {
+  const numbered = numberAndId(marks, questions);
+  const rows = marks.map((m, i) => ({
     assessment_id: m.assessmentId,
     student_id: m.studentId,
-    q_number: m.number,
     mark: m.mark === null ? "" : m.mark,
+    ...numbered[i],
   }));
   await getFS().writeAtomic(p(classDir(dataDir, className), "question_marks.csv"), stringifyCsv(rows, QUESTION_MARK_COLS));
+}
+
+/**
+ * Put the numbers and ids of the question marks in the file right, if joining
+ * them with another computer's left any that aren't (merge.ts).
+ */
+export async function renumberQuestionMarks(dataDir: string, className: string, marks: QuestionMark[], questions: AssessmentQuestion[]): Promise<void> {
+  const rows = await questionMarkRows(dataDir, className);
+  const right = numberAndId(marks, questions);
+  const same = rows.length === right.length && rows.every((r, i) => (r.q_number ?? "") === right[i].q_number && (r.question_id ?? "") === right[i].question_id);
+  if (!same) await saveQuestionMarks(dataDir, className, marks, questions);
+}
+
+/**
+ * Whether the file has marks without a number whose question is in the test:
+ * they came from another computer before the question did, and were joined
+ * without it.
+ */
+export async function hasMarksToNumber(dataDir: string, className: string): Promise<boolean> {
+  const [rows, marks] = await Promise.all([questionMarkRows(dataDir, className), loadQuestionMarks(dataDir, className)]);
+  return rows.some((r, i) => !r.q_number && marks[i].number !== null);
 }
 
 const MARK_COLS = ["assessment_id", "student_id", "mark", "comment"];
@@ -1090,14 +1142,25 @@ export async function saveUserPrefs(dataDir: string, prefs: UserPrefs): Promise<
 //            plan, an assessment's questions), so two edits never interleave
 //   whole:   the file is one unit (a room layout, the ordered button list)
 //   classMd: class.md, front-matter field by field, the notes as one field
+// `numbered`: the rows name a question by its number, which changes when one
+// before it is taken out, and by its id, which doesn't but may be missing (see
+// loadQuestionMarks).
+
+/** The columns that name a question: the test it's in, its number there and its id. */
+export interface NumberedColumns {
+  test: string;
+  number: string;
+  id: string;
+}
 
 export type MergeRule =
-  | { kind: "keyed"; columns: string[]; key: string[]; ignore?: string[] }
-  | { kind: "grouped"; columns: string[]; group: string[] }
+  | { kind: "keyed"; columns: string[]; key: string[]; ignore?: string[]; numbered?: NumberedColumns }
+  | { kind: "grouped"; columns: string[]; group: string[]; numbered?: NumberedColumns }
   | { kind: "whole" }
   | { kind: "classMd" };
 
 const CLASS = "classes/[^/]+/";
+const QUESTION: NumberedColumns = { test: "assessment_id", number: "q_number", id: "question_id" };
 
 export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   { pattern: /^behaviours\.csv$/, rule: { kind: "whole" } },
@@ -1135,11 +1198,11 @@ export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   },
   {
     pattern: new RegExp(`^${CLASS}assessment_questions\\.csv$`),
-    rule: { kind: "grouped", columns: QUESTION_COLS, group: ["assessment_id"] },
+    rule: { kind: "grouped", columns: QUESTION_COLS, group: ["assessment_id"], numbered: QUESTION },
   },
   {
     pattern: new RegExp(`^${CLASS}question_marks\\.csv$`),
-    rule: { kind: "keyed", columns: QUESTION_MARK_COLS, key: ["assessment_id", "student_id", "q_number"] },
+    rule: { kind: "keyed", columns: QUESTION_MARK_COLS, key: ["assessment_id", "student_id", "q_number"], numbered: QUESTION },
   },
   {
     pattern: new RegExp(`^${CLASS}marks\\.csv$`),

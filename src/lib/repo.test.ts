@@ -353,8 +353,8 @@ describe("assessments.csv", () => {
 describe("assessment_questions.csv + question_marks.csv", () => {
   it("round-trips question definitions", async () => {
     const questions = [
-      { assessmentId: "a1", number: 1, topic: "Kinematics", marks: 6, cognitiveLevel: "L1" },
-      { assessmentId: "a1", number: 2, topic: "Momentum", marks: 28, cognitiveLevel: "L3" },
+      { assessmentId: "a1", id: "1", number: 1, topic: "Kinematics", marks: 6, cognitiveLevel: "L1" },
+      { assessmentId: "a1", id: "2", number: 2, topic: "Momentum", marks: 28, cognitiveLevel: "L3" },
     ];
     await repo.saveAssessmentQuestions(DIR, CLS, questions);
     expect(await repo.loadAssessmentQuestions(DIR, CLS)).toEqual(questions);
@@ -366,10 +366,82 @@ describe("assessment_questions.csv + question_marks.csv", () => {
       { assessmentId: "a1", studentId: "s2", number: 1, mark: null },
       { assessmentId: "a1", studentId: "s3", number: 1, mark: 0 },
     ];
-    await repo.saveQuestionMarks(DIR, CLS, qm);
+    await repo.saveQuestionMarks(DIR, CLS, qm, []);
     const loaded = await repo.loadQuestionMarks(DIR, CLS);
     expect(loaded.find((m) => m.studentId === "s2")?.mark).toBeNull();
     expect(loaded.find((m) => m.studentId === "s3")?.mark).toBe(0);
+  });
+
+  const QUESTIONS = `${DIR}/classes/${CLS}/assessment_questions.csv`;
+  const QUESTION_MARKS = `${DIR}/classes/${CLS}/question_marks.csv`;
+  /** Questions of test a1 in the file, "id@number" each ("@2" for one without an id). */
+  const questionsInFile = (...ids: string[]) =>
+    fs.writeAtomic(QUESTIONS, ["assessment_id,q_number,topic,marks,cognitive_level,question_id", ...ids.map((q) => `a1,${q.split("@")[1]},,5,,${q.split("@")[0]}`), ""].join("\r\n"));
+  /** Harry's marks for test a1 in the file, "id@number=mark" each. */
+  const marksInFile = (...marks: string[]) =>
+    fs.writeAtomic(QUESTION_MARKS, ["assessment_id,student_id,q_number,mark,question_id", ...marks.map((m) => m.split(/[@=]/)).map(([id, n, mark]) => `a1,harry,${n},${mark},${id}`), ""].join("\r\n"));
+  const readMarks = async () => (await fs.readText(QUESTION_MARKS)).trim().split("\r\n").slice(1);
+  const loadedMarks = async () => (await repo.loadQuestionMarks(DIR, CLS)).map((m) => [m.number, m.mark]);
+
+  it("reads files from before questions had ids: the marks go by number", async () => {
+    await fs.writeAtomic(QUESTIONS, "assessment_id,q_number,topic,marks,cognitive_level\r\na1,1,Forces,5,L1\r\na1,2,Energy,5,L2\r\n");
+    await fs.writeAtomic(QUESTION_MARKS, "assessment_id,student_id,q_number,mark\r\na1,harry,1,4\r\na1,harry,2,3.5\r\n");
+    const questions = await repo.loadAssessmentQuestions(DIR, CLS);
+    expect(questions.map((q) => [q.id, q.number, q.topic])).toEqual([["", 1, "Forces"], ["", 2, "Energy"]]);
+    expect(await loadedMarks()).toEqual([[1, 4], [2, 3.5]]);
+    // Saving marks doesn't make up ids the questions haven't got.
+    await repo.saveQuestionMarks(DIR, CLS, await repo.loadQuestionMarks(DIR, CLS), questions);
+    expect(await readMarks()).toEqual(["a1,harry,1,4,", "a1,harry,2,3.5,"]);
+  });
+
+  it("keeps marks with their questions by id when only one of the two files has arrived", async () => {
+    // Question 2 was taken out on another computer: the questions are here, the marks still as they were.
+    await questionsInFile("1@1", "3@2", "4@3");
+    await marksInFile("1@1=4", "2@2=1", "3@3=6", "4@4=2");
+    const marks = await repo.loadQuestionMarks(DIR, CLS);
+    expect(marks.map((m) => [m.number, m.mark, m.questionId])).toEqual([[1, 4, undefined], [null, 1, "2"], [2, 6, undefined], [3, 2, undefined]]);
+    // The mark without a question stays in the file, under no number, and comes back the same.
+    await repo.saveQuestionMarks(DIR, CLS, marks, await repo.loadAssessmentQuestions(DIR, CLS));
+    expect(await readMarks()).toEqual(["a1,harry,1,4,1", "a1,harry,,1,2", "a1,harry,2,6,3", "a1,harry,3,2,4"]);
+    expect(await repo.loadQuestionMarks(DIR, CLS)).toEqual(marks);
+    // Once its question is here, so is the mark.
+    await questionsInFile("1@1", "2@2", "3@3", "4@4");
+    expect(await loadedMarks()).toEqual([[1, 4], [2, 1], [3, 6], [4, 2]]);
+  });
+
+  it("goes by number when an older version, which drops the ids, saved either file last", async () => {
+    // The questions: every mark goes by number, whatever its id.
+    await questionsInFile("@1", "@2");
+    await marksInFile("1@1=4", "3@2=6", "4@3=2");
+    expect(await loadedMarks()).toEqual([[1, 4], [2, 6], [3, 2]]);
+    // The marks: those without an id do.
+    await questionsInFile("1@1", "3@2");
+    await marksInFile("@1=4", "@2=6");
+    expect(await loadedMarks()).toEqual([[1, 4], [2, 6]]);
+  });
+
+  it("doesn't let a question copied by hand share the first one's id", async () => {
+    await questionsInFile("1@1", "2@2", "2@3");
+    expect((await repo.loadAssessmentQuestions(DIR, CLS)).map((q) => [q.id, q.number])).toEqual([["1", 1], ["2", 2], ["", 3]]);
+  });
+
+  it("writes the marks' numbers and ids again only if they aren't right", async () => {
+    const put = async () => {
+      const [marks, questions] = [await repo.loadQuestionMarks(DIR, CLS), await repo.loadAssessmentQuestions(DIR, CLS)];
+      await repo.renumberQuestionMarks(DIR, CLS, marks, questions);
+    };
+    await questionsInFile("1@1", "3@2");
+    await marksInFile("1@1=4", "3@3=6");
+    await put();
+    expect(await readMarks()).toEqual(["a1,harry,1,4,1", "a1,harry,2,6,3"]);
+    await marksInFile("1@1=4", "@2=6");
+    await put();
+    expect(await readMarks()).toEqual(["a1,harry,1,4,1", "a1,harry,2,6,3"]);
+    // Right already: the file isn't touched (a column a newer version added stays).
+    const asItIs = "assessment_id,student_id,q_number,mark,question_id,late\r\na1,harry,1,4.0,1,yes\r\n";
+    await fs.writeAtomic(QUESTION_MARKS, asItIs);
+    await put();
+    expect(await fs.readText(QUESTION_MARKS)).toBe(asItIs);
   });
 });
 
@@ -619,7 +691,7 @@ describe("joining rules", () => {
     await repo.saveLessons(DIR, CLS, []);
     await repo.saveAssessments(DIR, CLS, []);
     await repo.saveAssessmentQuestions(DIR, CLS, []);
-    await repo.saveQuestionMarks(DIR, CLS, []);
+    await repo.saveQuestionMarks(DIR, CLS, [], []);
     await repo.saveMarks(DIR, CLS, []);
     await repo.saveTopics(DIR, []);
     await repo.saveCognitiveLevels(DIR, []);

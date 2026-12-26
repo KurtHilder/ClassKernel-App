@@ -27,7 +27,6 @@ export default function AssessmentsView() {
     assessmentQuestions,
     setAssessmentQuestions,
     questionMarks,
-    setQuestionMarks,
     showToast,
     confirmDialog,
     userPrefs,
@@ -42,7 +41,6 @@ export default function AssessmentsView() {
     "assessmentQuestions",
     "setAssessmentQuestions",
     "questionMarks",
-    "setQuestionMarks",
     "showToast",
     "confirmDialog",
     "userPrefs",
@@ -81,8 +79,10 @@ export default function AssessmentsView() {
     if (!ok) return;
     void setAssessments(assessments.filter((x) => x.id !== a.id));
     void setMarks(marks.filter((m) => m.assessmentId !== a.id));
-    void setAssessmentQuestions(assessmentQuestions.filter((q) => q.assessmentId !== a.id));
-    void setQuestionMarks(questionMarks.filter((m) => m.assessmentId !== a.id));
+    void setAssessmentQuestions(
+      assessmentQuestions.filter((q) => q.assessmentId !== a.id),
+      questionMarks.filter((m) => m.assessmentId !== a.id),
+    );
   };
 
   // Open the marking screen for an assessment: the per-question grid for

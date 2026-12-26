@@ -113,6 +113,129 @@ describe("mergeFile — rows identified by key", () => {
   });
 });
 
+describe("mergeFile — a test's questions and their marks", () => {
+  const QM = "classes/10A/question_marks.csv";
+  /** Harry's marks, "id@number=mark" each ("@2=4" without an id). */
+  const marks = (...list: string[]) =>
+    stringifyCsv(
+      list.map((m) => m.split(/[@=]/)).map(([question_id, q_number, mark]) => ({ assessment_id: "t1", student_id: "harry", q_number, mark, question_id })),
+      ["assessment_id", "student_id", "q_number", "mark", "question_id"],
+    );
+  const marksOf = (text: string) => rowsOf(text).map((r) => `${r.question_id}@${r.q_number}=${r.mark}`);
+
+  const six = marks("1@1=4", "2@2=4", "3@3=4", "4@4=6", "5@5=2", "6@6=5");
+  /** Question 2 taken out, so the ones after it moved up. */
+  const withoutQ2 = marks("1@1=4", "3@2=4", "4@3=6", "5@4=2", "6@5=5");
+  /** Harry's mark for question 5 changed from 2 to 3. */
+  const changedQ5 = marks("1@1=4", "2@2=4", "3@3=4", "4@4=6", "5@5=3", "6@6=5");
+
+  it("keeps a changed mark with its question when a question before it was taken out on the other computer", () => {
+    for (const [ours, theirs] of [[withoutQ2, changedQ5], [changedQ5, withoutQ2]]) {
+      const r = merged(mergeFile(QM, six, ours, theirs));
+      // Their numbers are put right once the questions are joined too (offline.ts recalculateTotals).
+      expect(marksOf(r.text).map((m) => m.replace(/@\d/, "")).sort()).toEqual(["1=4", "3=4", "4=6", "5=3", "6=5"]);
+      expect(r.clashes).toEqual([]);
+      expect(merged(mergeFile(QM, six, ours, r.text)).text).toBe(r.text);
+    }
+  });
+
+  it("reports a mark changed for a question this computer took out", () => {
+    const r = merged(mergeFile(QM, six, withoutQ2, six.replace("harry,2,4,2", "harry,2,1,2")));
+    expect(marksOf(r.text)).not.toContain("2@2=1");
+    expect(r.clashes).toEqual([{ what: "t1, harry, 2", ours: "(removed)", theirs: "t1, harry, 2, 1" }]);
+  });
+
+  it("doesn't mix up the marks of questions added on both computers", () => {
+    const r = merged(mergeFile(QM, marks("1@1=4"), marks("1@1=4", "q-a@2=3"), marks("1@1=4", "q-b@2=5")));
+    expect(marksOf(r.text)).toEqual(["1@1=4", "q-b@2=5", "q-a@2=3"]);
+    expect(r.clashes).toEqual([]);
+  });
+
+  it("does so the first time as well: a question's first id was its number", () => {
+    const base = six.replace(/,\d\r/g, ",\r"); // from before they had ids
+    expect(marksOf(base)[4]).toBe("@5=2");
+    for (const [ours, theirs] of [[withoutQ2, changedQ5], [changedQ5, withoutQ2]]) {
+      const r = merged(mergeFile(QM, base, ours, theirs));
+      expect(marksOf(r.text).map((m) => m.replace(/@\d/, "")).sort()).toEqual(["1=4", "3=4", "4=6", "5=3", "6=5"]);
+      expect(r.clashes).toEqual([]);
+    }
+  });
+
+  it("knows a question that had moved before an older version dropped the ids", () => {
+    const base = marks("@1=4", "@2=4", "@3=6", "@4=2", "@5=5");
+    const changed = marks("1@1=4", "3@2=4", "4@3=6", "5@4=3", "6@5=5");
+    for (const [ours, theirs] of [[withoutQ2, changed], [changed, withoutQ2]]) {
+      const r = merged(mergeFile(QM, base, ours, theirs));
+      expect(marksOf(r.text)).toEqual(marksOf(changed));
+      expect(r.clashes).toEqual([]);
+    }
+  });
+
+  it("trusts the ids the base has, even with another question at that number on both computers", () => {
+    // Question 2 is out on both, and each gave one student a first mark for question 3, now the second.
+    const olivia = (text: string) => text.split("\r\n").slice(1).join("\r\n").replace(/harry/g, "olivia");
+    const here = marks("1@1=4", "3@2=5");
+    const there = marks("1@1=4") + olivia(marks("3@2=2"));
+    for (const [ours, theirs] of [[here, there], [there, here]]) {
+      const r = merged(mergeFile(QM, marks("1@1=4", "2@2=4"), ours, theirs));
+      expect(rowsOf(r.text).map((m) => `${m.student_id} ${m.question_id}@${m.q_number}=${m.mark}`).sort()).toEqual(["harry 1@1=4", "harry 3@2=5", "olivia 3@2=2"]);
+      expect(r.clashes).toEqual([]);
+    }
+  });
+
+  it("isn't held back by a mark left from a question taken out long ago", () => {
+    const left = (text: string) => text + marks("@7=1").split("\r\n")[1] + "\r\n";
+    const r = merged(mergeFile(QM, left(six), withoutQ2, left(changedQ5)));
+    expect(marksOf(r.text).map((m) => m.replace(/@\d/, "")).sort()).toEqual(["1=4", "3=4", "4=6", "5=3", "6=5"]);
+    expect(marksOf(merged(mergeFile(QM, left(six), left(six), left(changedQ5))).text)).toContain("@7=1");
+  });
+
+  it("goes by number while a version has rows without ids, and drops the ids, which may not fit", () => {
+    const r = merged(mergeFile(QM, marks("@1=4", "@2=4"), marks("1@1=4", "2@2=5"), marks("@1=3", "@2=4")));
+    expect(marksOf(r.text)).toEqual(["@1=3", "@2=5"]);
+    expect(r.clashes).toEqual([]);
+    // Another test in the same file isn't held back by it.
+    const test2 = (n: number, mark: number) => ({ assessment_id: "t2", student_id: "harry", q_number: String(n), mark: String(mark), question_id: "3" });
+    const add = (text: string, row: Record<string, string>) => stringifyCsv([...rowsOf(text), row], ["assessment_id", "student_id", "q_number", "mark", "question_id"]);
+    const both = merged(mergeFile(QM, add(marks("@1=4"), test2(3, 1)), add(marks("1@1=5"), test2(2, 1)), add(marks("@1=4"), test2(3, 2))));
+    expect(marksOf(both.text)).toEqual(["@1=5", "3@3=2"]);
+  });
+
+  it("keeps the marks of a question that isn't in the test here", () => {
+    const [base, ours, theirs] = [marks("1@1=4", "2@=1"), marks("1@1=5", "2@=1"), marks("1@1=4", "2@=1", "q-x@=3")];
+    expect(marksOf(merged(mergeFile(QM, base, ours, theirs)).text)).toEqual(["1@1=5", "2@=1", "q-x@=3"]);
+    // With the others going by number as well.
+    const byNumber = merged(mergeFile(QM, marks("@1=4", "2@=1"), marks("@1=5", "2@=1"), marks("@1=4", "2@=2")));
+    expect(marksOf(byNumber.text)).toEqual(["@1=5", "2@=2"]);
+  });
+
+  const QUESTIONS = "classes/10A/assessment_questions.csv";
+  /** The questions of a test, "id@number topic" each. */
+  const questions = (...list: string[]) =>
+    stringifyCsv(
+      list.map((q) => q.split(/[@ ]/)).map(([question_id, q_number, topic]) => ({ assessment_id: "t1", q_number, topic, marks: 5, cognitive_level: "L1", question_id })),
+      ["assessment_id", "q_number", "topic", "marks", "cognitive_level", "question_id"],
+    );
+
+  it("doesn't count giving a test's questions their ids as a change to them", () => {
+    const base = questions("@1 Forces", "@2 Energy");
+    const given = questions("1@1 Forces", "2@2 Energy");
+    const edited = questions("@1 Forces", "@2 Momentum");
+    for (const [ours, theirs] of [[given, edited], [edited, given]]) {
+      const r = merged(mergeFile(QUESTIONS, base, ours, theirs));
+      expect(rowsOf(r.text).map((q) => q.topic)).toEqual(["Forces", "Momentum"]);
+      expect(r.clashes).toEqual([]);
+    }
+  });
+
+  it("keeps a test's questions as a whole when both computers changed them", () => {
+    const base = questions("1@1 Forces", "2@2 Energy");
+    const r = merged(mergeFile(QUESTIONS, base, questions("2@1 Energy"), questions("1@1 Forces", "2@2 Energy", "q-x@3 Momentum")));
+    expect(rowsOf(r.text).map((q) => `${q.question_id}@${q.q_number}`)).toEqual(["2@1"]);
+    expect(r.clashes).toHaveLength(1);
+  });
+});
+
 describe("mergeFile — files it won't join on its own", () => {
   it("refuses when the data folder's copy is empty but wasn't before", () => {
     const base = att(["2026-03-09", "s1", "P"]);
