@@ -77,6 +77,7 @@ export default function SettingsView() {
         )}
       </div>
 
+      {/* A class's tab starts afresh when the class changes, as its pages do (see App). */}
       <div className="settings-body">
         {tab === "general" && <GeneralTab />}
         {tab === "behaviour" && <BehaviourButtonsTab />}
@@ -92,11 +93,11 @@ export default function SettingsView() {
               Pick a class from the menu at the top right to edit its {TABS.find((t) => t.id === tab)?.label.toLowerCase()}.
             </div>
           ) : tab === "students" ? (
-            <RosterView />
+            <RosterView key={currentClass} />
           ) : tab === "layout" ? (
-            <LayoutDesigner />
+            <LayoutDesigner key={currentClass} />
           ) : (
-            <SeatingRulesEditor />
+            <SeatingRulesEditor key={currentClass} />
           ))}
       </div>
     </div>

@@ -52,8 +52,11 @@ export default function StudentNotesView() {
   );
 
   const remove = async (n: Note) => {
+    const { currentClass } = useApp.getState();
     const gone = await deleteNote(n.id);
-    if (gone) showToast(`${KIND_LABEL[n.kind]} deleted`, { label: "Undo", run: () => void saveNote(gone) });
+    // Not if another class was opened while that was being saved: Undo would put the note in that one.
+    if (!gone || useApp.getState().currentClass !== currentClass) return;
+    showToast(`${KIND_LABEL[n.kind]} deleted`, { label: "Undo", run: () => void saveNote(gone) });
   };
 
   const forWhom = oneStudent ? student : "";

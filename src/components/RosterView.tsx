@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAppPick } from "../store/appStore";
+import { useApp, useAppPick } from "../store/appStore";
 import { newId } from "../lib/id";
 import { Student } from "../lib/types";
 import { attendanceByStudent, behaviourByStudent } from "../lib/stats";
@@ -9,11 +9,13 @@ import Icon from "./Icon";
 import Modal from "./Modal";
 import RosterSheetTools from "./RosterSheetTools";
 import { fmtSigned } from "../lib/format";
+import { putBack, putBackSeats } from "../lib/undo";
 
 export default function RosterView() {
   const {
     students,
     setStudents,
+    setSeating,
     attendance,
     behaviourEvents,
     showToast,
@@ -24,6 +26,7 @@ export default function RosterView() {
   } = useAppPick(
     "students",
     "setStudents",
+    "setSeating",
     "attendance",
     "behaviourEvents",
     "showToast",
@@ -55,9 +58,22 @@ export default function RosterView() {
       danger: true,
     });
     if (!ok) return;
-    const previous = students;
-    void setStudents(students.filter((s) => s.id !== id));
-    showToast("Student removed", { label: "Undo", run: () => void setStudents(previous) });
+    // As they are now: another computer's changes may have come in while the question was up.
+    const { students: before, seating } = useApp.getState();
+    const gone = before.find((s) => s.id === id);
+    if (!gone) return;
+    void setStudents(before.filter((s) => s.id !== id));
+    // Their seat comes free too, in every plan.
+    const seats = seating.filter((s) => s.studentId === id);
+    if (seats.length) void setSeating(seating.filter((s) => s.studentId !== id));
+    showToast("Student removed", {
+      label: "Undo",
+      run: () => {
+        const now = useApp.getState();
+        void setStudents(putBack(now.students, gone, before, (s) => s.id));
+        if (seats.length) void setSeating(putBackSeats(now.seating, seats));
+      },
+    });
   };
 
   return (

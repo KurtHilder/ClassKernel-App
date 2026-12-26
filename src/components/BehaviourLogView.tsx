@@ -1,10 +1,11 @@
 import { CSSProperties, useMemo, useState } from "react";
 import { useApp, useAppPick } from "../store/appStore";
 import { DASHBOARDS_ID } from "../plugins/registry";
-import { studentName } from "../lib/types";
+import { BathroomVisit, studentName } from "../lib/types";
 import { behaviourByStudent, formatDuration, visitSeconds } from "../lib/stats";
 import { dateInZone, dateTimeInZone, timeInZone } from "../lib/time";
 import { fmtSigned } from "../lib/format";
+import { putBack } from "../lib/undo";
 import PrivacyGate from "./PrivacyGate";
 import Icon from "./Icon";
 import StatTile from "./StatTile";
@@ -53,10 +54,14 @@ export default function BehaviourLogView() {
     .filter((v) => !to || v.date <= to)
     .sort((a, b) => b.start.localeCompare(a.start));
 
-  const deleteVisit = (studentId: string, start: string) => {
-    const previous = bathroomVisits;
-    void setBathroomVisits(bathroomVisits.filter((v) => !(v.studentId === studentId && v.start === start)));
-    showToast("Trip outside deleted", { label: "Undo", run: () => void setBathroomVisits(previous) });
+  const deleteVisit = (visit: BathroomVisit) => {
+    const key = (v: BathroomVisit) => `${v.studentId}|${v.start}`;
+    const before = bathroomVisits;
+    void setBathroomVisits(before.filter((v) => key(v) !== key(visit)));
+    showToast("Trip outside deleted", {
+      label: "Undo",
+      run: () => void setBathroomVisits(putBack(useApp.getState().bathroomVisits, visit, before, key)),
+    });
   };
 
   return (
@@ -182,7 +187,7 @@ export default function BehaviourLogView() {
                   <button
                     className="icon-only small danger"
                     title="Delete this visit"
-                    onClick={() => deleteVisit(v.studentId, v.start)}
+                    onClick={() => deleteVisit(v)}
                   >
                     <Icon name="close" size={18} />
                   </button>

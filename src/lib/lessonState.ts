@@ -49,12 +49,12 @@ export function markUnmarkedPresent(
   attendance: AttendanceEntry[],
   studentIds: string[],
   date: string,
-): { attendance: AttendanceEntry[]; added: number } {
+): { attendance: AttendanceEntry[]; added: AttendanceEntry[] } {
   const marked = new Set(attendance.filter((e) => e.date === date).map((e) => e.studentId));
   const fresh = studentIds
     .filter((id) => !marked.has(id))
     .map((studentId) => ({ date, studentId, status: "P" as const, note: "" }));
-  return { attendance: fresh.length ? [...attendance, ...fresh] : attendance, added: fresh.length };
+  return { attendance: fresh.length ? [...attendance, ...fresh] : attendance, added: fresh };
 }
 
 /** "Lesson started — 24 marked present", or "… — attendance already taken" when nobody needed a mark. */

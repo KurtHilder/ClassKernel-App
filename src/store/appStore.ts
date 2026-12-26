@@ -41,6 +41,7 @@ import { applyRenames, describeRenames, shortenCodes } from "../lib/behaviourCod
 import { DEFAULT_NOTE_SECTIONS, Note, NoteKind, renameSectionInNotes } from "../lib/notes";
 import { DASHBOARDS_ID, pluginById } from "../plugins/registry";
 import * as switcher from "../lib/toolSwitch";
+import { isUndo } from "../lib/undo";
 import {
   Assessment,
   AssessmentQuestion,
@@ -334,9 +335,9 @@ export interface AppState {
   lessonRunning(): boolean;
   /**
    * Start the open class's lesson and mark every student without a mark today
-   * present. Resolves to how many were marked, or null if one was already running.
+   * present. Resolves to the marks it made, or null if one was already running.
    */
-  startLesson(): Promise<number | null>;
+  startLesson(): Promise<AttendanceEntry[] | null>;
   /** The lesson is over (End lesson): the button goes back to Start lesson. */
   stopLesson(): void;
   showToast(message: string, action?: { label: string; run: () => void }): void;
@@ -960,7 +961,7 @@ export const useApp = create<AppState>((set, get) => {
       students.map((s) => s.id),
       today(),
     );
-    if (marked.added) await setAttendance(marked.attendance);
+    if (marked.added.length) await setAttendance(marked.attendance);
     return marked.added;
   },
 
@@ -1065,6 +1066,7 @@ export const useApp = create<AppState>((set, get) => {
     const { dataDir } = get();
     if (!dataDir) return;
     const data = await loadClassData(dataDir, name);
+    const { currentClass, toast } = get();
     set({
       currentClass: name,
       dashboardStudent: null,
@@ -1074,6 +1076,8 @@ export const useApp = create<AppState>((set, get) => {
       seatingLockedAt: readSeatedAt(name),
       lessonRunningSince: readLessonRunning(name),
       sensitiveRevealed: false,
+      // An Undo still showing is for the class it was made in: pressed now, it would change this one.
+      toast: isUndo(toast) && name !== currentClass ? null : toast,
     });
     // Another class is a natural pause: send what's waiting, and take in changes made elsewhere.
     if (batchedStatus()) void send(true);

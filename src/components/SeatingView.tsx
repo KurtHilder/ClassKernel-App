@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
-import { useAppPick } from "../store/appStore";
+import { useApp, useAppPick } from "../store/appStore";
 import { SeatAssignment, studentName } from "../lib/types";
 import { displayStudentName, seatSurname } from "../lib/privacy";
-import { allSeatSlots } from "../lib/seating";
+import { allSeatSlots, seatedInPlan } from "../lib/seating";
+import { putBackSeats } from "../lib/undo";
 import { useSeatingShuffle } from "../hooks/useSeatingShuffle";
 import RoomCanvas from "./RoomCanvas";
 import { fitView } from "../lib/room";
@@ -53,8 +54,10 @@ export default function SeatingView() {
   const { shuffleFrame, isShuffling, randomise, locked, requestUnlock } = useSeatingShuffle();
   const activePlan = planNames.includes(plan) ? plan : planNames[0];
 
-  const planSeats = seating.filter((s) => s.planName === activePlan && s.studentId);
   const byId = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
+  const planSeats = seatedInPlan(seating, activePlan, byId);
+  // The student picked up to be seated, unless they have left the class since.
+  const picked = pickedStudent ? byId.get(pickedStudent) : undefined;
   // With no view crop set, zoom to the furniture (as the Lesson page does).
   const view = useMemo(() => roomConfig.crop ?? fitView(desks), [roomConfig.crop, desks]);
   const seatedIds = new Set(planSeats.map((s) => s.studentId));
@@ -75,12 +78,12 @@ export default function SeatingView() {
   const onSeatClick = (deskId: string, seatIndex: number) => {
     if (isShuffling) return;
     const existing = occupantOf(deskId, seatIndex);
-    if (pickedStudent) {
+    if (picked) {
       // Place picked student here (displacing any occupant back to unseated).
       const rest = planSeats.filter(
-        (s) => !(s.deskId === deskId && s.seatIndex === seatIndex) && s.studentId !== pickedStudent,
+        (s) => !(s.deskId === deskId && s.seatIndex === seatIndex) && s.studentId !== picked.id,
       );
-      replacePlan([...rest, { planName: activePlan, deskId, seatIndex, studentId: pickedStudent }]);
+      replacePlan([...rest, { planName: activePlan, deskId, seatIndex, studentId: picked.id }]);
       setPickedStudent(null);
     } else if (existing) {
       // Pick the student up off the seat.
@@ -118,9 +121,12 @@ export default function SeatingView() {
   };
 
   const clearPlan = () => {
-    const previous = seating;
+    const cleared = seating.filter((s) => s.planName === activePlan);
     replacePlan([]);
-    showToast(`Cleared "${activePlan}"`, { label: "Undo", run: () => void setSeating(previous) });
+    showToast(`Cleared "${activePlan}"`, {
+      label: "Undo",
+      run: () => void setSeating(putBackSeats(useApp.getState().seating, cleared)),
+    });
   };
 
   const runRandomise = () => {
@@ -202,8 +208,8 @@ export default function SeatingView() {
               </div>
             </div>
             <p className="muted" style={{ margin: "8px 0 0" }}>
-              {pickedStudent
-                ? `Click a seat to place ${studentName(byId.get(pickedStudent)!)} — or click their chip again to cancel.`
+              {picked
+                ? `Click a seat to place ${studentName(picked)} — or click their chip again to cancel.`
                 : `Click a student chip, then a seat. Click an occupied seat to pick that student up. “Randomise” rerolls using the rules in Settings (once per lesson — after that it needs your PIN). Capacity: ${capacity} seats for ${students.length} students.`}
             </p>
           </div>
@@ -224,7 +230,7 @@ export default function SeatingView() {
                   firstName: s?.firstName,
                   lastName: s ? seatSurname(s, userPrefs.seatNameStyle) : undefined,
                   occupied: !!s,
-                  highlight: !!pickedStudent && !occ,
+                  highlight: !!picked && !occ,
                 };
               }}
               onSeatClick={onSeatClick}

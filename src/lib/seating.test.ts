@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assignRandomSeats, seatSlots, spreadSlots } from "./seating";
-import { Desk, Student } from "./types";
+import { assignRandomSeats, seatSlots, seatedInPlan, spreadSlots } from "./seating";
+import { Desk, SeatAssignment, Student } from "./types";
 import { mulberry32 } from "./demo";
 
 const mkStudent = (id: string, gender = ""): Student => ({
@@ -51,6 +51,21 @@ describe("seatSlots", () => {
     // Rotated 90°: seats stacked vertically.
     expect(Math.abs(rotated[0].x - rotated[1].x)).toBeLessThan(0.01);
     expect(Math.abs(rotated[0].y - rotated[1].y)).toBeGreaterThan(10);
+  });
+});
+
+describe("seatedInPlan", () => {
+  const seat = (planName: string, seatIndex: number, studentId: string): SeatAssignment => ({ planName, deskId: "d1", seatIndex, studentId });
+  const byId = new Map(["a", "b"].map((id) => [id, mkStudent(id)]));
+
+  it("gives one plan's seats", () => {
+    const seating = [seat("Default", 0, "a"), seat("Test", 0, "b"), seat("Default", 1, "b")];
+    expect(seatedInPlan(seating, "Default", byId)).toEqual([seating[0], seating[2]]);
+  });
+
+  it("counts a seat as empty when its student has left the class, or it has none", () => {
+    const seating = [seat("Default", 0, "gone"), seat("Default", 1, ""), seat("Default", 2, "a")];
+    expect(seatedInPlan(seating, "Default", byId)).toEqual([seating[2]]);
   });
 });
 

@@ -2,6 +2,7 @@ import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useAppPick } from "../store/appStore";
 import { AttendanceStatus, BehaviourCode, SEAT_COUNTS } from "../lib/types";
 import { displayStudentName } from "../lib/privacy";
+import { seatedInPlan } from "../lib/seating";
 import { groupSeatsByTable } from "../lib/tables";
 import { PASTEL_PRESETS, autoTableColour, tableTint } from "../lib/tableColours";
 import { enterDock } from "../lib/teachingWindow";
@@ -61,10 +62,7 @@ export default function TeachingStrip() {
   const { byId, lessonEvents, pointsToday, pointsVisible, statusOf, outNow, outVisitOf } = lesson;
   const batch = useBatchEntry(lesson.logBatch);
 
-  const planSeats = useMemo(
-    () => seating.filter((s) => s.planName === activePlan && s.studentId),
-    [seating, activePlan],
-  );
+  const planSeats = useMemo(() => seatedInPlan(seating, activePlan, byId), [seating, activePlan, byId]);
   const tables = useMemo(
     () => groupSeatsByTable(desks, planSeats, roomConfig.frontEdge),
     [desks, planSeats, roomConfig.frontEdge],

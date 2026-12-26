@@ -54,6 +54,31 @@ test("Send now sends straight away, and takes in a change made on another comput
   await expect(page.locator(".top-bar .class-picker-room")).toHaveText("Lab 9");
 });
 
+test("Undo takes back its own change only, not one that came in from another computer", async ({ page }) => {
+  await launch(page, 60);
+  await nav(page, "Attendance");
+  const summary = page.locator(".att-summary");
+  const before = (await summary.textContent())!;
+  await page.getByRole("button", { name: "All present" }).click();
+  await expect(summary).toContainText("0 absent");
+
+  // Meanwhile another computer marks an absence.
+  const theirs = "2001-01-01,elsewhere,A,";
+  await page.evaluate(
+    ([rel, text]) => window.__ckDemo!.editOnDrive(rel, text),
+    [ATTENDANCE, `${(await onDrive(page, ATTENDANCE))!.trimEnd()}\r\n${theirs}\r\n`],
+  );
+  await chip(page).click();
+  await expect(chip(page)).toContainText("Sent");
+
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(summary).toHaveText(before);
+  await expect(chip(page)).toContainText("Changes waiting");
+  await chip(page).click();
+  await expect(chip(page)).toContainText("Sent");
+  expect(await onDrive(page, ATTENDANCE)).toContain(theirs);
+});
+
 test("End lesson is a natural pause: what it saved is sent at once", async ({ page }) => {
   await launch(page, 60);
   const lessonsBefore = await onDrive(page, `classes/${CLASS}/lessons.csv`);

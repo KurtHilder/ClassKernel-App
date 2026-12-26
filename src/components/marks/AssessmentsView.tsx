@@ -55,6 +55,8 @@ export default function AssessmentsView() {
   // Bumped by an import so the marking screens re-read their (uncontrolled) inputs.
   const [sheetVersion, setSheetVersion] = useState(0);
   const imported = () => setSheetVersion((v) => v + 1);
+  // And they start afresh for each class: one whose folder was copied from another has tests with the same ids.
+  const sheetKey = `${currentClass}|${sheetVersion}`;
 
   // The grade whose topic list this class tags questions from (its own, or one it shares).
   const grade = topicGrade(userPrefs.topicLinks, classes.find((c) => c.name === currentClass)?.year ?? "");
@@ -112,7 +114,14 @@ export default function AssessmentsView() {
   useSubPage(subTitle, subBack, subDetail);
 
   if (setup) {
-    return <QuestionSetup assessment={setup} grade={grade} onStart={() => { setSetupId(null); setMarkingId(setup.id); }} />;
+    return (
+      <QuestionSetup
+        key={currentClass}
+        assessment={setup}
+        grade={grade}
+        onStart={() => { setSetupId(null); setMarkingId(setup.id); }}
+      />
+    );
   }
 
   if (marking) {
@@ -120,7 +129,7 @@ export default function AssessmentsView() {
       <PrivacyGate label="marks and rankings">
         {marking.questionCount > 1 ? (
           <QuestionGrid
-            key={sheetVersion}
+            key={sheetKey}
             assessment={marking}
             grade={grade}
             onDone={done}
@@ -128,7 +137,7 @@ export default function AssessmentsView() {
             onImported={imported}
           />
         ) : (
-          <QuickMarking key={sheetVersion} assessment={marking} onDone={done} onImported={imported} />
+          <QuickMarking key={sheetKey} assessment={marking} onDone={done} onImported={imported} />
         )}
       </PrivacyGate>
     );

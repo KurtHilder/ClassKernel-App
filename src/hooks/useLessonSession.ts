@@ -13,6 +13,7 @@ import {
 import { eventsOnDate, formatDuration, visitSeconds } from "../lib/stats";
 import { lessonStartKey, lessonStartedMessage, readLessonStart } from "../lib/lessonState";
 import { deskDisplayLabels } from "../lib/tables";
+import { takeBackMarks } from "../lib/undo";
 import { pickedKey } from "../components/StudentPicker";
 import type { SeatBadge } from "../components/RoomCanvas";
 import { behaviourText } from "../components/BehaviourButton";
@@ -178,30 +179,26 @@ export function useLessonSession() {
     const date = today();
     const before = attendance.find((e) => e.date === date && e.studentId === studentId);
     const rest = attendance.filter((e) => e !== before);
-    void setAttendance([...rest, { date, studentId, status, note: "" }]);
+    const mark = { date, studentId, status, note: "" };
+    void setAttendance([...rest, mark]);
     // The pop-up closes on the tap, so say what was recorded, with a way back.
     showToast(`Marked ${STATUS_LABEL[status]} — ${toastName(studentId)}`, {
       label: "Undo",
-      run: () => {
-        const now = useApp.getState().attendance.filter((e) => !(e.date === date && e.studentId === studentId));
-        void setAttendance(before ? [...now, before] : now);
-      },
+      run: () => void setAttendance(takeBackMarks(useApp.getState().attendance, [mark], before ? [before] : [])),
     });
   };
 
   /** Start the lesson: everyone not yet marked today is marked present. */
   const startLesson = async () => {
-    const day = today();
-    const registerBefore = useApp.getState().attendance.filter((e) => e.date === day);
     const added = await beginLesson();
-    if (added === null) return;
-    showToast(lessonStartedMessage("Lesson started", added), {
+    // Nothing to say if another class was opened while the register was being saved: its Undo would stop that one's lesson.
+    if (added === null || useApp.getState().currentClass !== currentClass) return;
+    showToast(lessonStartedMessage("Lesson started", added.length), {
       label: "Undo",
       run: () => {
-        // Back to before the tap: no lesson running, and today's register as it was.
+        // Back to before the tap: no lesson running, and without the marks it made.
         stopLesson();
-        const now = useApp.getState().attendance.filter((e) => e.date !== day);
-        void setAttendance([...now, ...registerBefore]);
+        void setAttendance(takeBackMarks(useApp.getState().attendance, added, []));
       },
     });
   };

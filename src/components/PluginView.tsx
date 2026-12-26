@@ -1,40 +1,12 @@
-import { Component, ReactNode, RefObject, Suspense, lazy, memo, useEffect, useMemo, useRef } from "react";
+import { RefObject, Suspense, lazy, memo, useEffect, useMemo, useRef } from "react";
 import { useAppPick } from "../store/appStore";
 import { PluginManifest, enabledPlugins, pluginById } from "../plugins/registry";
 import { ToolActiveContext, useToolActive } from "../plugins/shared/toolActive";
 import { useSpaceRuns } from "../plugins/shared/spaceRuns";
+import ErrorBoundary from "./ErrorBoundary";
 import Icon from "./Icon";
 // How the simulations fit each screen, after the app's own styles.
 import "../plugins/shared/simulations.css";
-
-/**
- * Keeps a broken plugin to itself. Without this, one bad render would blank the
- * whole app mid-lesson; with it, the teacher gets a message and the rest of
- * ClassKernel carries on.
- */
-class PluginBoundary extends Component<{ name: string; children: ReactNode }, { error: Error | null }> {
-  state: { error: Error | null } = { error: null };
-
-  static getDerivedStateFromError(error: Error) {
-    return { error };
-  }
-
-  componentDidCatch(error: Error) {
-    console.error("Plugin crashed", error);
-  }
-
-  render() {
-    if (this.state.error) {
-      return (
-        <div className="panel muted">
-          <b>{this.props.name}</b> stopped working: {this.state.error.message}. Everything else in ClassKernel is
-          unaffected — switch the tool off under Settings → Tools if it keeps happening.
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 /**
  * The open tools, each kept running in its own pane (see lib/toolSwitch.ts):
@@ -109,11 +81,19 @@ export const PluginPane = memo(function PluginPane({ plugin }: { plugin: PluginM
     <div className="plugin-view" ref={box}>
       <SpaceRuns box={box} />
       <div className="plugin-body">
-        <PluginBoundary name={plugin.name}>
+        <ErrorBoundary
+          what="Plugin"
+          fallback={(error) => (
+            <div className="panel muted">
+              <b>{plugin.name}</b> stopped working: {error.message}. Everything else in ClassKernel is unaffected — switch
+              the tool off under Settings → Tools if it keeps happening.
+            </div>
+          )}
+        >
           <Suspense fallback={<div className="plugin-loading muted">Loading {plugin.name}…</div>}>
             <View />
           </Suspense>
-        </PluginBoundary>
+        </ErrorBoundary>
       </div>
     </div>
   );

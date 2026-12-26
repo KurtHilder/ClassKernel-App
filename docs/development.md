@@ -44,7 +44,7 @@ another computer would (`src/lib/demoMissingFolder.ts`, used by `e2e/offline.e2e
 | UI | `src/components/` | React + TypeScript, built with Vite. Material Design 3 styling in `src/styles.css` (colours named by meaning in its `:root`, with dark values under `:root[data-theme="dark"]` for the screen only, so printing stays light, and the navy-and-gold scheme's roles under `:root[data-palette="navy"]` (and with `[data-theme="dark"]`); the theme choice lives in `lib/theme.ts` and `store/theme.ts`; each tool's own styles beside it in `src/plugins/`); dialogs share `components/Modal.tsx`; icons in `components/Icon.tsx`. Settings has a folder of its own (`components/settings/`, one file per tab or panel), as do the Marks screens (`components/marks/`). Charts with Recharts, Markdown with marked. |
 | State | `src/store/appStore.ts` | One Zustand store: the open class's data, preferences, navigation, dialogs and toasts. Every setter saves to disk straight away. |
 | Hooks | `src/hooks/` | The live lesson (`useLessonSession`), batch entry and the animated seat shuffle, shared by the room plan and the side panel. The keyboard: the keys that work on every screen (`useAppShortcuts`) and a page's single letters (`usePageKeys`), with the list F1 shows and the rules they share in `lib/shortcuts.ts` (a unit test checks the user guide names every key). |
-| Domain logic | `src/lib/` | Pure, unit-tested modules: `seating.ts` (seat assigner), `stats.ts` (marks, weighting, ranks) and `insights.ts` (dashboards, reports, written summaries), `lessons.ts` (seating insights), `exporter.ts` + `xlsx.ts` (spreadsheet export, with a small built-in `.xlsx` writer instead of a dependency), `markSheet.ts` and `rosterSheet.ts` (marks and class-list templates and their import, read by the built-in `xlsxRead.ts`), `format.ts` (SA number formatting), `time.ts` (UTC storage, zone display), `pin.ts`, `privacy.ts`. |
+| Domain logic | `src/lib/` | Pure, unit-tested modules: `seating.ts` (seat assigner), `stats.ts` (marks, weighting, ranks) and `insights.ts` (dashboards, reports, written summaries), `lessons.ts` (seating insights), `exporter.ts` + `xlsx.ts` (spreadsheet export, with a small built-in `.xlsx` writer instead of a dependency), `markSheet.ts` and `rosterSheet.ts` (marks and class-list templates and their import, read by the built-in `xlsxRead.ts`), `questionMarks.ts` (marks moving with their questions), `undo.ts` (taking one change back), `format.ts` (SA number formatting), `time.ts` (UTC storage, zone display), `pin.ts`, `privacy.ts`. |
 | Storage | `src/lib/repo.ts`, `src/lib/csv.ts`, `src/lib/fs.ts` | `repo.ts` maps everything onto the `.csv` / `.md` files (see [Data file reference](data-files.md)). `fs.ts` is either the Tauri backend or an in-memory file system for demo mode, wrapped in `MirrorFS` (repeats each save in this computer's copy) and `QueuedFS` (writes to one file in order, a burst collapsed, behind the launch backup). |
 | This computer's copy | `src/lib/offline.ts`, `src/lib/merge.ts` | When the data folder isn't there at launch: the boot decision, working from the copy, and copying the changes back with a 3-way, row-by-row join (`FILE_RULES` in `repo.ts` says how each file joins). |
 | Tools | `src/plugins/` | Optional tools, compiled in and lazily loaded, switched on in Settings → Tools. See [`src/plugins/README.md`](../src/plugins/README.md) to add one. |
@@ -58,6 +58,13 @@ Design points worth keeping:
   keeps the newest 14.
 - **UTC on disk, the chosen zone on screen.** Timestamps are stored as ISO 8601 UTC; `time.ts` shows them in the
   zone from Settings.
+- **One class at a time.** The store's setters write to the class that is open, so nothing begun in one class may
+  finish in the next. `App` gives each class its own copy of a page (its `key`), `openClass` takes an Undo away, and
+  whatever finishes later (the seat shuffle, a message after a save) first checks its class is still open.
+- **Undo takes back one change.** It works on the data as it is when pressed (`undo.ts`), never by putting an old copy
+  of a list back: changes may have come in from another computer since.
+- **A fault stays where it is.** Each page and each tool sits in an `ErrorBoundary`, so one that breaks shows a
+  message in its place and the rest of the app carries on.
 - **Privacy first.** Screens with individual data sit behind `PrivacyGate`, which re-arms on every navigation.
 - **Per-computer conveniences in `localStorage`**: the data-folder path, the rail state, the once-per-lesson seat
   lock, the lesson start and the picker's no-repeat list (`src/lib/lessonState.ts`).
@@ -88,10 +95,10 @@ would stop the SmartScreen warning when the installer is first run; the project 
   motion graphs are checked by differentiating the position and integrating the velocity back). They run in CI.
 - **Browser tests** — `e2e/*.e2e.ts`, run by Playwright against the built app in demo mode, with a fresh demo
   class for every test and a fake microphone for the noise meter. They cover every page and Settings tab, a lesson
-  from register to End lesson, marking (including the row highlighting) and each tool, and fail if anything reaches
-  the browser console as an error. `tools-site.e2e.ts` does the same for the tools website, served on a second
-  port. They run in CI beside the installer build (a failure shows on the pull request but doesn't stop the
-  installer).
+  from register to End lesson, changing class part-way through something, marking (including the row highlighting) and
+  each tool, and fail if anything reaches the browser console as an error (except `page-crash.e2e.ts`, which breaks a
+  page on purpose). `tools-site.e2e.ts` does the same for the tools website, served on a second port. They run in CI
+  beside the installer build (a failure shows on the pull request but doesn't stop the installer).
 
 ## The user-guide screenshots
 

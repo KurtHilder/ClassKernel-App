@@ -16,6 +16,24 @@ test("attendance: all present, then one absent and one late", async ({ page }) =
   await expect(rows.nth(1).locator(".att-btn.L")).toHaveClass(/\bon\b/);
 });
 
+test("attendance: a date box left empty goes back to its date, so every mark has a day", async ({ page }) => {
+  await nav(page, "Attendance");
+  const date = page.locator('.view-header input[type="date"]');
+  const today = await date.inputValue();
+  const absent = page.locator(".att-seg").first().locator(".att-btn.A");
+  await date.fill("2020-01-06");
+  await date.fill("");
+  await absent.click();
+  await expect(date).toHaveValue("2020-01-06");
+  await expect(page.locator(".att-summary")).toContainText("1 absent");
+  // It was 6 January's mark: there again after a look at today.
+  await date.fill(today);
+  await expect(page.locator("table.data thead")).toContainText("Today");
+  await date.fill("2020-01-06");
+  await expect(page.locator("table.data thead")).toContainText("6 January 2020");
+  await expect(absent).toHaveClass(/\bon\b/);
+});
+
 test("seating: Randomise fills the seats, then locks until the PIN", async ({ page }) => {
   await nav(page, "Seats");
   await page.locator("main button", { hasText: "Randomise" }).click();
