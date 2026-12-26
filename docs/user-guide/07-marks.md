@@ -57,6 +57,10 @@ For each question, give:
 **Start marking** when done. You can come back with the number in the **Questions** column of the list (or
 **Edit questions** while marking).
 
+You can remove a question after you've started marking. If it has marks, the app asks first. When you press
+**Start marking**, that question's marks are deleted, every other mark stays with its own question (the questions
+after it move up a number), and the totals are worked out again. **Back** instead leaves everything as it was.
+
 The topic and level tags are what let the dashboards and parent reports show strengths by topic and by cognitive
 level.
 
