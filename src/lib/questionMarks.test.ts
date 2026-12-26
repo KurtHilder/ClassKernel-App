@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { moveQuestionMarks } from "./questionMarks";
-import { Mark, QuestionMark } from "./types";
+import { moveQuestionMarks, onlyQuestion, withQuestionMark } from "./questionMarks";
+import { Assessment, AssessmentQuestion, Mark, QuestionMark } from "./types";
 
 /** One student's marks for a test's questions, 1 onwards. */
 const paper = (studentId: string, marks: Array<number | null>, assessmentId = "t1"): QuestionMark[] =>
@@ -8,6 +8,27 @@ const paper = (studentId: string, marks: Array<number | null>, assessmentId = "t
 const total = (studentId: string, mark: number | null, comment = "", assessmentId = "t1"): Mark => ({ assessmentId, studentId, mark, comment });
 const marksOf = (qm: QuestionMark[], studentId: string, assessmentId = "t1") =>
   qm.filter((m) => m.assessmentId === assessmentId && m.studentId === studentId).map((m) => [m.number, m.mark]);
+
+describe("withQuestionMark", () => {
+  it("sets one mark, in place of the one there was, or takes it out", () => {
+    const marks = paper("harry", [4, 3]);
+    expect(marksOf(withQuestionMark(marks, "t1", "harry", 1, 2.5), "harry")).toEqual([[2, 3], [1, 2.5]]);
+    expect(marksOf(withQuestionMark(marks, "t1", "harry", 1, 0), "harry")).toEqual([[2, 3], [1, 0]]);
+    expect(marksOf(withQuestionMark(marks, "t1", "harry", 1, null), "harry")).toEqual([[2, 3]]);
+    expect(withQuestionMark(marks, "t1", "amy", 1, 5)).toEqual([...marks, ...paper("amy", [5])]);
+  });
+});
+
+describe("onlyQuestion", () => {
+  const test = (questionCount: number): Assessment => ({ id: "t1", title: "", date: "", totalMarks: 10, category: "Test", questionCount, contentArea: "", kind: "informal", weight: 1 });
+  const question = (number: number, assessmentId = "t1"): AssessmentQuestion => ({ assessmentId, number, topic: "", marks: 5, cognitiveLevel: "" });
+
+  it("is the question a test was cut down to, and only then", () => {
+    expect(onlyQuestion(test(1), [question(1, "t2"), question(1)])).toEqual(question(1));
+    expect(onlyQuestion(test(1), [question(1, "t2")])).toBeNull(); // made with one overall mark: no questions
+    expect(onlyQuestion(test(2), [question(1), question(2)])).toBeNull();
+  });
+});
 
 /** Six questions with question 2 taken out: 3 to 6 become 2 to 5. */
 const withoutQ2 = new Map<number, number | null>([[1, 1], [2, null], [3, 2], [4, 3], [5, 4], [6, 5]]);

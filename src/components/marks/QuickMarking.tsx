@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useApp, useAppPick } from "../../store/appStore";
 import { Assessment, Mark, studentName, sortByName } from "../../lib/types";
+import { onlyQuestion, withQuestionMark } from "../../lib/questionMarks";
 import { fmtDecimal, parseDecimal } from "../../lib/format";
 import { positionTint } from "../../lib/listTint";
 import MarkSheetTools from "../MarkSheetTools";
@@ -42,6 +43,10 @@ export default function QuickMarking({ assessment, onDone, onImported }: { asses
     const value = raw.trim() === "" ? null : parseDecimal(raw);
     if (value !== null && !Number.isFinite(value)) return;
     save(studentId, { mark: value });
+    // In a test cut down to one question it is that question's mark too: the topic results use it.
+    const { assessmentQuestions, questionMarks, setQuestionMarks } = useApp.getState();
+    const question = onlyQuestion(assessment, assessmentQuestions);
+    if (question) void setQuestionMarks(withQuestionMark(questionMarks, assessment.id, studentId, question.number, value));
   };
 
   const focusRow = (i: number) => inputs.current[i]?.focus();

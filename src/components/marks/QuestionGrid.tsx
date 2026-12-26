@@ -1,6 +1,7 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useMemo, useRef, useState } from "react";
 import { useApp, useAppPick } from "../../store/appStore";
-import { Assessment, Mark, QuestionMark, studentName, sortByName } from "../../lib/types";
+import { Assessment, Mark, studentName, sortByName } from "../../lib/types";
+import { withQuestionMark } from "../../lib/questionMarks";
 import {
   GRADE_SCALES,
   gradeForPct,
@@ -101,11 +102,7 @@ export default function QuestionGrid({
     const value = raw.trim() === "" ? null : parseDecimal(raw);
     if (value !== null && !Number.isFinite(value)) return;
     const store = useApp.getState();
-    const restQM = store.questionMarks.filter(
-      (m) => !(m.assessmentId === assessment.id && m.studentId === studentId && m.number === number),
-    );
-    const nextQM: QuestionMark[] =
-      value === null ? restQM : [...restQM, { assessmentId: assessment.id, studentId, number, mark: value }];
+    const nextQM = withQuestionMark(store.questionMarks, assessment.id, studentId, number, value);
     void store.setQuestionMarks(nextQM);
 
     // Recompute this student's assessment total from their entered questions.

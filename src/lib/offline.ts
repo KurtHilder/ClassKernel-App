@@ -312,14 +312,20 @@ export async function noteConflictCopies(dir: string, rel: string, report: SyncR
   }
 }
 
-/** A multi-question test's total is the sum of its question marks; join the two and they could disagree. */
+/**
+ * A multi-question test's total is the sum of its question marks; join the two
+ * and they could disagree. A test marked with one overall mark keeps it as it
+ * was typed, even if it has question marks from when it had more questions.
+ */
 export async function recalculateTotals(dir: string, cls: string): Promise<void> {
-  const [questions, qmarks, marks] = await Promise.all([
+  const [assessments, questions, qmarks, marks] = await Promise.all([
+    repo.loadAssessments(dir, cls),
     repo.loadAssessmentQuestions(dir, cls),
     repo.loadQuestionMarks(dir, cls),
     repo.loadMarks(dir, cls),
   ]);
   const perQuestion = new Set(questions.map((q) => q.assessmentId));
+  for (const a of assessments) if (a.questionCount <= 1) perQuestion.delete(a.id);
   const totals = new Map<string, number>();
   for (const m of qmarks) {
     if (!perQuestion.has(m.assessmentId) || m.mark === null) continue;

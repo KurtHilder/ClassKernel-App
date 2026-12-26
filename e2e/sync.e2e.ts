@@ -101,6 +101,51 @@ test("All present keeps the mark of a student who has been removed from the clas
   expect(marks.filter((line) => line.split(",")[2] === "A")).toHaveLength(1);
 });
 
+test("a test cut down to one question keeps the mark typed for it when another computer's marks are joined in", async ({ page }) => {
+  const MARKS = `classes/${CLASS}/marks.csv`;
+  const enterMarks = async () => {
+    await nav(page, "Marks");
+    await page.locator("tr", { hasText: "Forces & energy test" }).getByRole("button", { name: "Enter marks" }).click();
+    await reveal(page);
+  };
+  await launch(page, 60);
+  await enterMarks();
+  await page.getByRole("button", { name: "Edit questions" }).click();
+  const questions = page.locator("table.data tbody tr");
+  for (let n = await questions.count(); n > 1; n--) {
+    await questions.last().getByTitle("Remove question").click();
+    await page.locator(".modal").getByRole("button", { name: "Remove" }).click();
+    await expect(questions).toHaveCount(n - 1);
+  }
+  await page.getByRole("button", { name: "Start marking" }).click();
+  // The first student with a mark for that question gets another one.
+  const inputs = page.locator(".mark-input");
+  await expect(inputs.first()).toBeVisible();
+  const mark = inputs.nth(await inputs.evaluateAll((els) => els.findIndex((e) => (e as HTMLInputElement).value !== "")));
+  const typed = (await mark.inputValue()) === "6" ? "5" : "6";
+  await mark.fill(typed);
+
+  // Not sent yet. Meanwhile another computer changes a mark for another test.
+  const test = (await onDrive(page, `classes/${CLASS}/assessment_questions.csv`))!.split(/\r?\n/)[1].split(",")[0];
+  const theirs = (await onDrive(page, MARKS))!.split(/\r?\n/);
+  const row = theirs.findIndex((line, i) => i > 0 && !line.startsWith(`${test},`));
+  theirs[row] = theirs[row].split(",").map((cell, i) => (i === 2 ? "1" : cell)).join(",");
+  await page.evaluate(([rel, text]) => window.__ckDemo!.editOnDrive(rel, text), [MARKS, theirs.join("\r\n")]);
+  await chip(page).click();
+  await expect(chip(page)).toContainText("Sent");
+  expect(await onDrive(page, MARKS)).toContain(theirs[row]);
+  // The question's own marks are the same as the overall ones: the topic results use them.
+  const byStudent = async (rel: string, markColumn: number) => {
+    const cells = (await onDrive(page, rel))!.split(/\r?\n/).map((line) => line.split(","));
+    return Object.fromEntries(cells.filter((c) => c[0] === test).map((c) => [c[1], c[markColumn]]));
+  };
+  expect(await byStudent(`classes/${CLASS}/question_marks.csv`, 3)).toEqual(await byStudent(MARKS, 2));
+
+  await nav(page, "Home");
+  await enterMarks();
+  await expect(mark).toHaveValue(typed);
+});
+
 test("End lesson is a natural pause: what it saved is sent at once", async ({ page }) => {
   await launch(page, 60);
   const lessonsBefore = await onDrive(page, `classes/${CLASS}/lessons.csv`);

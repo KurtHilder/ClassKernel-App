@@ -233,6 +233,22 @@ describe("syncBack", () => {
     expect(marks.find((m) => m.studentId === "s1")?.mark).toBe(7);
   });
 
+  it("keeps the mark typed for a test cut down to one question, not the sum of its older question marks", async () => {
+    const test = (id: string) => ({ id, title: id, date: "2026-03-02", totalMarks: 10, category: "Test", questionCount: 1, contentArea: "", kind: "informal" as const, weight: 1 });
+    const typed = (assessmentId: string, studentId: string, mark: number) => ({ assessmentId, studentId, mark, comment: "" });
+    await repo.saveAssessments(REAL, CLS, [test("t1"), test("t2")]);
+    await repo.saveAssessmentQuestions(REAL, CLS, [{ assessmentId: "t1", number: 1, topic: "", marks: 10, cognitiveLevel: "" }]);
+    await repo.saveQuestionMarks(REAL, CLS, [{ assessmentId: "t1", studentId: "s1", number: 1, mark: 4 }]);
+    await repo.saveMarks(REAL, CLS, [typed("t1", "s1", 4)]);
+    await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
+    await startOfflineSession(paths, REAL);
+    // Offline an overall mark is typed (by a version that left the question's mark as it was); at home, a mark for another test.
+    await repo.saveMarks(paths.copy, CLS, [typed("t1", "s1", 6)]);
+    await repo.saveMarks(REAL, CLS, [typed("t1", "s1", 4), typed("t2", "s1", 9)]);
+    await syncBack(paths, REAL, "s1");
+    expect((await repo.loadMarks(REAL, CLS)).map((m) => [m.assessmentId, m.mark])).toEqual([["t1", 6], ["t2", 9]]);
+  });
+
   it("points out a student added on both computers", async () => {
     const ST = `classes/${CLS}/students.csv`;
     const cols = ["id", "first_name", "last_name", "adam_no", "gender", "flags", "notes"];

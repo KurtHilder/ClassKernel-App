@@ -1,7 +1,23 @@
 // Marks are kept by question number, so when a test's questions change after
 // marking has started, its marks have to move with them.
 
-import { Mark, QuestionMark } from "./types";
+import { Assessment, AssessmentQuestion, Mark, QuestionMark } from "./types";
+
+/** The question marks with one student's mark for a question set, or taken out (null). */
+export function withQuestionMark(questionMarks: QuestionMark[], assessmentId: string, studentId: string, number: number, mark: number | null): QuestionMark[] {
+  const rest = questionMarks.filter((m) => !(m.assessmentId === assessmentId && m.studentId === studentId && m.number === number));
+  return mark === null ? rest : [...rest, { assessmentId, studentId, number, mark }];
+}
+
+/**
+ * The question left in a test that was cut down to one, else null. Such a test
+ * is marked with one overall mark, so that is its question's mark as well:
+ * whatever sets the one sets the other.
+ */
+export function onlyQuestion(a: Assessment, questions: AssessmentQuestion[]): AssessmentQuestion | null {
+  const mine = questions.filter((q) => q.assessmentId === a.id);
+  return a.questionCount <= 1 && mine.length === 1 ? mine[0] : null;
+}
 
 /**
  * A test's marks after some of its questions were taken out. `moved` gives, for
