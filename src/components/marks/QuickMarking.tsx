@@ -12,7 +12,18 @@ import MarkCalculator, { CalculatorButton, useCalculatorShown } from "./MarkCalc
  * Keyboard-first mark entry: type a mark, press Enter, the next student is
  * focused. Built for entering marks while working through a pile of papers.
  */
-export default function QuickMarking({ assessment, onDone, onImported }: { assessment: Assessment; onDone: () => void; onImported: () => void }) {
+export default function QuickMarking({
+  assessment,
+  onDone,
+  onEditQuestions,
+  onImported,
+}: {
+  assessment: Assessment;
+  onDone: () => void;
+  /** For a test cut down to one question: back to its questions, to add more. */
+  onEditQuestions?: () => void;
+  onImported: () => void;
+}) {
   const { students, marks, setMarks } = useAppPick("students", "marks", "setMarks");
   const sorted = useMemo(
     () => sortByName(students),
@@ -62,6 +73,11 @@ export default function QuickMarking({ assessment, onDone, onImported }: { asses
         </span>
         <CalculatorButton shown={calculator} onToggle={() => setCalculator(!calculator)} />
         <MarkSheetTools assessment={assessment} onImported={onImported} />
+        {onEditQuestions && (
+          <button className="small" onClick={onEditQuestions}>
+            <Icon name="edit" size={18} /> Edit questions
+          </button>
+        )}
         <button className="primary" onClick={onDone}>
           <Icon name="check" size={18} /> Done
         </button>

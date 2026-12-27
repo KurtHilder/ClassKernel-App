@@ -1,5 +1,5 @@
 import { Locator } from "@playwright/test";
-import { expect, nav, reveal, test } from "./fixtures";
+import { cutToOneQuestion, expect, nav, reveal, test } from "./fixtures";
 
 // Marks: creating an assessment, entering marks, and the row highlighting —
 // yellow for the student being marked, grey once all their marks are in.
@@ -225,4 +225,39 @@ test("taking out a question asks first, and every mark stays with its question",
   const added = page.getByRole("textbox", { name: `Q${n} for ` });
   await expect(added.first()).toBeVisible();
   for (const cell of await added.all()) await expect(cell).toHaveValue("");
+});
+
+test("a test cut down to one question can have more again, and keeps the marks typed for it", async ({ page }) => {
+  const editQuestions = page.getByRole("button", { name: "Edit questions" });
+  const cutDown = page.locator("tr", { hasText: "Forces & energy test" });
+  await nav(page, "Marks");
+  await cutDown.getByRole("button", { name: "Enter marks" }).click();
+  await reveal(page);
+  await cutToOneQuestion(page);
+  await page.locator(".mark-input").first().fill("1,5");
+
+  // Back to its questions while marking, or from the number in the list.
+  await editQuestions.click();
+  const questions = page.locator("table.data tbody tr");
+  await expect(questions).toHaveCount(1);
+  await page.locator(".top-bar").getByRole("button", { name: "Back" }).click();
+  await cutDown.getByTitle("Set up the questions").click();
+  await page.getByRole("button", { name: "Add question" }).click();
+  await questions.last().locator('input[type="number"]').fill("5");
+  await page.getByRole("button", { name: "Start marking" }).click();
+  const cell = (q: number) => page.getByRole("textbox", { name: `Q${q} for ` }).first();
+  await expect(cell(1)).toHaveValue("1,5");
+  await expect(cell(2)).toHaveValue("");
+  await cell(2).fill("3");
+  await expect(page.locator(".mark-grid tbody tr").first().locator("td.col-total").first()).toHaveText("4,5");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(cutDown.getByTitle("Set up the questions")).toContainText("2");
+
+  // A test made with one mark per student never had questions, so it has none to go back to.
+  const single = page.locator("tr", { hasText: "Energy project" });
+  await expect(single).toBeVisible();
+  await expect(single.getByTitle("Set up the questions")).toHaveCount(0);
+  await single.getByRole("button", { name: "Enter marks" }).click();
+  await expect(page.locator(".mark-input").first()).toBeVisible();
+  await expect(editQuestions).toHaveCount(0);
 });

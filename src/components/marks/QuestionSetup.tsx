@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useApp, useAppPick } from "../../store/appStore";
 import { newId } from "../../lib/id";
-import { moveQuestionMarks, withQuestionIds } from "../../lib/questionMarks";
+import { moveQuestionMarks, withOverallMarks, withQuestionIds } from "../../lib/questionMarks";
 import { Assessment, AssessmentQuestion } from "../../lib/types";
 import { subtopicsForGrade } from "../../lib/topics";
 import Icon from "../Icon";
@@ -29,6 +29,7 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
     assessments,
     setAssessments,
     questionMarks,
+    marks,
     confirmDialog,
   } = useAppPick(
     "topics",
@@ -38,6 +39,7 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
     "assessments",
     "setAssessments",
     "questionMarks",
+    "marks",
     "confirmDialog",
   );
   const existing = useMemo(
@@ -61,7 +63,8 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
   const removeRow = async (i: number) => {
     // A question takes its marks with it, so ask first if it has any.
     const was = existing.find((q) => q.id === rows[i].id);
-    const n = was ? questionMarks.filter((m) => m.assessmentId === assessment.id && m.number === was.number && m.mark !== null).length : 0;
+    const entered = withOverallMarks(assessment, assessmentQuestions, questionMarks, marks);
+    const n = was ? entered.filter((m) => m.assessmentId === assessment.id && m.number === was.number && m.mark !== null).length : 0;
     if (n > 0) {
       const ok = await confirmDialog({
         title: `Remove question ${i + 1}?`,
@@ -89,7 +92,8 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
     // Where each question there was is now, for its marks to go with it.
     const moved = new Map(existing.map((q) => [q.number, rows.findIndex((r) => r.id === q.id) + 1 || null]));
     const now = useApp.getState();
-    const next = moveQuestionMarks(assessment.id, moved, now.questionMarks, now.marks);
+    const entered = withOverallMarks(assessment, now.assessmentQuestions, now.questionMarks, now.marks);
+    const next = moveQuestionMarks(assessment.id, moved, entered, now.marks);
     void setAssessmentQuestions([...assessmentQuestions.filter((q) => q.assessmentId !== assessment.id), ...questions], next.questionMarks);
     if (next.marks !== now.marks) void now.setMarks(next.marks);
     void setAssessments(assessments.map((a) => (a.id === assessment.id ? { ...a, totalMarks: total, questionCount: questions.length } : a)));

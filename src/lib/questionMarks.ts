@@ -43,6 +43,32 @@ export function onlyQuestion(a: Assessment, questions: AssessmentQuestion[]): As
   return a.questionCount <= 1 && mine.length === 1 ? mine[0] : null;
 }
 
+/** The same mark, or none in both: adding them up can leave a tiny difference. */
+export const sameMark = (a: number | null, b: number | null) => (a === null || b === null ? a === b : Math.abs(a - b) < 1e-9);
+
+/**
+ * The question marks of a test cut down to one question, for when it gets more:
+ * an overall mark typed since the others went is that question's mark. Older
+ * versions set only the overall one, and left the marks of the questions they
+ * took out behind: a student marked since has just the mark typed. One whose
+ * overall mark is still what all their question marks add up to wasn't, and
+ * keeps them for when those questions are put back. Nor was one with more than
+ * the question is out of: that is a total from before the others went.
+ */
+export function withOverallMarks(a: Assessment, questions: AssessmentQuestion[], questionMarks: QuestionMark[], marks: Mark[]): QuestionMark[] {
+  const question = onlyQuestion(a, questions);
+  if (!question) return questionMarks;
+  const overall = new Map<string, number | null>();
+  for (const m of marks) if (m.assessmentId === a.id && !overall.has(m.studentId)) overall.set(m.studentId, m.mark);
+  const typed = [...overall].filter(([studentId, mark]) => (mark ?? 0) <= question.marks && !sameMark(questionTotal(questionMarks, a.id, studentId), mark));
+  if (typed.length === 0) return questionMarks;
+  const students = new Set(typed.map(([studentId]) => studentId));
+  return [
+    ...questionMarks.filter((m) => m.assessmentId !== a.id || m.number === null || !students.has(m.studentId)),
+    ...typed.flatMap(([studentId, mark]) => (mark === null ? [] : [{ assessmentId: a.id, studentId, number: question.number, mark }])),
+  ];
+}
+
 /**
  * A test's marks after some of its questions were taken out. `moved` gives, for
  * each question there was, its number now (null for one taken out). Each mark

@@ -61,6 +61,9 @@ You can remove a question after you've started marking. If it has marks, the app
 **Start marking**, that question's marks are deleted, every other mark stays with its own question (the questions
 after it move up a number), and the totals are worked out again. **Back** instead leaves everything as it was.
 
+A test cut down to one question is marked with one mark per student. You can go back to its questions in the same
+two ways and add more: the marks you've typed stay, as the first question's.
+
 The topic and level tags are what let the dashboards and parent reports show strengths by topic and by cognitive
 level.
 

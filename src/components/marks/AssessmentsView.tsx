@@ -68,6 +68,8 @@ export default function AssessmentsView() {
 
   const questionsFor = (id: string) =>
     assessmentQuestions.filter((q) => q.assessmentId === id).sort((a, b) => a.number - b.number);
+  /** Marked per question, or cut down to one: its questions can be changed, and more added. */
+  const hasQuestions = (a: Assessment) => a.questionCount > 1 || questionsFor(a.id).length > 0;
 
   const deleteAssessment = async (a: Assessment) => {
     const ok = await confirmDialog({
@@ -125,6 +127,10 @@ export default function AssessmentsView() {
   }
 
   if (marking) {
+    const editQuestions = () => {
+      setMarkingId(null);
+      setSetupId(marking.id);
+    };
     return (
       <PrivacyGate label="marks and rankings">
         {marking.questionCount > 1 ? (
@@ -133,11 +139,17 @@ export default function AssessmentsView() {
             assessment={marking}
             grade={grade}
             onDone={done}
-            onEditQuestions={() => { setMarkingId(null); setSetupId(marking.id); }}
+            onEditQuestions={editQuestions}
             onImported={imported}
           />
         ) : (
-          <QuickMarking key={sheetKey} assessment={marking} onDone={done} onImported={imported} />
+          <QuickMarking
+            key={sheetKey}
+            assessment={marking}
+            onDone={done}
+            onEditQuestions={hasQuestions(marking) ? editQuestions : undefined}
+            onImported={imported}
+          />
         )}
       </PrivacyGate>
     );
@@ -215,7 +227,7 @@ export default function AssessmentsView() {
                   <td>{a.contentArea || <span className="muted">—</span>}</td>
                   <td className="nowrap">{a.totalMarks}</td>
                   <td>
-                    {a.questionCount > 1 ? (
+                    {hasQuestions(a) ? (
                       <button className="small" onClick={() => setSetupId(a.id)} title="Set up the questions: topics and marks">
                         {a.questionCount} <Icon name="edit" size={16} />
                       </button>

@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { expect, nav, reveal, settingsTab, test } from "./fixtures";
+import { cutToOneQuestion, expect, nav, reveal, settingsTab, test } from "./fixtures";
 
 // Changes are saved on this computer and sent to the data folder (Google
 // Drive) in batches: every few minutes and at natural pauses, not after every
@@ -113,17 +113,9 @@ test("All present keeps the mark of a student who has been removed from the clas
 test("a test cut down to one question keeps the mark typed for it when another computer's marks are joined in", async ({ page }) => {
   await launch(page, 60);
   await enterMarks(page);
-  await page.getByRole("button", { name: "Edit questions" }).click();
-  const questions = page.locator("table.data tbody tr");
-  for (let n = await questions.count(); n > 1; n--) {
-    await questions.last().getByTitle("Remove question").click();
-    await page.locator(".modal").getByRole("button", { name: "Remove" }).click();
-    await expect(questions).toHaveCount(n - 1);
-  }
-  await page.getByRole("button", { name: "Start marking" }).click();
+  await cutToOneQuestion(page);
   // The first student with a mark for that question gets another one.
   const inputs = page.locator(".mark-input");
-  await expect(inputs.first()).toBeVisible();
   const mark = inputs.nth(await inputs.evaluateAll((els) => els.findIndex((e) => (e as HTMLInputElement).value !== "")));
   const typed = (await mark.inputValue()) === "6" ? "5" : "6";
   await mark.fill(typed);
@@ -147,6 +139,34 @@ test("a test cut down to one question keeps the mark typed for it when another c
   await nav(page, "Home");
   await enterMarks(page);
   await expect(mark).toHaveValue(typed);
+});
+
+test("marks an older version typed for a test cut down to one question are that question's when it gets more", async ({ page }) => {
+  await launch(page, 60);
+  await enterMarks(page);
+  await cutToOneQuestion(page);
+  const typed = await page.locator(".mark-input").evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+  await chip(page).click();
+  await expect(chip(page)).toContainText("Sent");
+  // As an older version leaves it: only the overall marks, none for the question.
+  const heading = (await onDrive(page, QUESTION_MARKS))!.split("\r\n")[0];
+  await page.evaluate(([rel, text]) => window.__ckDemo!.editOnDrive(rel, text), [QUESTION_MARKS, `${heading}\r\n`]);
+  await chip(page).click();
+  await expect(chip(page)).toContainText("Sent");
+
+  await page.getByRole("button", { name: "Edit questions" }).click();
+  const questions = page.locator("table.data tbody tr");
+  await page.getByRole("button", { name: "Add question" }).click();
+  await questions.last().locator('input[type="number"]').fill("5");
+  // Taking out the question would take those marks with it, so the app asks.
+  await questions.first().getByTitle("Remove question").click();
+  const dialog = page.locator(".modal");
+  await expect(dialog).toContainText(`(${typed.filter((mark) => mark !== "").length} students)`);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Start marking" }).click();
+  const cells = page.getByRole("textbox", { name: "Q1 for " });
+  await expect(cells).toHaveCount(typed.length);
+  expect(await cells.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value))).toEqual(typed);
 });
 
 test("a question taken out here doesn't lose or move a mark changed on another computer", async ({ page }) => {
