@@ -242,12 +242,13 @@ describe("mergeFile — a test's questions and their marks", () => {
   });
 
   const QUESTIONS = "classes/10A/assessment_questions.csv";
-  /** The questions of a test, "id@number topic" each. */
+  /** The questions of a test, "id@number topic" each, and what they are out of if not 5. */
   const questions = (...list: string[]) =>
     stringifyCsv(
-      list.map((q) => q.split(/[@ ]/)).map(([question_id, q_number, topic]) => ({ assessment_id: "t1", q_number, topic, marks: 5, cognitive_level: "L1", question_id })),
+      list.map((q) => q.split(/[@ ]/)).map(([question_id, q_number, topic, marks = "5"]) => ({ assessment_id: "t1", q_number, topic, marks, cognitive_level: "L1", question_id })),
       ["assessment_id", "q_number", "topic", "marks", "cognitive_level", "question_id"],
     );
+  const questionsOf = (text: string) => rowsOf(text).map((q) => `${q.question_id}@${q.q_number} ${q.topic}${q.marks === "5" ? "" : ` ${q.marks}`}`);
 
   it("doesn't count giving a test's questions their ids as a change to them", () => {
     const base = questions("@1 Forces", "@2 Energy");
@@ -260,11 +261,114 @@ describe("mergeFile — a test's questions and their marks", () => {
     }
   });
 
-  it("keeps a test's questions as a whole when both computers changed them", () => {
-    const base = questions("1@1 Forces", "2@2 Energy");
-    const r = merged(mergeFile(QUESTIONS, base, questions("2@1 Energy"), questions("1@1 Forces", "2@2 Energy", "q-x@3 Momentum")));
-    expect(rowsOf(r.text).map((q) => `${q.question_id}@${q.q_number}`)).toEqual(["2@1"]);
-    expect(r.clashes).toHaveLength(1);
+  describe("a test's questions, changed on both computers", () => {
+    const base = questions("1@1 Forces", "2@2 Energy", "3@3 Waves");
+
+    it.each([
+      ["a topic changed and a question before it taken out", questions("1@1 Forces", "2@2 Energy", "3@3 Sound"), questions("1@1 Forces", "3@2 Waves"), ["1@1 Forces", "3@2 Sound"]],
+      ["a different question taken out on each", questions("2@1 Energy", "3@2 Waves"), questions("1@1 Forces", "3@2 Waves"), ["3@1 Waves"]],
+      ["one added and one taken out", questions("1@1 Forces", "2@2 Energy", "3@3 Waves", "q-a@4 Light"), questions("2@1 Energy", "3@2 Waves"), ["2@1 Energy", "3@2 Waves", "q-a@3 Light"]],
+      ["the topic of a question, and what it's out of", questions("1@1 Forces", "2@2 Work", "3@3 Waves"), questions("1@1 Forces", "2@2 Energy 8", "3@3 Waves"), ["1@1 Forces", "2@2 Work 8", "3@3 Waves"]],
+    ])("keeps %s", (_, here, there, expected) => {
+      for (const [ours, theirs] of [[here, there], [there, here]]) {
+        const r = merged(mergeFile(QUESTIONS, base, ours, theirs));
+        expect(questionsOf(r.text)).toEqual(expected);
+        expect(r.clashes).toEqual([]);
+        // Joining it again, as after an interruption, changes nothing.
+        expect(merged(mergeFile(QUESTIONS, base, ours, r.text)).text).toBe(r.text);
+      }
+    });
+
+    it("keeps the questions added on both, the data folder's first", () => {
+      const add = (q: string) => questions("1@1 Forces", "2@2 Energy", "3@3 Waves", q);
+      const r = merged(mergeFile(QUESTIONS, base, add("q-a@4 Light"), add("q-b@4 Sound")));
+      expect(questionsOf(r.text).slice(3)).toEqual(["q-b@4 Sound", "q-a@5 Light"]);
+      expect(r.clashes).toEqual([]);
+    });
+
+    it("lists a value both changed, and keeps this computer's", () => {
+      const r = merged(mergeFile(QUESTIONS, base, questions("1@1 Work 6", "2@2 Energy", "3@3 Waves"), questions("1@1 Forces 8", "3@2 Waves")));
+      expect(questionsOf(r.text)).toEqual(["1@1 Work 6", "3@2 Waves"]);
+      expect(r.clashes).toMatchObject([{ what: "t1", ours: "6", theirs: "8", columns: ["marks"], row: { question_id: "1" } }]);
+    });
+
+    it("leaves a question out that one computer took out, and lists it if the other one changed it", () => {
+      const without = questions("1@1 Forces", "3@2 Waves");
+      const changed = questions("1@1 Forces", "2@2 Work", "3@3 Waves");
+      const here = merged(mergeFile(QUESTIONS, base, without, changed));
+      const there = merged(mergeFile(QUESTIONS, base, changed, without));
+      for (const r of [here, there]) expect(questionsOf(r.text)).toEqual(["1@1 Forces", "3@2 Waves"]);
+      expect(here.clashes).toEqual([{ what: "t1", ours: "(removed)", theirs: "Work, 5, L1", row: expect.objectContaining({ question_id: "2", q_number: "2" }) }]);
+      expect(there.clashes).toEqual([{ what: "t1", ours: "Work, 5, L1", theirs: "(removed)", keptTheirs: true, row: expect.objectContaining({ question_id: "2", q_number: "2" }) }]);
+    });
+
+    it("lists one that was taken out by the number it had at first, though it had moved up on the other computer", () => {
+      const r = merged(mergeFile(QUESTIONS, base, questions("1@1 Forces", "2@2 Energy"), questions("2@1 Energy", "3@2 Sound")));
+      expect(questionsOf(r.text)).toEqual(["2@1 Energy"]);
+      expect(r.clashes).toMatchObject([{ ours: "(removed)", theirs: "Sound, 5, L1", row: { question_id: "3", q_number: "3" } }]);
+    });
+
+    it("knows a question by its first id, which was its number, from before they had ids", () => {
+      const old = questions("@1 Forces", "@2 Energy", "@3 Waves");
+      const r = merged(mergeFile(QUESTIONS, old, questions("1@1 Forces", "2@2 Energy", "3@3 Sound"), questions("1@1 Forces", "3@2 Waves")));
+      expect(questionsOf(r.text)).toEqual(["1@1 Forces", "3@2 Sound"]);
+      expect(r.clashes).toEqual([]);
+    });
+
+    it("goes by the questions' numbers for their order, however the rows were sorted by hand", () => {
+      const sorted = questions("3@3 Waves", "1@1 Forces", "2@2 Work");
+      const r = merged(mergeFile(QUESTIONS, base, questions("1@1 Forces", "2@2 Energy", "3@3 Waves", "q-a@4 Light"), sorted));
+      expect(questionsOf(r.text)).toEqual(["1@1 Forces", "2@2 Work", "3@3 Waves", "q-a@4 Light"]);
+    });
+
+    it.each([
+      ["an older version saved them, without their ids", base, questions("1@1 Forces", "2@2 Energy", "3@3 Sound"), questions("@1 Forces", "@2 Waves"), "3 questions", "2 questions"],
+      ["the test was set up on both", questions(), questions("1@1 Forces", "2@2 Energy"), questions("1@1 Forces", "2@2 Energy", "3@3 Waves"), "2 questions", "3 questions"],
+      ["a row was copied by hand, with its id", base, questions("1@1 Forces", "1@2 Forces"), questions("1@1 Forces"), "2 questions", "1 question"],
+      ["a row by hand has no number", base, questions("1@1 Forces"), questions("1@1 Forces", "2@ Energy"), "1 question", "2 questions"],
+      ["no question would be left", questions("1@1 Forces", "2@2 Energy"), questions("1@1 Forces"), questions("2@1 Energy"), "", ""],
+      ["the test was deleted on this computer", base, questions(), questions("1@1 Forces"), "(removed)", "1 question"],
+    ])("keeps this computer's as a whole when %s", (_, start, ours, theirs, kept, other) => {
+      // Another test in the file, so that it's never empty.
+      const add = (text: string) => `${text.trimEnd()}\r\nt2,1,,5,L1,1\r\n`;
+      const r = merged(mergeFile(QUESTIONS, add(start), add(ours), add(theirs)));
+      const inTest1 = (text: string) => questionsOf(stringifyCsv(rowsOf(text).filter((q) => q.assessment_id === "t1"), Object.keys(rowsOf(add(base))[0])));
+      expect(inTest1(r.text)).toEqual(inTest1(ours));
+      expect(r.clashes).toEqual([{ what: "t1", ours: kept, theirs: other, row: { assessment_id: "t1" } }]);
+    });
+  });
+});
+
+describe("mergeFile — a test's details", () => {
+  const TESTS = "classes/10A/assessments.csv";
+  const cols = ["assessment_id", "title", "total_marks", "question_count", "kind", "weight"];
+  const test = (changes: Record<string, string | number> = {}) =>
+    stringifyCsv([{ assessment_id: "t1", title: "Forces", total_marks: 50, question_count: 6, kind: "informal", weight: 1, ...changes }, { assessment_id: "t2", title: "Practical" }], cols);
+  const details = (text: string) => {
+    const t = rowsOf(text).find((r) => r.assessment_id === "t1")!;
+    return [t.total_marks, t.question_count, t.kind, t.weight];
+  };
+
+  it("joins them value by value", () => {
+    const r = merged(mergeFile(TESTS, test(), test({ total_marks: 55, question_count: 7 }), test({ weight: 2 })));
+    expect(details(r.text)).toEqual(["55", "7", "informal", "2"]);
+    expect(r.clashes).toEqual([]);
+  });
+
+  it("lists only the value that both changed", () => {
+    const r = merged(mergeFile(TESTS, test(), test({ kind: "exam", weight: 3 }), test({ weight: 2 })));
+    expect(details(r.text)).toEqual(["50", "6", "exam", "3"]);
+    expect(r.clashes).toMatchObject([{ what: "t1", ours: "3", theirs: "2", columns: ["weight"] }]);
+  });
+
+  it("never brings half a test back that was deleted on one computer", () => {
+    const deleted = stringifyCsv([{ assessment_id: "t2", title: "Practical" }], cols);
+    const here = merged(mergeFile(TESTS, test(), test({ weight: 2 }), deleted));
+    expect(details(here.text)).toEqual(["50", "6", "informal", "2"]);
+    expect(here.clashes).toMatchObject([{ ours: "Forces, 50, 6, informal, 2", theirs: "(removed)" }]);
+    const there = merged(mergeFile(TESTS, test(), deleted, test({ weight: 2 })));
+    expect(rowsOf(there.text).map((t) => t.assessment_id)).toEqual(["t2"]);
+    expect(there.clashes).toMatchObject([{ ours: "(removed)", theirs: "Forces, 50, 6, informal, 2" }]);
   });
 });
 
@@ -301,6 +405,14 @@ describe("mergeFile — units that move as a whole", () => {
     const t = stringifyCsv([...plan("Default", "s1"), ...plan("Test", "s3")], cols);
     const r = rowsOf(merged(mergeFile(SEAT, b, o, t)).text);
     expect(r.map((x) => `${x.plan_name}:${x.student_id}`)).toEqual(["Default:s2", "Test:s3"]);
+  });
+
+  it("has nothing to list when both made the same change to a plan", () => {
+    const b = stringifyCsv([...plan("Default", "s1", "s2"), ...plan("Test", "s1")], cols);
+    const [o, t] = ["s1", "s3"].map((id) => stringifyCsv([...plan("Default", "s2", "s1"), ...plan("Test", id)], cols));
+    const r = merged(mergeFile(SEAT, b, o, t));
+    expect(rowsOf(r.text).map((x) => `${x.plan_name}:${x.student_id}`)).toEqual(["Default:s2", "Default:s1", "Test:s3"]);
+    expect(r.clashes).toEqual([]);
   });
 
   it("takes this computer's room layout when both changed it", () => {

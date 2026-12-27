@@ -68,7 +68,10 @@ const routes: Array<[string, Route]> = [
 
 /** The list as the banner has it (FolderBanner). */
 const list = (report: SyncReport) =>
-  report.clashes.map(({ clash: { what, ours, theirs } }) => `${what && `${what}: `}${ours || theirs ? `${ours}, not ${theirs}` : "this computer's version"}`);
+  report.clashes.map(({ clash: { what, ours, theirs, keptTheirs } }) => {
+    if (keptTheirs) return `${what}: the other computer's ${theirs}, not ${ours}`;
+    return `${what && `${what}: `}${ours || theirs ? `${ours}, not ${theirs}` : "this computer's version"}`;
+  });
 
 beforeEach(async () => {
   disk = new MemFS();
@@ -105,8 +108,11 @@ describe.each(routes)("what both computers changed, %s", (_, join) => {
     ["a note on a lesson", "notes.csv", "Projector", "New projector", "No projector", "2026-03-09 10:45: this computer's version"],
     ["a note taken out here", "notes.csv", "n-1,2026-03-09T08:30:00.000Z,s-1,quick,,Seen\n", "", "n-1,2026-03-09T08:30:00.000Z,s-1,quick,,Not seen\n", "Harry Baker, 2026-03-09 10:30: (removed), not changed"],
     ["a test's date", "assessments.csv", "03-02", "03-03", "03-05", "Forces test (date): 2026-03-03, not 2026-03-05"],
-    ["a test's questions", "assessment_questions.csv", "a-1,2,,5,2\n", "a-1,2,,5,2\na-1,3,,5,3\n", "", "Forces test: 3 questions, not 1 question"],
-    ["the topic of a question", "assessment_questions.csv", "1,,", "1,Force,", "1,Work,", "Forces test: this computer's version"],
+    ["the topic of a question", "assessment_questions.csv", "1,,", "1,Force,", "1,Work,", "Forces test, question 1 (topic): Force, not Work"],
+    ["a question taken out here", "assessment_questions.csv", "a-1,2,,5,2\n", "", "a-1,2,Work,8,2\n", "Forces test, question 2 (taken out): (removed), not Work, 8"],
+    ["a question taken out there", "assessment_questions.csv", "a-1,2,,5,2\n", "a-1,2,,8,2\n", "", "Forces test, question 2 (taken out): the other computer's (removed), not 8"],
+    // Saved there by an older version, which drops their ids.
+    ["a test's questions as a whole", "assessment_questions.csv", "5,1\na-1,2,,5,2\n", "5,1\na-1,2,,8,2\na-1,3,,5,3\n", "5,\n", "Forces test: 3 questions, not 1 question"],
     ["a seating plan", "seating.csv", "d1,0,s-1\n", "d1,0,s-2\n", "d1,0,s-1\nDefault,d1,1,s-2\n", "Default: 1 student, not 2 students"],
     ["a class's room", "class.md", "Lab 3", "Lab 1", "Lab 2", "class room: Lab 1, not Lab 2"],
     ["a setting", "settings.csv", "Africa/Johannesburg", "Africa/Harare", "Africa/Maputo", "time_zone: Africa/Harare, not Africa/Maputo"],
@@ -127,6 +133,12 @@ describe.each(routes)("what both computers changed, %s", (_, join) => {
     ["there", marked, withoutQ1, "5, not 1"],
   ])("goes by the question's number in the test now: one before it taken out %s", async (_, here, there, marks) => {
     expect(list(await join(here, there))).toEqual([`Harry Baker, Forces test, question 1: ${marks}`]);
+  });
+
+  it("goes by a question's own number in the test now as well", async () => {
+    const outOf = (marks: number): [string, string] => ["a-1,2,,5,2\n", `a-1,2,,${marks},2\n`];
+    const report = await join({ "assessment_questions.csv": [["a-1,1,,5,1\na-1,2,,5,2\n", "a-1,1,,6,2\n"]] }, { "assessment_questions.csv": [outOf(8)] });
+    expect(list(report)).toEqual(["Forces test, question 1 (marks): 6, not 8"]);
   });
 
   it("says so when the question was taken out", async () => {

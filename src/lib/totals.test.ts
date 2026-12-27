@@ -7,11 +7,13 @@ import { sendChanges } from "./batchSync";
 
 // The totals of a test marked per question, when this computer's work is joined
 // with another's. Its questions, their marks and the totals are three files,
-// which can arrive from the other computer in any order.
+// which can arrive from the other computer in any order. What the test is out
+// of is in a fourth.
 
 const REAL = "G:/My Drive/ClassKernel";
 const CLASS = `${REAL}/classes/10A`;
 const COLUMNS = {
+  assessments: ["assessment_id", "title", "date", "total_marks", "category", "question_count", "content_area", "kind", "weight"],
   assessment_questions: ["assessment_id", "q_number", "topic", "marks", "cognitive_level", "question_id"],
   question_marks: ["assessment_id", "student_id", "q_number", "mark", "question_id"],
   marks: ["assessment_id", "student_id", "mark", "comment"],
@@ -35,6 +37,10 @@ function files(questions: string, marks: Record<string, string>, comments: Recor
   };
   const students = [...new Set([...Object.keys(marks), ...Object.keys(comments), ...Object.keys(overall)])];
   return {
+    assessments: stringifyCsv(
+      [{ assessment_id: "t1", title: "Test", date: "2026-03-02", total_marks: ids.length * 5, category: "Test", question_count: ids.length, content_area: "", kind: "informal", weight: 1 }],
+      COLUMNS.assessments,
+    ),
     assessment_questions: stringifyCsv(ids.map((id, i) => ({ assessment_id: "t1", q_number: i + 1, topic: "", marks: 5, cognitive_level: "", question_id: id })), COLUMNS.assessment_questions),
     question_marks: stringifyCsv(given, COLUMNS.question_marks),
     marks: stringifyCsv(
@@ -235,6 +241,112 @@ describe("totals, sent in batches", () => {
   });
 });
 
+/** What assessments.csv says about test t1: how many questions, what they are out of, and its weight. */
+const test1 = (text: string) => {
+  const t = parseCsv(text).find((r) => r.assessment_id === "t1")!;
+  return `${t.question_count} questions out of ${t.total_marks}, weight ${t.weight}`;
+};
+/** Test t1's questions: their ids and topics, in order. */
+const listed = (text: string) => parseCsv(text).map((r) => r.question_id + (r.topic && ` ${r.topic}`));
+
+describe("what a test is out of, sent in batches", () => {
+  const TESTS = `${CLASS}/assessments.csv`;
+  const LIST = `${CLASS}/assessment_questions.csv`;
+  let stamp = 0;
+  const type = (version: Partial<Files>) => write(getFS(), CLASS, version as Files, Object.keys(version) as File[]);
+  const arrive = (version: Files, ...which: File[]) => write(disk, CLASS, version, which);
+  const pause = () => sendChanges(paths, REAL, `t${++stamp}`, true);
+  /** After a pause: the test's questions and details, the same here and in the data folder. */
+  const settled = async () => {
+    for (const file of [TESTS, LIST]) expect(await getFS().readText(file)).toBe(await disk.readText(file));
+    expect(await changedFiles(paths)).toEqual([]);
+    return [listed(await disk.readText(LIST)), test1(await disk.readText(TESTS))];
+  };
+  /** With a topic for question 1. */
+  const withTopic = (version: Files): Files => ({ ...version, assessment_questions: version.assessment_questions.replace("t1,1,,", "t1,1,Waves,") });
+
+  beforeEach(async () => {
+    await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
+    await startOfflineSession(paths, REAL);
+    setFolder(REAL, null, paths.copy);
+    await type(start);
+    await pause(); // both computers start from this
+  });
+
+  it("is what the joined questions add up to when both computers changed them", async () => {
+    await type(files("1 2 3", { harry: "4 3 -", amy: "2 2 -" }));
+    await arrive(files("2", { harry: "3", amy: "2" }), ...ALL);
+    const report = await pause();
+    expect(await settled()).toEqual([["2", "3"], "2 questions out of 10, weight 1"]);
+    expect(report.clashes).toEqual([]);
+    // As the marks do: question 1's went with it.
+    expect(totals(await disk.readText(`${CLASS}/marks.csv`))).toEqual(["harry 3", "amy 2"]);
+  });
+
+  it("stays right for a question taken out there and the test's weight changed here", async () => {
+    await type({ assessments: start.assessments.replace("informal,1", "informal,2") });
+    await arrive(files("1", { harry: "4", amy: "2" }), ...ALL);
+    expect((await pause()).clashes).toEqual([]);
+    expect(await settled()).toEqual([["1"], "1 questions out of 5, weight 2"]);
+  });
+
+  it("isn't put back when it arrives before the questions, whatever was typed here meanwhile", async () => {
+    await type(files("1 2", { harry: "4 3", amy: "2 5" }));
+    await arrive(files("1", { harry: "4", amy: "2" }), "assessments");
+    await pause();
+    expect(await settled()).toEqual([["1", "2"], "1 questions out of 5, weight 1"]);
+    await arrive(files("1", { harry: "4", amy: "2" }), "assessment_questions");
+    expect((await pause()).copied).toEqual([]);
+    expect(await settled()).toEqual([["1"], "1 questions out of 5, weight 1"]);
+  });
+
+  it("comes right with the questions when a save here had put the old one back", async () => {
+    const theirs = files("1", { harry: "4", amy: "2" });
+    await arrive(theirs, "assessments");
+    await pause();
+    // The app saves all of a class's tests as they are on screen, where this one still has two questions.
+    await type({ assessments: start.assessments.replace("informal,1", "informal,2") });
+    await arrive(theirs, "assessment_questions", "question_marks", "marks");
+    await pause();
+    expect(await settled()).toEqual([["1"], "1 questions out of 5, weight 2"]);
+  });
+
+  it("is left to the other computer to send, as the marks are, when only a topic was changed here", async () => {
+    await type({ assessment_questions: withTopic(start).assessment_questions });
+    const theirs = files("1", { harry: "4", amy: "2" });
+    await arrive(theirs, "assessment_questions");
+    const report = await pause();
+    expect(report.joined).toEqual(["classes/10A/assessment_questions.csv"]);
+    expect(await settled()).toEqual([["1 Waves"], "2 questions out of 10, weight 1"]);
+    // The rest of its files are as they were, so what it is still sending can't clash with them.
+    for (const f of ["assessments", "question_marks", "marks"] as const) expect(await disk.readText(`${CLASS}/${f}.csv`)).toBe(start[f]);
+    await arrive(theirs, "assessments", "question_marks", "marks");
+    expect((await pause()).copied).toEqual([]);
+    expect(await settled()).toEqual([["1 Waves"], "1 questions out of 5, weight 1"]);
+  });
+
+  it("goes with this computer's questions where those are kept as a whole", async () => {
+    // An older version took question 2 out there, and dropped the ids.
+    const older = files("1", { harry: "4", amy: "2" });
+    await type({ assessment_questions: withTopic(start).assessment_questions });
+    await arrive({ ...older, assessment_questions: older.assessment_questions.replace(",5,,1", ",5,,") }, "assessments", "assessment_questions");
+    const report = await pause();
+    expect(await settled()).toEqual([["1 Waves", "2"], "2 questions out of 10, weight 1"]);
+    expect(report.clashes.map((c) => [c.clash.what, c.clash.ours, c.clash.theirs])).toEqual([["Test", "2 questions", "1 question"]]);
+  });
+
+  it("is a clash like any other in a test with one mark per student", async () => {
+    const one = (outOf: number) => `${start.assessments}t2,Practical,2026-03-04,${outOf},Test,1,,informal,1\r\n`;
+    await type({ assessments: one(20) });
+    await pause();
+    await type({ assessments: one(25) });
+    await arrive({ ...start, assessments: one(30) }, "assessments");
+    const report = await pause();
+    expect(report.clashes.map((c) => [c.clash.what, c.clash.ours, c.clash.theirs])).toEqual([["Practical (total marks)", "25", "30"]]);
+    expect(await disk.readText(TESTS)).toBe(one(25));
+  });
+});
+
 describe("totals, after working offline", () => {
   const offline = async (version: Files) => {
     await write(disk, CLASS, start);
@@ -249,6 +361,16 @@ describe("totals, after working offline", () => {
     await write(disk, CLASS, harrysMark, ["marks"]);
     await syncBack(paths, REAL, "s1");
     expect(await saved()).toEqual(["harry 9", "amy 5"]);
+  });
+
+  it("are out of what the questions add up to, if both computers changed them", async () => {
+    await offline(files("1 2 3", { harry: "4 3 5", amy: "2 2 -" }));
+    await write(disk, CLASS, files("2", { harry: "3", amy: "2" }));
+    const report = await syncBack(paths, REAL, "s1");
+    expect(listed(await disk.readText(`${CLASS}/assessment_questions.csv`))).toEqual(["2", "3"]);
+    expect(test1(await disk.readText(`${CLASS}/assessments.csv`))).toBe("2 questions out of 10, weight 1");
+    expect(await saved()).toEqual(["harry 8", "amy 2"]);
+    expect(report.clashes).toEqual([]);
   });
 
   it("adds up marks that are there before their total", async () => {

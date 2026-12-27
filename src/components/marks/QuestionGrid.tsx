@@ -298,8 +298,9 @@ export default function QuestionGrid({
                           </td>
                         );
                       }
+                      // By its id: the box stays with its question if one before it is taken out on another computer.
                       return (
-                        <td key={q.number} className="col-q">
+                        <td key={q.id || q.number} className="col-q">
                           <input
                             ref={(el) => {
                               (cells.current[r] ??= [])[c] = el;

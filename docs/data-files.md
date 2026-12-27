@@ -236,9 +236,9 @@ One row per student per ended lesson; the seating insights are worked out from i
 | Column | Meaning |
 | --- | --- |
 | `assessment_id`, `title`, `date` | |
-| `total_marks` | Out of (for per-question tests, the sum of the questions). |
+| `total_marks` | Out of. For per-question tests, the sum of the questions. The app goes by the test's list of questions for this and `question_count` even if something else is here, as this file can come from another computer before `assessment_questions.csv` does; the next change to one of the class's tests puts it right. |
 | `category` | e.g. `Test`, `Exam`. |
-| `question_count` | `1` for a single mark. |
+| `question_count` | `1` for a single mark. For per-question tests, the number of questions. |
 | `content_area` | e.g. `Physics`, or empty for mixed. |
 | `kind` | `informal` or `exam` — which side of the weighted mark it counts towards. Missing in older files: `exam` when the category contains "exam", else `informal`. |
 | `weight` | Its weight within its side: `1` normal, `2` counts double, `0` left out (missing = `1`). |
@@ -308,5 +308,7 @@ Kept in the app's own folder on each computer (`%LOCALAPPDATA%\com.classkernel.a
 | `backups/<YYYY-MM-DD_hhmmss>/` | The launch snapshots, as described under Backups above, while this computer keeps a copy. Removed with it when **Keep a copy on this computer** is switched off. |
 | `state.json` | The data folder in use. |
 
-How each file is joined when both copies changed it (row by row, by plan or assessment, or as a whole file) is set in
-`FILE_RULES` in `src/lib/repo.ts`. In `marks.csv` a row's mark and its comment are joined each on its own.
+How each file is joined when both copies changed it (row by row, by seating plan or note, or as a whole file) is set in
+`FILE_RULES` in `src/lib/repo.ts`. In `assessments.csv` and `marks.csv` each value in a row is joined on its own, such as
+a mark and the comment on it. So is each question of a test, by its `question_id`; one taken out on either computer stays
+out. Without those ids (saved by an older version), this computer's list of questions is kept as a whole.

@@ -24,7 +24,7 @@ import { mergeFile, Clash } from "./merge";
 
 export { isDataFile };
 import * as repo from "./repo";
-import { settleTotals, Versions } from "./totals";
+import { settleTests, Versions } from "./totals";
 
 export interface LocalPaths {
   root: string;
@@ -205,10 +205,10 @@ export interface SyncReport {
  * - unchanged in the data folder since then: this computer's version is written;
  * - changed on both sides: joined row by row (merge.ts).
  * Both originals of every file it touches are saved first, under
- * backups/.sync/<stamp>/ (hidden from the Restore list). Mark totals are then
- * put right where both changed a student's question marks (totals.ts). The
- * offline marker is removed only once every file is done; if anything fails,
- * it stays and the next attempt (idempotent) carries on.
+ * backups/.sync/<stamp>/ (hidden from the Restore list). Mark totals, and what
+ * a test is out of, are then put right where both changed what they add up
+ * (totals.ts). The offline marker is removed only once every file is done; if
+ * anything fails, it stays and the next attempt (idempotent) carries on.
  */
 export async function syncBack(paths: LocalPaths, realDir: string, stamp: string): Promise<SyncReport> {
   const fs = getFS();
@@ -275,7 +275,7 @@ export async function syncBack(paths: LocalPaths, realDir: string, stamp: string
     for (const f of ["assessment_questions", "question_marks", "marks", "students", "assessments"].map((name) => `classes/${cls}/${name}.csv`)) {
       if (!before.has(f)) await read(f);
     }
-    await settleTotals(dir, cls, before, report);
+    await settleTests(dir, cls, before, report);
     await noteLikelyDuplicates(dir, cls, report);
   }
   await nameClashes(dir, before, report);

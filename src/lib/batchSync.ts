@@ -19,7 +19,7 @@ import { nameClashes } from "./clashes";
 import { diskFS, getFS } from "./fs";
 import { mergeFile } from "./merge";
 import { LocalPaths, SyncReport, changedFiles, describeError, isDataFile, noteConflictCopies, walk } from "./offline";
-import { settleTotals, Versions } from "./totals";
+import { settleTests, Versions } from "./totals";
 
 export interface SendReport extends SyncReport {
   /** Changed in both places, waiting for the next pause to be joined. */
@@ -191,15 +191,15 @@ export async function sendChanges(paths: LocalPaths, realDir: string, stamp: str
       report.localChanged = true;
     }
 
-    // Joined question marks can disagree with the totals: those are put right
-    // here, and the result is sent straight away.
+    // Joined one by one, a class's files can disagree about a test's marks:
+    // that's put right here, and the result is sent straight away.
     const classes = new Set([...before.keys()].flatMap((rel) => rel.match(/^classes\/([^/]+)\//)?.[1] ?? []));
     let settled = false;
-    for (const cls of classes) if (await settleTotals(dir, cls, before, report)) settled = true;
+    for (const cls of classes) if (await settleTests(dir, cls, before, report)) settled = true;
     if (settled) {
       await fs.flush();
-      const totals = (await changedFiles(paths)).filter((rel) => !report.failed.some((f) => f.file === rel));
-      await eachFile(totals, async (rel) => {
+      const changed = (await changedFiles(paths)).filter((rel) => !report.failed.some((f) => f.file === rel));
+      await eachFile(changed, async (rel) => {
         const [ours, base, theirs] = await Promise.all([
           fs.readTextIfExists(`${paths.copy}/${rel}`),
           fs.readTextIfExists(baseFile(rel)),

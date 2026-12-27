@@ -141,7 +141,9 @@ launch. A short message says when it's done:
 - If another computer changed the same file (say you entered marks at home last night), the two are **joined row by
   row**: every register entry, mark, behaviour and comment from both is kept. A mark stays with its question, even if
   you took a question out of the test on one computer while marking on the other, and each total is what the joined
-  marks add up to. Only where both changed the very same thing (the same boy's mark for the same question) does this
+  marks add up to. Changes to a test's questions are joined question by question: a topic typed on one computer and a
+  question added on the other are both kept, one taken out on either stays out, and the test is out of what the joined
+  questions add up to. Only where both changed the very same thing (the same boy's mark for the same question) does this
   computer's version win. Then a summary stays at the top of the screen until you dismiss it, listing each one: whose
   mark it is, for which test and question, and both values. With privacy mode on, press **Show student details** to see
   the list.

@@ -23,6 +23,8 @@ export interface Clash {
   /** In a file with rows: the row, and the columns that differ if it has more than one value. */
   row?: Row;
   columns?: string[];
+  /** The other computer's version stands, for once. */
+  keptTheirs?: boolean;
   /** It's about one student (clashes.ts). */
   student?: boolean;
 }
@@ -137,6 +139,17 @@ function describe(row: Row | undefined, columns: string[]): string {
   return columns.map((c) => inWords(row[c] ?? "")).filter(Boolean).join(", ") || "(none)";
 }
 
+/** A row joined value by value. Where both changed one, it's this computer's, and a clash. */
+function joinValues([base, ours, theirs]: Array<Row | undefined>, columns: string[], clash: (columns: string[]) => void): Row {
+  const row: Row = { ...(theirs ?? ours) };
+  for (const c of columns) {
+    const [b, o, t] = [base, ours, theirs].map((r) => norm(r?.[c]));
+    row[c] = (o === b ? theirs : ours)?.[c] ?? "";
+    if (o !== b && t !== b && o !== t) clash([c]);
+  }
+  return row;
+}
+
 function mergeKeyed(rule: Extract<MergeRule, { kind: "keyed" }>, base: string | null, ours: string, theirs: string): MergeResult {
   const parsed = tables(base, ours, theirs);
   if (typeof parsed === "string") return { status: "refused", reason: parsed };
@@ -156,26 +169,22 @@ function mergeKeyed(rule: Extract<MergeRule, { kind: "keyed" }>, base: string | 
     if (sameRow(or, br, values)) return tr;
     if (sameRow(tr, br, values)) return or;
     if (sameRow(or, tr, values)) return or;
-    const row: Row = { ...(tr ?? or) };
+    const either = (tr ?? or)!;
     const clash = (columns: string[]) =>
       clashes.push({
-        what: rule.key.map((c) => row[c] ?? "").join(", "),
+        what: rule.key.map((c) => either[c] ?? "").join(", "),
         ours: describe(or, columns),
         theirs: describe(tr, columns),
-        row,
+        row: either,
         columns: values.length > 1 ? columns : undefined,
       });
-    if (!rule.separate) {
+    // Taken out on one side, a row goes or stays as a whole, unless that only means its values were cleared.
+    if (!rule.separate || (!rule.noBlankRows && !(or && tr))) {
       clash(values.filter((c) => norm(or?.[c]) !== norm(tr?.[c])));
       return or;
     }
-    for (const column of rule.separate) {
-      const [bv, ov, tv] = [br, or, tr].map((r) => norm(r?.[column]));
-      row[column] = (ov === bv ? tr : or)?.[column] ?? "";
-      if (ov !== bv && tv !== bv && ov !== tv) clash([column]);
-    }
-    // Nothing left in any of them: the same as no row.
-    return rule.separate.some((c) => norm(row[c])) ? row : undefined;
+    const row = joinValues([br, or, tr], values, clash);
+    return values.some((c) => norm(row[c])) ? row : undefined;
   };
   // The data folder's order first, then rows only this computer has.
   const keys = [...ti.keys(), ...[...oi.keys()].filter((k) => !ti.has(k))];
@@ -185,6 +194,43 @@ function mergeKeyed(rule: Extract<MergeRule, { kind: "keyed" }>, base: string | 
     if (row) out.push(numbered && !byId(row) ? { ...row, [numbered.id]: "" } : row);
   }
   return { status: "merged", text: stringifyCsv(out, outputColumns(rule.columns, o, t)), clashes };
+}
+
+/**
+ * A test's questions, changed on both computers, joined one by one. They are
+ * matched by their ids. One taken out on either computer stays out: its marks
+ * went with it, so it would come back blank for the whole class. Null when the
+ * versions can't be compared like this: the test was set up on both, or an
+ * older version, which drops the ids, saved one of them. Also when no question
+ * would be left.
+ */
+function joinQuestions(columns: string[], { test, number, id }: NumberedColumns, versions: Array<Row[] | undefined>): { rows: Row[]; clashes: Clash[] } | null {
+  const [base, ours, theirs] = versions.map((rows = [], i) => {
+    // The starting version can be from before questions had ids: each got its number (withQuestionIds).
+    const idOf = (r: Row) => norm(r[id]) || (i === 0 ? norm(r[number]) : "");
+    const inOrder = [...rows].sort((a, b) => Number(a[number]) - Number(b[number]));
+    const questions = new Map(inOrder.filter((r) => idOf(r) && norm(r[number])).map((r) => [idOf(r), r]));
+    return questions.size === rows.length ? questions : new Map<string, Row>();
+  });
+  if ([base, ours, theirs].some((questions) => questions.size === 0)) return null;
+  const values = columns.filter((c) => ![test, number, id].includes(c));
+  const rows: Row[] = [];
+  const clashes: Clash[] = [];
+  // The data folder's order first, then questions only this computer has.
+  for (const k of new Set([...theirs.keys(), ...ours.keys()])) {
+    const [b, o, t] = [base, ours, theirs].map((questions) => questions.get(k));
+    const either = (o ?? t)!;
+    const clash = (differ: string[]): Clash => ({
+      what: either[test],
+      ours: describe(o, differ),
+      theirs: describe(t, differ),
+      row: { ...either, [number]: (b ?? either)[number] },
+    });
+    if (o && t) rows.push(joinValues([b, o, t], values, (differ) => clashes.push({ ...clash(differ), columns: differ })));
+    else if (!b) rows.push(either);
+    else if (!sameRow(either, b, values)) clashes.push(o ? { ...clash(values), keptTheirs: true } : clash(values));
+  }
+  return rows.length > 0 ? { rows: rows.map((r, i) => ({ ...r, [number]: String(i + 1) })), clashes } : null;
 }
 
 function mergeGrouped(rule: Extract<MergeRule, { kind: "grouped" }>, base: string | null, ours: string, theirs: string): MergeResult {
@@ -216,10 +262,15 @@ function mergeGrouped(rule: Extract<MergeRule, { kind: "grouped" }>, base: strin
     let rows: Row[] | undefined;
     if (os === bs) rows = tg.get(k);
     else if (ts === bs) rows = og.get(k);
+    else if (os === ts) rows = og.get(k);
     else {
-      rows = og.get(k);
-      if (os !== ts) {
-        const [row] = (og.get(k) ?? tg.get(k))!;
+      const joined = rule.numbered && joinQuestions(rule.columns, rule.numbered, [bg, og, tg].map((side) => side.get(k)));
+      rows = joined ? joined.rows : og.get(k);
+      if (joined) clashes.push(...joined.clashes);
+      else {
+        const [first] = (og.get(k) ?? tg.get(k))!;
+        // Of a whole test, not of its first question.
+        const row = rule.numbered ? Object.fromEntries(rule.group.map((c) => [c, first[c] ?? ""])) : first;
         const [ours, theirs] = [og, tg].map((side) => size(side.get(k)));
         clashes.push({ what: rule.group.map((c) => row[c] ?? "").join(", "), ...(ours === theirs ? { ours: "", theirs: "" } : { ours, theirs }), row });
       }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useApp, useAppPick } from "../../store/appStore";
 import { newId } from "../../lib/id";
-import { moveQuestionMarks, withOverallMarks, withQuestionIds, withQuestionTotals } from "../../lib/questionMarks";
+import { joinWithPage, moveQuestionMarks, withOverallMarks, withQuestionIds, withQuestionTotals } from "../../lib/questionMarks";
 import { Assessment, AssessmentQuestion } from "../../lib/types";
 import { subtopicsForGrade } from "../../lib/topics";
 import Icon from "../Icon";
@@ -13,6 +13,9 @@ interface QRow {
   marks: string;
   cognitiveLevel: string;
 }
+
+const asRows = (questions: AssessmentQuestion[]): QRow[] =>
+  questions.map((q) => ({ id: q.id, topic: q.topic, marks: String(q.marks), cognitiveLevel: q.cognitiveLevel }));
 
 /**
  * Define the questions of a multi-question test: each question's topic (from the
@@ -52,11 +55,13 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
   );
 
   const blank = (): QRow => ({ id: existing.length ? newId("q") : "", topic: "", marks: "", cognitiveLevel: cognitiveLevels[0]?.code ?? "" });
-  const [rows, setRows] = useState<QRow[]>(() =>
-    existing.length
-      ? existing.map((q) => ({ id: q.id, topic: q.topic, marks: String(q.marks), cognitiveLevel: q.cognitiveLevel }))
-      : Array.from({ length: assessment.questionCount }, blank),
-  );
+  const [rows, setRows] = useState<QRow[]>(() => (existing.length ? asRows(existing) : Array.from({ length: assessment.questionCount }, blank)));
+  // Changed on another computer as well, and joined while this page is open: saving mustn't put the old ones back.
+  const [saved, setSaved] = useState(existing);
+  if (saved !== existing) {
+    setSaved(existing);
+    setRows(joinWithPage(asRows(saved), rows, asRows(existing)));
+  }
 
   const update = (i: number, patch: Partial<QRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const addRow = () => setRows([...rows, blank()]);
@@ -74,7 +79,8 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
       });
       if (!ok) return;
     }
-    setRows(rows.filter((_, j) => j !== i));
+    // As they are now: another computer's changes may have come in while the question was up.
+    setRows((now) => now.filter((r, j) => (was ? r.id !== was.id : j !== i)));
   };
 
   const total = rows.reduce((s, r) => s + (Number(r.marks) || 0), 0);

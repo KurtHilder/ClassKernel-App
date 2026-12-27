@@ -1,4 +1,5 @@
 import { beforeEach, expect, it } from "vitest";
+import { loadExportData } from "../lib/exporter";
 import { MemFS, setFS } from "../lib/fs";
 import * as repo from "../lib/repo";
 import { useApp } from "./appStore";
@@ -33,4 +34,18 @@ it("shows a class's totals added up, and saves them so with the next mark or com
   expect(await disk.readText(MARKS)).toBe(oldTotals);
   await setMarks(marks.map((m) => (m.studentId === "amy" ? { ...m, comment: "Absent" } : m)));
   expect(await disk.readText(MARKS)).toBe("assessment_id,student_id,mark,comment\r\nt1,harry,9,Late\r\nt1,amy,2,Absent\r\n");
+});
+
+it("shows and exports a test out of what its questions add up to, with a question less in assessments.csv", async () => {
+  // As when that came from another computer, where a question was taken out, and the questions haven't yet.
+  const TESTS = `${DIR}/classes/${CLS}/assessments.csv`;
+  const ahead = (await disk.readText(TESTS)).replace(",10,Test,2,", ",5,Test,1,");
+  await disk.writeAtomic(TESTS, ahead);
+  await useApp.getState().openClass(CLS);
+  const { bundles } = await loadExportData(DIR, [CLS]);
+  for (const { assessments, marks } of [useApp.getState(), bundles[0]]) {
+    expect(assessments.map((a) => [a.questionCount, a.totalMarks])).toEqual([[2, 10]]);
+    expect(marks.map((m) => [m.studentId, m.mark])).toEqual([["harry", 9], ["amy", 2]]);
+  }
+  expect(await disk.readText(TESTS)).toBe(ahead);
 });

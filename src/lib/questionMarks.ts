@@ -46,6 +46,55 @@ export function onlyQuestion(a: Assessment, questions: AssessmentQuestion[]): As
 /** The same mark, or none in both: adding them up can leave a tiny difference. */
 export const sameMark = (a: number | null, b: number | null) => (a === null || b === null ? a === b : Math.abs(a - b) < 1e-9);
 
+/** What a test's questions come to: how many there are, and the marks they are out of together. */
+export type QuestionCount = Pick<Assessment, "questionCount" | "totalMarks">;
+
+/** That of each test with a list of questions, by its id. */
+export function questionCounts(questions: AssessmentQuestion[]): Map<string, QuestionCount> {
+  const counts = new Map<string, QuestionCount>();
+  for (const { assessmentId, marks } of questions) {
+    const { questionCount, totalMarks } = counts.get(assessmentId) ?? { questionCount: 0, totalMarks: 0 };
+    counts.set(assessmentId, { questionCount: questionCount + 1, totalMarks: totalMarks + marks });
+  }
+  return counts;
+}
+
+export const sameCount = (a: QuestionCount | undefined, b: QuestionCount | undefined) =>
+  a?.questionCount === b?.questionCount && sameMark(a?.totalMarks ?? null, b?.totalMarks ?? null);
+
+/**
+ * The tests, each with the number of questions and the total that its list of
+ * questions comes to. assessments.csv has them too, but comes from another
+ * computer as a file of its own, sooner or later than the questions, and on
+ * screen the two must agree. A test without a list keeps what's there: it has
+ * one mark per student, or its questions are still to be set up.
+ */
+export function withQuestionCounts(assessments: Assessment[], questions: AssessmentQuestion[]): Assessment[] {
+  const counts = questionCounts(questions);
+  return assessments.map((a) => (!counts.has(a.id) || sameCount(a, counts.get(a.id)) ? a : { ...a, ...counts.get(a.id) }));
+}
+
+/**
+ * A test's questions as they are on its questions page, with what came in from
+ * another computer while the page was open (`was` until then, `now`). They are
+ * joined question by question, as the files are (merge.ts), and what was
+ * changed on the page stands.
+ */
+export function joinWithPage<Q extends { id: string }>(was: Q[], page: Q[], now: Q[]): Q[] {
+  // A new test, set up on both at once: this one's, as a whole.
+  if (was.length === 0) return page;
+  const [before, here] = [was, page].map((questions) => new Map(questions.map((q) => [q.id, q])));
+  const joined = now.flatMap((q) => {
+    const [b, p] = [before.get(q.id), here.get(q.id)];
+    if (!b) return [q];
+    if (!p) return []; // taken out on the page
+    const changed = (Object.keys(p) as Array<keyof Q>).filter((k) => p[k] !== b[k]);
+    return [{ ...q, ...Object.fromEntries(changed.map((k) => [k, p[k]])) }];
+  });
+  const questions = [...joined, ...page.filter((q) => !before.has(q.id))];
+  return questions.length > 0 ? questions : page;
+}
+
 /** What a student's question marks for a test add up to. */
 export interface MarkSum {
   assessmentId: string;

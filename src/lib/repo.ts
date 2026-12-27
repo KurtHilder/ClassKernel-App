@@ -28,7 +28,7 @@ import { isValidTimeZone } from "./time";
 import { snapBehaviourColour } from "./behaviourColours";
 import { getFS } from "./fs";
 import { isDataFile } from "./dataFiles";
-import { parseCsv, stringifyCsv, num, numOrNull } from "./csv";
+import { CsvRecord, parseCsv, stringifyCsv, num, numOrNull } from "./csv";
 import { visitSeconds } from "./stats";
 import { DEFAULT_NOTE_SECTIONS, Note, asKind, notesToRows, renameSectionInNotes, rowsToNotes } from "./notes";
 import {
@@ -714,8 +714,11 @@ export async function deleteLayoutTemplate(dataDir: string, name: string): Promi
 const ASSESSMENT_COLS = ["assessment_id", "title", "date", "total_marks", "category", "question_count", "content_area", "kind", "weight"];
 
 export async function loadAssessments(dataDir: string, className: string): Promise<Assessment[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "assessments.csv"));
-  return rows
+  return parseAssessments(await getFS().readTextIfExists(p(classDir(dataDir, className), "assessments.csv")));
+}
+
+export function parseAssessments(text: string | null): Assessment[] {
+  return csvRows(text)
     .filter((r) => r.assessment_id)
     .map((r) => ({
       id: r.assessment_id,
@@ -810,13 +813,21 @@ export async function loadQuestionMarks(dataDir: string, className: string): Pro
   return parseQuestionMarks(text, questions);
 }
 
-export function parseQuestionMarks(text: string | null, questions: AssessmentQuestion[]): QuestionMark[] {
+/** For a row that names a question: the question's number in its test now, or null if it isn't in it. */
+export function questionNumbers(questions: AssessmentQuestion[]): (row: CsvRecord) => number | null {
   const withIds = questions.filter((q) => q.id);
   const testsWithIds = new Set(withIds.map((q) => q.assessmentId));
   const numberOf = new Map(withIds.map((q) => [`${q.assessmentId}|${q.id}`, q.number]));
-  return questionMarkRows(text).map((r) => {
+  return (r) => {
     const byId = r.question_id && (testsWithIds.has(r.assessment_id) || !r.q_number);
-    const number = byId ? (numberOf.get(`${r.assessment_id}|${r.question_id}`) ?? null) : num(r.q_number);
+    return byId ? (numberOf.get(`${r.assessment_id}|${r.question_id}`) ?? null) : num(r.q_number);
+  };
+}
+
+export function parseQuestionMarks(text: string | null, questions: AssessmentQuestion[]): QuestionMark[] {
+  const numberIn = questionNumbers(questions);
+  return questionMarkRows(text).map((r) => {
+    const number = numberIn(r);
     const m: QuestionMark = { assessmentId: r.assessment_id, studentId: r.student_id, number, mark: numOrNull(r.mark) };
     return number === null ? { ...m, questionId: r.question_id } : m;
   });
@@ -1154,14 +1165,17 @@ export async function saveUserPrefs(dataDir: string, prefs: UserPrefs): Promise<
 // the data folder both changed it while Google Drive was away.
 //   keyed:   row by row; a row is identified by its key columns
 //   grouped: the rows sharing the group columns move as one unit (a seating
-//            plan, an assessment's questions), so two edits never interleave
+//            plan, a note), so two edits never interleave
 //   whole:   the file is one unit (a room layout, the ordered button list)
 //   classMd: class.md, front-matter field by field, the notes as one field
 // `numbered`: the rows name a question by its number, which changes when one
 // before it is taken out, and by its id, which doesn't but may be missing (see
-// loadQuestionMarks).
-// `separate`: columns of a row that are joined each on its own, as the mark on
-// one computer and its comment on the other.
+// loadQuestionMarks). A group of them is a test's questions, which are joined
+// one by one where the ids allow it.
+// `separate`: a row's values are joined each on its own, as the mark on one
+// computer and its comment on the other.
+// `noBlankRows`: a row is only there for its values, so taking them out there
+// and typing one here leaves the one typed here.
 // `each`: what a row of a group is, to say how many there are.
 
 /** The columns that name a question: the test it's in, its number there and its id. */
@@ -1172,7 +1186,7 @@ export interface NumberedColumns {
 }
 
 export type MergeRule =
-  | { kind: "keyed"; columns: string[]; key: string[]; ignore?: string[]; numbered?: NumberedColumns; separate?: string[] }
+  | { kind: "keyed"; columns: string[]; key: string[]; ignore?: string[]; numbered?: NumberedColumns; separate?: boolean; noBlankRows?: boolean }
   | { kind: "grouped"; columns: string[]; group: string[]; each?: string; numbered?: NumberedColumns }
   | { kind: "whole" }
   | { kind: "classMd" };
@@ -1212,7 +1226,7 @@ export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   },
   {
     pattern: new RegExp(`^${CLASS}assessments\\.csv$`),
-    rule: { kind: "keyed", columns: ASSESSMENT_COLS, key: ["assessment_id"] },
+    rule: { kind: "keyed", columns: ASSESSMENT_COLS, key: ["assessment_id"], separate: true },
   },
   {
     pattern: new RegExp(`^${CLASS}assessment_questions\\.csv$`),
@@ -1224,7 +1238,7 @@ export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   },
   {
     pattern: new RegExp(`^${CLASS}marks\\.csv$`),
-    rule: { kind: "keyed", columns: MARK_COLS, key: ["assessment_id", "student_id"], separate: ["mark", "comment"] },
+    rule: { kind: "keyed", columns: MARK_COLS, key: ["assessment_id", "student_id"], separate: true, noBlankRows: true },
   },
   { pattern: new RegExp(`^${CLASS}notes\\.csv$`), rule: { kind: "grouped", columns: NOTE_COLS, group: ["id"] } },
   {

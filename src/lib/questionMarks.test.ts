@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { moveQuestionMarks, onlyQuestion, questionTotal, withOverallMarks, withQuestionIds, withQuestionMark, withQuestionTotals } from "./questionMarks";
+import {
+  joinWithPage,
+  moveQuestionMarks,
+  onlyQuestion,
+  questionTotal,
+  withOverallMarks,
+  withQuestionCounts,
+  withQuestionIds,
+  withQuestionMark,
+  withQuestionTotals,
+} from "./questionMarks";
 import { Assessment, AssessmentQuestion, Mark, QuestionMark } from "./types";
 
 /** One student's marks for a test's questions, 1 onwards. */
@@ -51,6 +61,47 @@ describe("onlyQuestion", () => {
     expect(onlyQuestion(test(1), [question(1, "t2"), question(1)])).toEqual(question(1));
     expect(onlyQuestion(test(1), [question(1, "t2")])).toBeNull(); // made with one overall mark: no questions
     expect(onlyQuestion(test(2), [question(1), question(2)])).toBeNull();
+  });
+});
+
+describe("withQuestionCounts", () => {
+  const outOf = (marks: number, q: AssessmentQuestion) => ({ ...q, marks });
+  const counts = (tests: Assessment[], questions: AssessmentQuestion[]) => withQuestionCounts(tests, questions).map((t) => [t.questionCount, t.totalMarks]);
+
+  it("goes by a test's list of questions, whatever the file says", () => {
+    const other = { ...test(2), id: "t2" };
+    expect(counts([test(5), other], [question(1), outOf(2.5, question(2)), question(1, "t2")])).toEqual([[2, 7.5], [1, 5]]);
+    // Also if just one of the two differs: in the file it's two questions, out of 10.
+    expect(counts([test(2)], [question(1), outOf(8, question(2))])).toEqual([[2, 13]]);
+    expect(counts([test(2)], [outOf(10, question(1))])).toEqual([[1, 10]]);
+  });
+
+  it("leaves a test without a list as it is: one mark per student, or its questions still to be set up", () => {
+    const [one, setUp] = [test(1), { ...test(6), totalMarks: 0 }];
+    expect(withQuestionCounts([one, setUp], [question(1, "t2")])).toEqual([one, setUp]);
+  });
+});
+
+describe("joinWithPage", () => {
+  /** Questions, "id topic marks" each. */
+  const list = (...questions: string[]) => questions.map((q) => q.split(" ")).map(([id, topic, marks]) => ({ id, topic, marks }));
+  const was = list("1 Forces 5", "2 Energy 5", "3 Waves 5");
+
+  it("shows what changed on another computer, and keeps what was changed on the page", () => {
+    const page = list("1 Work 5", "2 Energy 5", "3 Waves 8", "q-a Light 5");
+    const now = list("1 Forces 6", "3 Sound 5", "q-b Circuits 5");
+    expect(joinWithPage(was, page, now)).toEqual(list("1 Work 6", "3 Sound 8", "q-b Circuits 5", "q-a Light 5"));
+  });
+
+  it("keeps the page's for a value that both changed, and leaves out a question taken out on the page", () => {
+    expect(joinWithPage(was, list("1 Work 5", "3 Waves 5"), list("1 Momentum 5", "2 Heat 8", "3 Waves 5"))).toEqual(list("1 Work 5", "3 Waves 5"));
+  });
+
+  it("leaves the page alone if nothing came in, for a test set up on both, and if no question would be left", () => {
+    const page = list("1 Work 5", "2 Energy ");
+    expect(joinWithPage(was.slice(0, 2), page, was.slice(0, 2))).toEqual(page);
+    expect(joinWithPage([], page, was)).toEqual(page);
+    expect(joinWithPage(was, list("1 Forces 5"), list("2 Energy 5"))).toEqual(list("1 Forces 5"));
   });
 });
 

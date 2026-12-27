@@ -4,10 +4,11 @@
 // totals often before the marks they were added up from. So a total that isn't
 // the sum of the marks here can still be right, and adding those up again would
 // bring back the old one. It goes with the marks it was added up from instead.
+// The same holds for what a test is out of, in a fourth file, and its questions.
 
 import { getFS } from "./fs";
 import type { SyncReport } from "./offline";
-import { markKey, markSums, sameMark } from "./questionMarks";
+import { markKey, markSums, questionCounts, sameCount, sameMark } from "./questionMarks";
 import * as repo from "./repo";
 
 /** A file before it was joined: when the two copies parted, on this computer, and in the data folder. */
@@ -34,12 +35,46 @@ function readTotals([questions, questionMarks, marks]: Array<string | null>) {
 }
 
 /**
- * Put right what joining a class's files one by one leaves out of step: the
- * numbers of the questions the marks are for, and the totals. `before` has the
- * files as they were read for the join, by their path in the data folder; one
- * that isn't there hadn't changed. Returns whether it changed a file.
+ * Put right what joining a class's files one by one leaves out of step.
+ * `before` has the files as they were read for the join, by their path in the
+ * data folder; one that isn't there hadn't changed. Returns whether it changed
+ * a file.
  */
-export async function settleTotals(dir: string, cls: string, before: Map<string, Versions>, report: SyncReport): Promise<boolean> {
+export async function settleTests(dir: string, cls: string, before: Map<string, Versions>, report: SyncReport): Promise<boolean> {
+  const counts = await settleCounts(dir, cls, before, report);
+  const totals = await settleTotals(dir, cls, before, report);
+  return counts || totals;
+}
+
+/** The number of questions and the total in assessments.csv, for the tests that have a list of questions. */
+async function settleCounts(dir: string, cls: string, before: Map<string, Versions>, report: SyncReport): Promise<boolean> {
+  const [QUESTIONS, ASSESSMENTS] = ["assessment_questions.csv", "assessments.csv"].map((name) => `classes/${cls}/${name}`);
+  const questions = await getFS().readTextIfExists(`${dir}/${QUESTIONS}`);
+  const [joined, theirs] = [questions, before.has(QUESTIONS) ? before.get(QUESTIONS)!.theirs : questions].map((text) =>
+    questionCounts(repo.parseAssessmentQuestions(text)),
+  );
+
+  // Not a clash of their own: the questions are, and are listed themselves.
+  const counted = ["total_marks", "question_count"];
+  report.clashes = report.clashes.filter(
+    ({ file, clash }) => file !== ASSESSMENTS || !clash.columns?.every((c) => counted.includes(c)) || !joined.has(clash.row?.assessment_id ?? ""),
+  );
+
+  const [was, ours] = (["base", "ours"] as const).map((side) => new Map(repo.parseAssessments(before.get(ASSESSMENTS)?.[side] ?? null).map((a) => [a.id, a])));
+  const assessments = await repo.loadAssessments(dir, cls);
+  const next = assessments.map((a) => {
+    const count = joined.get(a.id);
+    // Not changed here, for questions as the other computer has them: its file has this right, or will once it arrives.
+    const isTheirs = sameCount(ours.get(a.id), was.get(a.id)) && sameCount(count, theirs.get(a.id));
+    return !count || isTheirs || sameCount(a, count) ? a : { ...a, ...count };
+  });
+  if (next.every((a, i) => a === assessments[i])) return false;
+  await repo.saveAssessments(dir, cls, next);
+  return true;
+}
+
+/** The numbers of the questions the marks are for, and the students' totals. */
+async function settleTotals(dir: string, cls: string, before: Map<string, Versions>, report: SyncReport): Promise<boolean> {
   const files = ["assessment_questions.csv", "question_marks.csv", "marks.csv"].map((name) => `classes/${cls}/${name}`);
   const [QUESTIONS, QUESTION_MARKS, MARKS] = files;
   const changed = (side: "ours" | "theirs", some = files) =>
@@ -54,9 +89,13 @@ export async function settleTotals(dir: string, cls: string, before: Map<string,
   const at = (side: keyof Versions) => readTotals(files.map((f, i) => (before.has(f) ? before.get(f)![side] : now[i])));
   const [base, ours, theirs, joined] = [at("base"), at("ours"), at("theirs"), readTotals(now)];
 
+  /** Whether a file has something new, here or from the other computer. If not, what's due in it comes with theirs. */
+  const isNew = (file: string) => changed("ours", [file]) || changed("theirs", [file]);
+
   /** Whether a student's total stays as joining marks.csv left it, and isn't added up again. */
   const stays = (k: string) => {
     if (late.has(k)) return false;
+    if (!isNew(MARKS)) return true;
     const [changedHere, changedThere] = [ours, theirs].map((side) => !sameMark(side.total(k), base.total(k)));
     // Changed, but not to the sum of the marks with it: typed on its own, or ahead of them.
     if (changedHere) return !ours.addedUp(k);
@@ -77,7 +116,7 @@ export async function settleTotals(dir: string, cls: string, before: Map<string,
   // With all the changes from the other computer, its marks have their numbers right already, or will once they arrive.
   const questions = repo.parseAssessmentQuestions(now[0]);
   const renumbered =
-    (late.size > 0 || changed("ours", [QUESTIONS, QUESTION_MARKS])) &&
+    (late.size > 0 || (changed("ours", [QUESTIONS, QUESTION_MARKS]) && isNew(QUESTION_MARKS))) &&
     (await repo.renumberQuestionMarks(dir, cls, repo.parseQuestionMarks(now[1], questions), questions));
   const marks = repo.parseMarks(now[2]);
   const hasRow = new Set(marks.map(markKey));

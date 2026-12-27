@@ -11,6 +11,7 @@ const ATTENDANCE = `classes/${CLASS}/attendance.csv`;
 const MARKS = `classes/${CLASS}/marks.csv`;
 const QUESTIONS = `classes/${CLASS}/assessment_questions.csv`;
 const QUESTION_MARKS = `classes/${CLASS}/question_marks.csv`;
+const TESTS = `classes/${CLASS}/assessments.csv`;
 
 async function launch(page: Page, minuteSeconds: number) {
   await page.goto(`/?simulate=drive&minute=${minuteSeconds}`);
@@ -26,7 +27,26 @@ const cellsOnDrive = async (page: Page, rel: string) => (await onDrive(page, rel
 async function changeOnDrive(page: Page, rel: string, column: number, value: number, fits: (cells: string[]) => boolean) {
   const rows = await cellsOnDrive(page, rel);
   rows.find(fits)![column] = String(value);
-  await page.evaluate(([r, text]) => window.__ckDemo!.editOnDrive(r, text), [rel, rows.map((c) => c.join(",")).join("\r\n")]);
+  await writeOnDrive(page, rel, rows);
+}
+
+const writeOnDrive = (page: Page, rel: string, rows: string[][]) =>
+  page.evaluate(([r, text]) => window.__ckDemo!.editOnDrive(r, text), [rel, rows.map((c) => c.join(",")).join("\r\n")]);
+
+/** Another computer takes a question out of a test: its marks go with it, and the questions after it move up. */
+async function takeOutOnDrive(page: Page, test: string, question: number) {
+  const [questions, given, totals, tests] = await Promise.all([QUESTIONS, QUESTION_MARKS, MARKS, TESTS].map((rel) => cellsOnDrive(page, rel)));
+  const outOf = Number(questions.find((c) => c[0] === test && c[1] === String(question))![3]);
+  const lost = new Map(given.filter((c) => c[0] === test && c[2] === String(question)).map((c) => [c[1], Number(c[3])]));
+  /** Take `by` off a number in the rows of this test that it holds for. */
+  const less = (rows: string[][], column: number, by: (cells: string[]) => number) =>
+    rows.map((cells) => (cells[0] === test && by(cells) ? cells.map((c, i) => (i === column ? String(Number(c) - by(cells)) : c)) : cells));
+  const without = (rows: string[][], numbers: number) =>
+    less(rows.filter((c) => c[0] !== test || c[numbers] !== String(question)), numbers, (c) => (Number(c[numbers]) > question ? 1 : 0));
+  await writeOnDrive(page, QUESTIONS, without(questions, 1));
+  await writeOnDrive(page, QUESTION_MARKS, without(given, 2));
+  await writeOnDrive(page, MARKS, less(totals, 2, (c) => lost.get(c[1]) ?? 0));
+  await writeOnDrive(page, TESTS, less(less(tests, 3, () => outOf), 5, () => 1));
 }
 
 /** The student in a row of the marks table: their name, and their id in the files. */
@@ -221,6 +241,114 @@ test("a question taken out here doesn't lose or move a mark changed on another c
   const saved = (await cellsOnDrive(page, QUESTION_MARKS)).filter((c) => c[0] === test && c[1] === student);
   expect(saved.map((c) => [Number(c[2]), Number(c[3])]).sort((a, b) => a[0] - b[0])).toEqual(after.map((mark, i) => [i + 1, mark]));
   expect((await cellsOnDrive(page, MARKS)).find((c) => c[0] === test && c[1] === student)![2]).toBe(String(sum(after)));
+});
+
+test("a test's questions changed on both computers are joined, and what it is out of goes with them", async ({ page }) => {
+  await launch(page, 60);
+  await enterMarks(page);
+  const test = (await cellsOnDrive(page, QUESTIONS))[1][0];
+  // A student with a mark for every question.
+  const { name } = await studentIn(page, page.locator(".mark-grid tbody tr.done").first());
+  const row = page.locator(".mark-grid tbody tr", { hasText: name.split(" ")[1] });
+  const marks = (await row.locator("input.grid-input").evaluateAll((els) => els.map((e) => Number((e as HTMLInputElement).value)))).filter((_, i) => i !== 1);
+  const total = marks.reduce((a, b) => a + b, 0);
+
+  // Question 5 gets another topic here. Meanwhile another computer takes out question 2, which was out of 10 of the 50.
+  const topics = page.locator("table.data tbody tr input[list]");
+  await page.getByRole("button", { name: "Edit questions" }).click();
+  await topics.nth(4).fill("Circuits");
+  await page.getByRole("button", { name: "Start marking" }).click();
+  await takeOutOnDrive(page, test, 2);
+  await chip(page).click();
+  await expect(chip(page)).toContainText("Sent");
+
+  // Both changes are there, and the list, the marks and the questions agree.
+  const listed = page.locator("tr", { hasText: "Forces & energy test" });
+  await expect(async () => {
+    await nav(page, "Home");
+    await nav(page, "Marks");
+    await expect(listed.getByTitle("Set up the questions")).toHaveText(/^5/, { timeout: 500 });
+  }).toPass();
+  await expect(listed.locator("td").nth(3)).toHaveText("40");
+  await listed.getByRole("button", { name: "View" }).click();
+  await reveal(page);
+  await expect(page.locator(".top-bar")).toContainText("out of 40");
+  await expect(row.locator("td.col-q")).toHaveText(marks.map(String));
+  await expect(row.locator("td.col-total").nth(0)).toHaveText(String(total));
+  await expect(row.locator("td.col-total").nth(1)).toHaveText(String(Math.round((total / 40) * 100)));
+  await page.locator(".top-bar").getByRole("button", { name: "Back" }).click();
+  await listed.getByTitle("Set up the questions").click();
+  await expect(topics).toHaveCount(5);
+  await expect(topics.nth(3)).toHaveValue("Circuits");
+  await expect(page.locator(".view-header")).toContainText("Total: 40 marks");
+  const saved = (await cellsOnDrive(page, TESTS)).find((c) => c[0] === test)!;
+  expect([saved[3], saved[5]]).toEqual(["40", "5"]);
+  await expect(page.locator(".folder-banner")).toHaveCount(0);
+});
+
+test("a question changed on both computers is listed by its number", async ({ page }) => {
+  await launch(page, 60);
+  await enterMarks(page);
+  const test = (await cellsOnDrive(page, QUESTIONS))[1][0];
+  await page.getByRole("button", { name: "Edit questions" }).click();
+  const rows = page.locator("table.data tbody tr");
+  await rows.nth(0).locator('input[type="number"]').fill("7");
+  await rows.nth(1).locator("input[list]").fill("Circuits");
+  await page.getByRole("button", { name: "Start marking" }).click();
+  await changeOnDrive(page, QUESTIONS, 3, 8, (c) => c[0] === test && c[1] === "1");
+  const level = (await cellsOnDrive(page, QUESTIONS)).find((c) => c[0] === test && c[1] === "2")![4];
+  await takeOutOnDrive(page, test, 2);
+  await chip(page).click();
+  await expect(page.locator(".folder-banner li")).toHaveText([
+    `Changed in both places — Forces & energy test, question 1 (marks) in ${QUESTIONS}: kept this computer's “7”, not “8”.`,
+    `Changed in both places — Forces & energy test, question 2 (taken out) in ${QUESTIONS}: kept the other computer's “(removed)”, not “Circuits, 10, ${level}”.`,
+  ]);
+});
+
+test("a question taken out on another computer goes from the marking and questions pages while they are open", async ({ page }) => {
+  await launch(page, 60);
+  await enterMarks(page);
+  const test = (await cellsOnDrive(page, QUESTIONS))[1][0];
+  // A student with a mark for every question.
+  const { name } = await studentIn(page, page.locator(".mark-grid tbody tr.done").first());
+  const row = page.locator(".mark-grid tbody tr", { hasText: name.split(" ")[1] });
+  const boxes = row.locator("input.grid-input");
+  const marks = () => boxes.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+  const total = row.locator("td.col-total").first();
+  const sum = (list: string[]) => String(list.reduce((a, b) => a + Number(b), 0));
+
+  // Question 2 goes, while a mark for question 5 is being typed: that stays in its box.
+  const before = await marks();
+  const typing = before[4] === "3" ? "2" : "3";
+  await boxes.nth(4).fill(typing);
+  const without2 = [before[0], before[2], before[3], typing, before[5]];
+  await takeOutOnDrive(page, test, 2);
+  await chip(page).click();
+  await expect(boxes).toHaveCount(5);
+  expect(await marks()).toEqual(without2);
+  await expect(total).toHaveText(sum(without2));
+
+  // Then question 1 as well, with a topic changed here and the last question about to be taken out:
+  // saving the page keeps both, and doesn't bring question 1 back.
+  await page.getByRole("button", { name: "Edit questions" }).click();
+  const topics = page.locator("table.data tbody tr input[list]");
+  await topics.nth(3).fill("Circuits");
+  await page.getByTitle("Remove question").last().click();
+  await takeOutOnDrive(page, test, 1);
+  await chip(page).dispatchEvent("click"); // it's behind the dialog, as a send that was already on its way
+  await expect(topics).toHaveCount(4);
+  await page.locator(".modal").getByRole("button", { name: "Remove" }).click();
+  await expect(topics).toHaveCount(3);
+  await expect(topics.last()).toHaveValue("Circuits");
+  await page.getByRole("button", { name: "Start marking" }).click();
+  await expect(boxes).toHaveCount(3);
+  expect(await marks()).toEqual(without2.slice(1, 4));
+  await expect(total).toHaveText(sum(without2.slice(1, 4)));
+  await chip(page).click();
+  const questions = async () => (await cellsOnDrive(page, QUESTIONS)).filter((c) => c[0] === test);
+  await expect.poll(async () => (await questions()).map((c) => `${c[1]} ${c[2]}`)).toContain("3 Circuits");
+  expect(await questions()).toHaveLength(3);
+  await expect(page.locator(".folder-banner")).toHaveCount(0);
 });
 
 test("a total that comes from another computer before its marks isn't put back to the old one", async ({ page }) => {

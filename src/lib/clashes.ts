@@ -2,7 +2,7 @@
 // files go by ids ("a-9z2zkw04, s-moyygg2u"); a teacher knows the student's
 // name, the test's title and the question's number.
 
-import { CsvRecord, parseCsv, stringifyCsv } from "./csv";
+import { CsvRecord, parseCsv } from "./csv";
 import { getFS } from "./fs";
 import { inWords } from "./merge";
 import type { SyncReport } from "./offline";
@@ -11,6 +11,7 @@ import type { Versions } from "./totals";
 
 /** The columns that say which row it is, in the order to say them, where that isn't simply its key. */
 const ABOUT: Record<string, string[]> = {
+  "assessment_questions.csv": ["assessment_id", "q_number"],
   "attendance.csv": ["student_id", "date"],
   "behaviour.csv": ["student_id", "timestamp", "code"],
   "lessons.csv": ["student_id", "timestamp"],
@@ -48,10 +49,11 @@ export async function nameClashes(dir: string, before: Map<string, Versions>, re
       names("behaviours.csv", "code", (r) => r.label),
       read(`${folder}assessment_questions.csv`).then(repo.parseAssessmentQuestions),
     ]);
-    /** By its number in the test now, which the mark may have been saved before. */
+    const numberIn = repo.questionNumbers(questions);
+    /** By its number in the test now, which the row may have been saved before. */
     const question = (row: CsvRecord) => {
       const inTest = questions.filter((q) => q.assessmentId === row.assessment_id);
-      const number = repo.parseQuestionMarks(stringifyCsv([row], Object.keys(row)), inTest)[0]?.number;
+      const number = numberIn(row);
       if (inTest.some((q) => q.number === number)) return `question ${number}`;
       return `question ${row.q_number}${inTest.length > 0 ? " (taken out)" : ""}`;
     };
@@ -64,7 +66,8 @@ export async function nameClashes(dir: string, before: Map<string, Versions>, re
     };
     for (const { file, clash } of clashes.filter((c) => folderOf(c.file) === folder)) {
       const row = clash.row!;
-      const about = aboutColumns(file);
+      // A clash about a test's questions as a whole names none of them.
+      const about = aboutColumns(file).filter((c) => row[c] !== undefined);
       const words = about.map((c) => say[c]?.(row) || inWords(row[c] ?? "")).filter(Boolean);
       clash.what = words.join(", ") + (clash.columns ? ` (${clash.columns.map((c) => c.replace(/_/g, " ")).join(", ")})` : "");
       clash.student = about.some((c) => (c === "id" || c === "student_id") && row[c] !== "");

@@ -8,7 +8,7 @@
 
 import * as repo from "./repo";
 import { deskSitCounts, pairInsights, studentDeskStats } from "./lessons";
-import { withQuestionTotals } from "./questionMarks";
+import { withQuestionCounts, withQuestionTotals } from "./questionMarks";
 import { GRADE_SCALES, assessmentStats, attendanceByStudent, behaviourByStudent, formatDuration, gradeForPct, percentage, visitSeconds } from "./stats";
 import { SheetSpec } from "./xlsx";
 import { dateInZone, timeInZone } from "./time";
@@ -139,8 +139,10 @@ export async function loadExportData(dataDir: string, classNames: string[]): Pro
         repo.loadDesks(dataDir, name),
         repo.loadLessons(dataDir, name),
       ]);
-    const totals = withQuestionTotals(assessments, questionMarks, marks);
-    bundles.push({ info, students, attendance, behaviour, bathroom, assessments, marks: totals, questions, questionMarks, seating, desks, lessons });
+    // As on screen (loadClassData).
+    const counted = withQuestionCounts(assessments, questions);
+    const totals = withQuestionTotals(counted, questionMarks, marks);
+    bundles.push({ info, students, attendance, behaviour, bathroom, assessments: counted, marks: totals, questions, questionMarks, seating, desks, lessons });
   }
   return { bundles, behaviourCodes };
 }

@@ -48,12 +48,15 @@ export function FolderBanner() {
                 </button>
               </li>
             ) : (
-              clashes.slice(0, 6).map(({ file, clash: { what, ours, theirs } }, i) => (
-                <li key={`c${i}`}>
-                  Changed in both places — <b>{what || file}</b>
-                  {what && ` in ${file}`}: kept this computer's {ours || theirs ? `“${ours}”, not “${theirs}”` : "version"}.
-                </li>
-              ))
+              clashes.slice(0, 6).map(({ file, clash: { what, ours, theirs, keptTheirs } }, i) => {
+                const [kept, other] = keptTheirs ? [theirs, ours] : [ours, theirs];
+                return (
+                  <li key={`c${i}`}>
+                    Changed in both places — <b>{what || file}</b>
+                    {what && ` in ${file}`}: kept {keptTheirs ? "the other" : "this"} computer's {kept || other ? `“${kept}”, not “${other}”` : "version"}.
+                  </li>
+                );
+              })
             )}
             {!covered && clashes.length > 6 && <li>…and {clashes.length - 6} more changed in both places.</li>}
             {keptAside.map(({ file, reason }) => (
