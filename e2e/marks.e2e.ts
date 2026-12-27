@@ -84,6 +84,40 @@ test("marks per question: yellow while typing, grey once every question has a ma
   expect(await background(row.locator("td").nth(2))).toBe(GREY);
 });
 
+test("a question left blank counts as 0: the same percentage and level as in the markbook", async ({ page }) => {
+  const listed = page.locator("tr", { hasText: "Forces & energy test" });
+  await nav(page, "Marks");
+  await listed.getByRole("button", { name: "Enter marks" }).click();
+  await reveal(page);
+  const student = page.locator(".mark-grid tbody tr.done").first();
+  const surname = await student.locator("td.col-name").first().innerText();
+  const row = page.locator(".mark-grid tbody tr", { hasText: surname });
+  // Question 4, the biggest, is left blank for the first few students with marks.
+  for (let i = 0; i < 4; i++) await page.locator(".mark-grid tbody tr.done").first().locator("input.grid-input").nth(3).fill("");
+  const marks = await row.locator("input.grid-input").evaluateAll((els) => els.map((e) => Number((e as HTMLInputElement).value)));
+  const total = marks.reduce((a, b) => a + b, 0);
+  const percent = Math.round((total / 50) * 100);
+  const level = Math.min(Math.max(Math.floor(percent / 10) - 1, 1), 7);
+  const results = row.locator("td.col-total"); // total, %, level, rank
+  await expect(results.nth(0)).toHaveText(`${total}`);
+  await expect(results.nth(1)).toHaveText(`${percent}`);
+  await expect(results.nth(2)).toHaveText(`${level}`);
+  const classMean = await page.locator(".stat-tile", { hasText: "class mean" }).locator(".value").innerText();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(listed.getByRole("cell", { name: classMean, exact: true })).toBeVisible();
+
+  await listed.getByRole("button", { name: "View" }).click();
+  await reveal(page);
+  await expect(results.nth(1)).toHaveText(`${percent}`);
+  await expect(results.nth(2)).toHaveText(`${level}`);
+
+  await page.locator(".top-bar").getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Markbook" }).click();
+  await reveal(page);
+  const tests = await page.locator(".markbook th.col-test .test-title").allInnerTexts();
+  await expect(row.locator("td.col-test").nth(tests.indexOf("Forces & energy test"))).toHaveText(`${percent}`);
+});
+
 test("only the students scroll: the headings and average rows stay put", async ({ page }) => {
   await nav(page, "Marks");
   await page.locator("tr", { hasText: "Forces & energy test" }).getByRole("button", { name: "Enter marks" }).click();

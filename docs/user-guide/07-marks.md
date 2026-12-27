@@ -108,12 +108,15 @@ question's maximum (e.g. */6*) and topic short label under its number.
 
 - Marks can be typed with a decimal comma or point. A mark above the question's maximum is corrected to the
   maximum; a negative one to 0.
-- Leave a cell blank for a question not answered.
+- Leave a cell blank for a question not answered. It counts as 0 in the student's total and percentage, here and in
+  the markbook and reports. The question's averages and the results by topic and cognitive level leave it out: type
+  **0** to count it there as well.
 - The row you're typing in is **yellow**; a row turns **grey** once every question has a mark. The surname column
   carries the same blue-to-red position tint.
-- **Total**, **%**, **level or symbol** and **rank** fill in on the right as you type. The **Rank** column is tinted
-  green for the top student through yellow and orange to red for the lowest. Tied students share the better place:
-  two tied for first are both 1, and the next is 3.
+- **Total**, **%**, **level or symbol** and **rank** fill in on the right as you type. The percentage is out of the
+  whole test, so it goes up as you fill in the row. The **Rank** column is tinted green for the top student through
+  yellow and orange to red for the lowest. Tied students share the better place: two tied for first are both 1, and
+  the next is 3.
 - The line above the students shows the share still **left to enter**, the **class mean** so far and the **top**
   student.
 - The **Average (mark)** and **Average (%)** rows at the bottom show how each question went.

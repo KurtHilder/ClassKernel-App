@@ -9,7 +9,7 @@ import {
   markIndex,
   questionAverages,
   rankStudents,
-  studentProvisional,
+  studentTotal,
 } from "../../lib/stats";
 import { fmtDecimal, parseDecimal } from "../../lib/format";
 import { shortLabel } from "../../lib/topics";
@@ -174,17 +174,17 @@ export default function QuestionGrid({
   const rankTint = rankTints(ranks);
   const qAvg = questionAverages(questions, qm, qIdx);
   const completion = gridCompletion(studentIds, questions, qm, qIdx);
-  const provisionals = new Map(sorted.map((s) => [s.id, studentProvisional(s.id, questions, qm, qIdx)]));
+  const totals = new Map(sorted.map((s) => [s.id, studentTotal(s.id, assessment, questions, qm, qIdx)]));
   const classMean = (() => {
-    const pcts = [...provisionals.values()].filter((p) => p.answered > 0 && p.pct !== null).map((p) => p.pct as number);
+    const pcts = [...totals.values()].map((t) => t.pct).filter((p): p is number => p !== null);
     return pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null;
   })();
   const topStudent = (() => {
     let best: { name: string; pct: number } | null = null;
     for (const s of sorted) {
       if (ranks.get(s.id) === 1) {
-        const p = provisionals.get(s.id);
-        if (p?.pct != null) best = { name: studentName(s), pct: Math.round(p.pct) };
+        const t = totals.get(s.id);
+        if (t?.pct != null) best = { name: studentName(s), pct: Math.round(t.pct) };
       }
     }
     return best;
@@ -276,7 +276,7 @@ export default function QuestionGrid({
             </thead>
             <tbody>
               {sorted.map((s, r) => {
-                const p = provisionals.get(s.id)!;
+                const t = totals.get(s.id)!;
                 const rank = ranks.get(s.id);
                 // Every question has a mark: the row greys out while marking (the one being typed in is yellow, see styles.css).
                 const done = !readOnly && questions.length > 0 && questions.every((q) => markOf(s.id, q.number) != null);
@@ -320,9 +320,9 @@ export default function QuestionGrid({
                         </td>
                       );
                     })}
-                    <td className="col-total sticky-right fourth">{p.answered ? fmtDecimal(p.total) : ""}</td>
-                    <td className="col-total sticky-right third">{p.pct !== null ? `${Math.round(p.pct)}` : ""}</td>
-                    <td className="col-total sticky-right second">{p.answered ? gradeForPct(p.pct, scale) : ""}</td>
+                    <td className="col-total sticky-right fourth">{t.answered ? fmtDecimal(t.total) : ""}</td>
+                    <td className="col-total sticky-right third">{t.pct !== null ? `${Math.round(t.pct)}` : ""}</td>
+                    <td className="col-total sticky-right second">{gradeForPct(t.pct, scale)}</td>
                     {/* Tinted by rank: green for the top student to red for the lowest. */}
                     <td className="col-total sticky-right" style={rank != null ? { background: rankTint.get(s.id) } : undefined}>
                       {rank ?? ""}

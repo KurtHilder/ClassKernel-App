@@ -11,10 +11,11 @@ import {
   overallPercent,
   taskShares,
   weightedMark,
+  percentage,
   questionAverages,
   rankByScore,
   rankStudents,
-  studentProvisional,
+  studentTotal,
   symbolForPct,
   gradeForPct,
   letterForPct,
@@ -259,14 +260,15 @@ describe("per-question grid helpers", () => {
     expect(avg[1].meanMark).toBeCloseTo((10 + 18) / 2);
   });
 
-  it("studentProvisional uses only answered questions", () => {
-    expect(studentProvisional("s2", questions, qmarks)).toMatchObject({ total: 24, maxSoFar: 30, answered: 2 });
-    // s3 answered only Q1 → 5/10 = 50%.
-    const p3 = studentProvisional("s3", questions, qmarks);
-    expect(p3).toMatchObject({ total: 5, maxSoFar: 10, answered: 1 });
-    expect(p3.pct).toBeCloseTo(50);
-    // s4 answered nothing.
-    expect(studentProvisional("s4", questions, qmarks)).toMatchObject({ total: 0, maxSoFar: 0, answered: 0, pct: null });
+  it("studentTotal is out of the whole test, as in the markbook: a question left blank counts as 0", () => {
+    const test = mkAssessment("a1", 30, "2026-01-01");
+    expect(studentTotal("s2", test, questions, qmarks)).toEqual({ total: 24, pct: 80, answered: 2 });
+    // s3 has a mark for Q1 only: 5 out of 30, not out of Q1's 10.
+    const s3 = studentTotal("s3", test, questions, qmarks);
+    expect(s3).toEqual({ total: 5, pct: percentage({ mark: 5 }, test), answered: 1 });
+    expect(s3.pct).toBeCloseTo(16.67, 2);
+    // s4 has no marks.
+    expect(studentTotal("s4", test, questions, qmarks)).toEqual({ total: 0, pct: null, answered: 0 });
   });
 
   it("rankStudents ranks by total, excludes non-starters", () => {
