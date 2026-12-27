@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { moveQuestionMarks, onlyQuestion, questionTotal, withOverallMarks, withQuestionIds, withQuestionMark } from "./questionMarks";
+import { moveQuestionMarks, onlyQuestion, questionTotal, withOverallMarks, withQuestionIds, withQuestionMark, withQuestionTotals } from "./questionMarks";
 import { Assessment, AssessmentQuestion, Mark, QuestionMark } from "./types";
 
 /** One student's marks for a test's questions, 1 onwards. */
@@ -51,6 +51,40 @@ describe("onlyQuestion", () => {
     expect(onlyQuestion(test(1), [question(1, "t2"), question(1)])).toEqual(question(1));
     expect(onlyQuestion(test(1), [question(1, "t2")])).toBeNull(); // made with one overall mark: no questions
     expect(onlyQuestion(test(2), [question(1), question(2)])).toBeNull();
+  });
+});
+
+describe("withQuestionTotals", () => {
+  /** A mark for a question that was taken out on another computer. */
+  const takenOut = (studentId: string, mark: number): QuestionMark => ({ assessmentId: "t1", studentId, number: null, mark, questionId: "q-x" });
+
+  it("adds up the marks of a test marked per question, whatever the file says", () => {
+    const qm = [...paper("harry", [4, 5]), ...paper("amy", [null, 2.5]), ...paper("ben", [0, null]), takenOut("ben", 3)];
+    const next = withQuestionTotals([test(2)], qm, [total("harry", 7, "Late"), total("ben", null, "Absent")]);
+    expect(next).toEqual([total("harry", 9, "Late"), total("ben", 0, "Absent"), total("amy", 2.5)]);
+  });
+
+  it("changes nothing if they are right already", () => {
+    const marks = [total("harry", 3.3000000000000003), total("amy", null, "Absent"), total("ben", 6, "", "t2")];
+    expect(withQuestionTotals([test(3)], [...paper("harry", [1.1, 2.2]), ...paper("amy", [null, null])], marks)).toBe(marks);
+  });
+
+  it("leaves a student without question marks the total they have", () => {
+    const marks = [total("harry", 7)];
+    expect(withQuestionTotals([test(2)], paper("amy", [null, null]), marks)).toBe(marks);
+    expect(withQuestionTotals([test(2)], [takenOut("harry", 3)], marks)).toBe(marks);
+  });
+
+  it("leaves one mark per student as it was typed", () => {
+    const marks = [total("harry", 5), total("amy", 2)];
+    expect(withQuestionTotals([test(1)], [...paper("harry", [3]), ...paper("amy", [2]), ...paper("ben", [1])], marks)).toBe(marks);
+  });
+
+  it("doesn't count a question that was taken out on another computer, in any test", () => {
+    const [harry, amy] = [[...paper("harry", [4]), takenOut("harry", 3)], [takenOut("amy", 2)]];
+    for (const count of [1, 2]) {
+      expect(withQuestionTotals([test(count)], [...harry, ...amy], [total("harry", 7), total("amy", 2, "Late")])).toEqual([total("harry", 4), total("amy", null, "Late")]);
+    }
   });
 });
 

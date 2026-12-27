@@ -17,6 +17,9 @@ export interface Clash {
   what: string;
   ours: string;
   theirs: string;
+  /** The row it's in, and the columns that clash, where those are joined on their own. */
+  row?: Row;
+  columns?: string[];
 }
 
 export type MergeResult =
@@ -141,10 +144,20 @@ function mergeKeyed(rule: Extract<MergeRule, { kind: "keyed" }>, base: string | 
     const [br, or, tr] = [bi.get(k), oi.get(k), ti.get(k)];
     if (sameRow(or, br, compared)) return tr;
     if (sameRow(tr, br, compared)) return or;
-    if (!sameRow(or, tr, compared)) {
-      clashes.push({ what: rule.key.map((c) => (or ?? tr)?.[c] ?? "").join(", "), ours: describe(or, shown), theirs: describe(tr, shown) });
+    if (sameRow(or, tr, compared)) return or;
+    const what = rule.key.map((c) => (or ?? tr)?.[c] ?? "").join(", ");
+    if (!rule.separate) {
+      clashes.push({ what, ours: describe(or, shown), theirs: describe(tr, shown) });
+      return or;
     }
-    return or;
+    const row: Row = { ...(tr ?? or) };
+    for (const column of rule.separate) {
+      const [bv, ov, tv] = [br, or, tr].map((r) => norm(r?.[column]));
+      row[column] = (ov === bv ? tr : or)?.[column] ?? "";
+      if (ov !== bv && tv !== bv && ov !== tv) clashes.push({ what, ours: ov, theirs: tv, row, columns: [column] });
+    }
+    // Nothing left in any of them: the same as no row.
+    return rule.separate.some((c) => norm(row[c])) ? row : undefined;
   };
   // The data folder's order first, then rows only this computer has.
   const keys = [...ti.keys(), ...[...oi.keys()].filter((k) => !ti.has(k))];

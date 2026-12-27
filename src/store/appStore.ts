@@ -39,7 +39,7 @@ import { enterDock, enterFullscreen, restoreWindow } from "../lib/teachingWindow
 import { setTimeZone } from "../lib/time";
 import { applyRenames, describeRenames, shortenCodes } from "../lib/behaviourCodes";
 import { DEFAULT_NOTE_SECTIONS, Note, NoteKind, renameSectionInNotes } from "../lib/notes";
-import { withQuestionIds } from "../lib/questionMarks";
+import { withQuestionIds, withQuestionTotals } from "../lib/questionMarks";
 import { DASHBOARDS_ID, pluginById } from "../plugins/registry";
 import * as switcher from "../lib/toolSwitch";
 import { isUndo } from "../lib/undo";
@@ -1760,7 +1760,7 @@ async function loadClassData(dataDir: string, name: string) {
     seatingPrefs,
     lessons,
     assessments,
-    marks,
+    marks: withQuestionTotals(assessments, questionMarks, marks),
     assessmentQuestions,
     questionMarks,
     roomConfig,

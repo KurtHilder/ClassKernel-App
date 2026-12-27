@@ -267,9 +267,10 @@ describe("syncBack", () => {
     await save(REAL, 2, ["s1", 2, 3, ""], ["s2", 2, 3, "Late"]);
     await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
     await startOfflineSession(paths, REAL);
-    // Offline both get 4 for question 2; at home it is taken out.
+    // Offline both get 4 for question 2; at home it is taken out, which leaves s2 only the comment.
     await save(paths.copy, 2, ["s1", 2, 4, ""], ["s2", 2, 4, "Late"]);
     await save(REAL, 1);
+    await repo.saveMarks(REAL, CLS, [...(await repo.loadMarks(REAL, CLS)), { assessmentId: "t1", studentId: "s2", mark: null, comment: "Late" }]);
     const report = await syncBack(paths, REAL, "s1");
     expect((await repo.loadMarks(REAL, CLS)).map((m) => [m.studentId, m.mark, m.comment])).toEqual([["s3", 5, ""], ["s2", null, "Late"]]);
     // The marks typed offline aren't thrown away: they are listed, and still in the file.

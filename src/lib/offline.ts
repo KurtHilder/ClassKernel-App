@@ -23,7 +23,7 @@ import { mergeFile, Clash } from "./merge";
 
 export { isDataFile };
 import * as repo from "./repo";
-import { Mark } from "./types";
+import { settleTotals, Versions } from "./totals";
 
 export interface LocalPaths {
   root: string;
@@ -205,9 +205,9 @@ export interface SyncReport {
  * - changed on both sides: joined row by row (merge.ts).
  * Both originals of every file it touches are saved first, under
  * backups/.sync/<stamp>/ (hidden from the Restore list). Mark totals are then
- * worked out again from the joined question marks. The offline marker is
- * removed only once every file is done; if anything fails, it stays and the
- * next attempt (idempotent) carries on.
+ * put right where both changed a student's question marks (totals.ts). The
+ * offline marker is removed only once every file is done; if anything fails,
+ * it stays and the next attempt (idempotent) carries on.
  */
 export async function syncBack(paths: LocalPaths, realDir: string, stamp: string): Promise<SyncReport> {
   const fs = getFS();
@@ -219,13 +219,16 @@ export async function syncBack(paths: LocalPaths, realDir: string, stamp: string
     if (text !== null) await fs.writeAtomic(`${backupDir}/${side}/${rel}`, text, dir);
   };
   const touchedClasses = new Set<string>();
+  /** The files as they were read, before anything was joined. */
+  const before = new Map<string, Versions>();
+  const read = async (rel: string): Promise<Versions> => {
+    const [ours, base, theirs] = await Promise.all([paths.copy, paths.base, dir].map((at) => fs.readTextIfExists(`${at}/${rel}`)));
+    before.set(rel, { base, ours, theirs });
+    return { base, ours, theirs };
+  };
 
   const copyBackFile = async (rel: string) => {
-    const [ours, base, theirs] = await Promise.all([
-      fs.readTextIfExists(`${paths.copy}/${rel}`),
-      fs.readTextIfExists(`${paths.base}/${rel}`),
-      fs.readTextIfExists(`${dir}/${rel}`),
-    ]);
+    const { ours, base, theirs } = await read(rel);
     if (ours === null) return;
     const cls = rel.match(/^classes\/([^/]+)\//)?.[1];
     if (base !== null && theirs === null) {
@@ -267,7 +270,11 @@ export async function syncBack(paths: LocalPaths, realDir: string, stamp: string
   }
 
   for (const cls of touchedClasses) {
-    await recalculateTotals(dir, cls);
+    // The ones only another computer changed weren't read above, and are still as they were.
+    for (const f of ["assessment_questions.csv", "question_marks.csv", "marks.csv"].map((name) => `classes/${cls}/${name}`)) {
+      if (!before.has(f)) await read(f);
+    }
+    await settleTotals(dir, cls, before, report);
     await noteLikelyDuplicates(dir, cls, report);
   }
 
@@ -310,49 +317,6 @@ export async function noteConflictCopies(dir: string, rel: string, report: SyncR
   } catch {
     // Listing is only for the note.
   }
-}
-
-/**
- * Put right what joining a class's files one by one can leave out of step: the
- * numbers of the questions the marks are for, and the totals. A multi-question
- * test's total is the sum of its question marks; join the two and they could
- * disagree. A test marked with one overall mark keeps it as it was typed, even
- * if it has question marks from when it had more questions.
- */
-export async function recalculateTotals(dir: string, cls: string): Promise<void> {
-  const [assessments, questions, qmarks, marks] = await Promise.all([
-    repo.loadAssessments(dir, cls),
-    repo.loadAssessmentQuestions(dir, cls),
-    repo.loadQuestionMarks(dir, cls),
-    repo.loadMarks(dir, cls),
-  ]);
-  await repo.renumberQuestionMarks(dir, cls, qmarks, questions);
-  const perQuestion = new Set(questions.map((q) => q.assessmentId));
-  for (const a of assessments) if (a.questionCount <= 1) perQuestion.delete(a.id);
-  // Null for a student whose only marks are for questions that aren't in the test.
-  const totals = new Map<string, number | null>();
-  for (const m of qmarks) {
-    if (!perQuestion.has(m.assessmentId) || m.mark === null) continue;
-    const k = `${m.assessmentId}|${m.studentId}`;
-    const total = totals.get(k) ?? null;
-    totals.set(k, m.number === null ? total : (total ?? 0) + m.mark);
-  }
-  let changed = false;
-  const next: Mark[] = marks.flatMap((m) => {
-    const total = totals.get(`${m.assessmentId}|${m.studentId}`);
-    if (total === undefined || total === m.mark || (total !== null && m.mark !== null && Math.abs(m.mark - total) < 1e-9)) return [m];
-    changed = true;
-    // The row goes with the last mark, unless it still holds a comment (as in the marking grid).
-    return total === null && !m.comment ? [] : [{ ...m, mark: total }];
-  });
-  for (const [k, total] of totals) {
-    const [assessmentId, studentId] = k.split("|");
-    if (total !== null && !marks.some((m) => m.assessmentId === assessmentId && m.studentId === studentId)) {
-      next.push({ assessmentId, studentId, mark: total, comment: "" });
-      changed = true;
-    }
-  }
-  if (changed) await repo.saveMarks(dir, cls, next);
 }
 
 /** A student or test added on both computers ends up twice, under two ids; say so. */

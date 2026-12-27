@@ -78,6 +78,38 @@ describe("mergeFile — rows identified by key", () => {
     expect(rowsOf(merged(mergeFile(rel, b, o, t)).text)[0].mark).toBe("7");
   });
 
+  describe("a mark and the comment on it", () => {
+    /** Harry's row, "mark comment"; none for a removed one. Amy's is always there. */
+    const row = (text?: string) => {
+      const [mark, ...comment] = (text ?? "").split(" ");
+      const harry = { assessment_id: "t1", student_id: "harry", mark, comment: comment.join(" ") };
+      const amy = { assessment_id: "t1", student_id: "amy", mark: "2", comment: "" };
+      return stringifyCsv(text === undefined ? [amy] : [harry, amy], ["assessment_id", "student_id", "mark", "comment"]);
+    };
+    const join = (base: string | undefined, ours: string | undefined, theirs: string | undefined) => {
+      const r = merged(mergeFile("classes/10A/marks.csv", row(base), row(ours), row(theirs)));
+      const harry = rowsOf(r.text).find((x) => x.student_id === "harry");
+      return { harry: harry && `${harry.mark} ${harry.comment}`.trim(), clashes: r.clashes.map((c) => `${c.what} ${c.columns}: ${c.ours}, not ${c.theirs}`) };
+    };
+
+    it("are joined each on its own", () => {
+      expect(join("5", "5 Late", "7")).toEqual({ harry: "7 Late", clashes: [] });
+      expect(join("5", "7", "5 Late")).toEqual({ harry: "7 Late", clashes: [] });
+      expect(join(undefined, " Absent", "7")).toEqual({ harry: "7 Absent", clashes: [] });
+    });
+
+    it("clash one by one too", () => {
+      expect(join("5", "6 Late", "7")).toEqual({ harry: "6 Late", clashes: ["t1, harry mark: 6, not 7"] });
+      expect(join("5", "6 Late", "7 Absent")).toEqual({ harry: "6 Late", clashes: ["t1, harry mark: 6, not 7", "t1, harry comment: Late, not Absent"] });
+      expect(join("5", "7", "7.0 Late")).toEqual({ harry: "7 Late", clashes: [] });
+    });
+
+    it("keep the row while there is one of them, and no longer", () => {
+      expect(join("5", undefined, "5 Late").harry).toBe("Late");
+      expect(join("5 Late", "5", " Late").harry).toBeUndefined();
+    });
+  });
+
   it("ignores a report comment's 'updated' time, so an untouched comment never reverts an edit elsewhere", () => {
     const rel = "classes/10A/report_comments.csv";
     const cols = ["student_id", "comment", "updated"];
@@ -132,7 +164,7 @@ describe("mergeFile — a test's questions and their marks", () => {
   it("keeps a changed mark with its question when a question before it was taken out on the other computer", () => {
     for (const [ours, theirs] of [[withoutQ2, changedQ5], [changedQ5, withoutQ2]]) {
       const r = merged(mergeFile(QM, six, ours, theirs));
-      // Their numbers are put right once the questions are joined too (offline.ts recalculateTotals).
+      // Their numbers are put right once the questions are joined too (totals.ts).
       expect(marksOf(r.text).map((m) => m.replace(/@\d/, "")).sort()).toEqual(["1=4", "3=4", "4=6", "5=3", "6=5"]);
       expect(r.clashes).toEqual([]);
       expect(merged(mergeFile(QM, six, ours, r.text)).text).toBe(r.text);

@@ -46,6 +46,53 @@ export function onlyQuestion(a: Assessment, questions: AssessmentQuestion[]): As
 /** The same mark, or none in both: adding them up can leave a tiny difference. */
 export const sameMark = (a: number | null, b: number | null) => (a === null || b === null ? a === b : Math.abs(a - b) < 1e-9);
 
+/** What a student's question marks for a test add up to. */
+export interface MarkSum {
+  assessmentId: string;
+  studentId: string;
+  /** Those for the questions in the test, which is their total. Null for none. */
+  counted: number | null;
+  /** With those for a question that was taken out on another computer. */
+  all: number;
+}
+
+export const markKey = (m: { assessmentId: string; studentId: string }) => `${m.assessmentId}|${m.studentId}`;
+
+/** Every student's question marks added up, by test and student (markKey). */
+export function markSums(questionMarks: QuestionMark[]): Map<string, MarkSum> {
+  const sums = new Map<string, MarkSum>();
+  for (const { assessmentId, studentId, number, mark } of questionMarks) {
+    if (mark === null) continue;
+    const k = markKey({ assessmentId, studentId });
+    const { counted, all } = sums.get(k) ?? { counted: null, all: 0 };
+    sums.set(k, { assessmentId, studentId, counted: number === null ? counted : (counted ?? 0) + mark, all: all + mark });
+  }
+  return sums;
+}
+
+/**
+ * The marks, with the totals of tests marked per question as their question
+ * marks add up. marks.csv has them too, but comes from another computer as a
+ * file of its own, sooner or later than the question marks, and on screen the
+ * two must agree. A student without question marks keeps the total that's there.
+ * So does one in a test with one mark each, unless it still counts a question
+ * that was taken out on another computer.
+ */
+export function withQuestionTotals(assessments: Assessment[], questionMarks: QuestionMark[], marks: Mark[]): Mark[] {
+  const perQuestion = new Set(assessments.filter((a) => a.questionCount > 1).map((a) => a.id));
+  const sums = markSums(questionMarks);
+  const next = marks.map((m) => {
+    const sum = sums.get(markKey(m));
+    if (!sum) return m;
+    sums.delete(markKey(m));
+    const addedUp = (perQuestion.has(m.assessmentId) && sum.counted !== null) || sameMark(m.mark, sum.all);
+    return !addedUp || sameMark(m.mark, sum.counted) ? m : { ...m, mark: sum.counted };
+  });
+  const missing = [...sums.values()].filter((sum) => perQuestion.has(sum.assessmentId) && sum.counted !== null);
+  if (missing.length === 0 && next.every((m, i) => m === marks[i])) return marks;
+  return [...next, ...missing.map(({ assessmentId, studentId, counted }) => ({ assessmentId, studentId, mark: counted, comment: "" }))];
+}
+
 /**
  * The question marks of a test cut down to one question, for when it gets more:
  * an overall mark typed since the others went is that question's mark. Older

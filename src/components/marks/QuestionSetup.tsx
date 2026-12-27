@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useApp, useAppPick } from "../../store/appStore";
 import { newId } from "../../lib/id";
-import { moveQuestionMarks, withOverallMarks, withQuestionIds } from "../../lib/questionMarks";
+import { moveQuestionMarks, withOverallMarks, withQuestionIds, withQuestionTotals } from "../../lib/questionMarks";
 import { Assessment, AssessmentQuestion } from "../../lib/types";
 import { subtopicsForGrade } from "../../lib/topics";
 import Icon from "../Icon";
@@ -94,8 +94,9 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
     const now = useApp.getState();
     const entered = withOverallMarks(assessment, now.assessmentQuestions, now.questionMarks, now.marks);
     const next = moveQuestionMarks(assessment.id, moved, entered, now.marks);
+    const nextMarks = withQuestionTotals([{ ...assessment, questionCount: questions.length }], next.questionMarks, next.marks);
     void setAssessmentQuestions([...assessmentQuestions.filter((q) => q.assessmentId !== assessment.id), ...questions], next.questionMarks);
-    if (next.marks !== now.marks) void now.setMarks(next.marks);
+    if (nextMarks !== now.marks) void now.setMarks(nextMarks);
     void setAssessments(assessments.map((a) => (a.id === assessment.id ? { ...a, totalMarks: total, questionCount: questions.length } : a)));
     onStart();
   };

@@ -179,9 +179,10 @@ export async function renameClass(dataDir: string, oldName: string, newName: str
 
 // ---------- generic CSV helpers ----------
 
+const csvRows = (text: string | null) => (text === null ? [] : parseCsv(text));
+
 async function loadCsvFile(path: string): Promise<ReturnType<typeof parseCsv>> {
-  const text = await getFS().readTextIfExists(path);
-  return text === null ? [] : parseCsv(text);
+  return csvRows(await getFS().readTextIfExists(path));
 }
 
 // ---------- students ----------
@@ -750,9 +751,12 @@ export async function saveAssessments(dataDir: string, className: string, assess
 const QUESTION_COLS = ["assessment_id", "q_number", "topic", "marks", "cognitive_level", "question_id"];
 
 export async function loadAssessmentQuestions(dataDir: string, className: string): Promise<AssessmentQuestion[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "assessment_questions.csv"));
+  return parseAssessmentQuestions(await getFS().readTextIfExists(p(classDir(dataDir, className), "assessment_questions.csv")));
+}
+
+export function parseAssessmentQuestions(text: string | null): AssessmentQuestion[] {
   const seen = new Set<string>();
-  return rows
+  return csvRows(text)
     .filter((r) => r.assessment_id && r.q_number)
     .map((r) => {
       // Two questions can't share an id: in a row copied by hand it doesn't count.
@@ -797,15 +801,20 @@ export async function saveAssessmentQuestions(
 
 const QUESTION_MARK_COLS = ["assessment_id", "student_id", "q_number", "mark", "question_id"];
 
-const questionMarkRows = async (dataDir: string, className: string) =>
-  (await loadCsvFile(p(classDir(dataDir, className), "question_marks.csv"))).filter((r) => r.assessment_id && r.student_id && (r.q_number || r.question_id));
+const questionMarkRows = (text: string | null) => csvRows(text).filter((r) => r.assessment_id && r.student_id && (r.q_number || r.question_id));
+
+const questionMarksText = (dataDir: string, className: string) => getFS().readTextIfExists(p(classDir(dataDir, className), "question_marks.csv"));
 
 export async function loadQuestionMarks(dataDir: string, className: string): Promise<QuestionMark[]> {
-  const [rows, questions] = await Promise.all([questionMarkRows(dataDir, className), loadAssessmentQuestions(dataDir, className)]);
+  const [text, questions] = await Promise.all([questionMarksText(dataDir, className), loadAssessmentQuestions(dataDir, className)]);
+  return parseQuestionMarks(text, questions);
+}
+
+export function parseQuestionMarks(text: string | null, questions: AssessmentQuestion[]): QuestionMark[] {
   const withIds = questions.filter((q) => q.id);
   const testsWithIds = new Set(withIds.map((q) => q.assessmentId));
   const numberOf = new Map(withIds.map((q) => [`${q.assessmentId}|${q.id}`, q.number]));
-  return rows.map((r) => {
+  return questionMarkRows(text).map((r) => {
     const byId = r.question_id && (testsWithIds.has(r.assessment_id) || !r.q_number);
     const number = byId ? (numberOf.get(`${r.assessment_id}|${r.question_id}`) ?? null) : num(r.q_number);
     const m: QuestionMark = { assessmentId: r.assessment_id, studentId: r.student_id, number, mark: numOrNull(r.mark) };
@@ -837,30 +846,36 @@ export async function saveQuestionMarks(dataDir: string, className: string, mark
 
 /**
  * Put the numbers and ids of the question marks in the file right, if joining
- * them with another computer's left any that aren't (merge.ts).
+ * them with another computer's left any that aren't (merge.ts). Returns
+ * whether it had to.
  */
-export async function renumberQuestionMarks(dataDir: string, className: string, marks: QuestionMark[], questions: AssessmentQuestion[]): Promise<void> {
-  const rows = await questionMarkRows(dataDir, className);
+export async function renumberQuestionMarks(dataDir: string, className: string, marks: QuestionMark[], questions: AssessmentQuestion[]): Promise<boolean> {
+  const rows = questionMarkRows(await questionMarksText(dataDir, className));
   const right = numberAndId(marks, questions);
   const same = rows.length === right.length && rows.every((r, i) => (r.q_number ?? "") === right[i].q_number && (r.question_id ?? "") === right[i].question_id);
   if (!same) await saveQuestionMarks(dataDir, className, marks, questions);
+  return !same;
 }
 
 /**
- * Whether the file has marks without a number whose question is in the test:
+ * The marks the file has no number for although their question is in the test:
  * they came from another computer before the question did, and were joined
  * without it.
  */
-export async function hasMarksToNumber(dataDir: string, className: string): Promise<boolean> {
-  const [rows, marks] = await Promise.all([questionMarkRows(dataDir, className), loadQuestionMarks(dataDir, className)]);
-  return rows.some((r, i) => !r.q_number && marks[i].number !== null);
+export async function marksToNumber(dataDir: string, className: string): Promise<QuestionMark[]> {
+  const [text, marks] = await Promise.all([questionMarksText(dataDir, className), loadQuestionMarks(dataDir, className)]);
+  const rows = questionMarkRows(text);
+  return marks.filter((m, i) => m.number !== null && !rows[i].q_number);
 }
 
 const MARK_COLS = ["assessment_id", "student_id", "mark", "comment"];
 
 export async function loadMarks(dataDir: string, className: string): Promise<Mark[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "marks.csv"));
-  return rows
+  return parseMarks(await getFS().readTextIfExists(p(classDir(dataDir, className), "marks.csv")));
+}
+
+export function parseMarks(text: string | null): Mark[] {
+  return csvRows(text)
     .filter((r) => r.assessment_id && r.student_id)
     .map((r) => ({
       assessmentId: r.assessment_id,
@@ -1145,6 +1160,8 @@ export async function saveUserPrefs(dataDir: string, prefs: UserPrefs): Promise<
 // `numbered`: the rows name a question by its number, which changes when one
 // before it is taken out, and by its id, which doesn't but may be missing (see
 // loadQuestionMarks).
+// `separate`: columns of a row that are joined each on its own, as the mark on
+// one computer and its comment on the other.
 
 /** The columns that name a question: the test it's in, its number there and its id. */
 export interface NumberedColumns {
@@ -1154,7 +1171,7 @@ export interface NumberedColumns {
 }
 
 export type MergeRule =
-  | { kind: "keyed"; columns: string[]; key: string[]; ignore?: string[]; numbered?: NumberedColumns }
+  | { kind: "keyed"; columns: string[]; key: string[]; ignore?: string[]; numbered?: NumberedColumns; separate?: string[] }
   | { kind: "grouped"; columns: string[]; group: string[]; numbered?: NumberedColumns }
   | { kind: "whole" }
   | { kind: "classMd" };
@@ -1206,7 +1223,7 @@ export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   },
   {
     pattern: new RegExp(`^${CLASS}marks\\.csv$`),
-    rule: { kind: "keyed", columns: MARK_COLS, key: ["assessment_id", "student_id"] },
+    rule: { kind: "keyed", columns: MARK_COLS, key: ["assessment_id", "student_id"], separate: ["mark", "comment"] },
   },
   { pattern: new RegExp(`^${CLASS}notes\\.csv$`), rule: { kind: "grouped", columns: NOTE_COLS, group: ["id"] } },
   {

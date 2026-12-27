@@ -17,8 +17,8 @@
 
 import { diskFS, getFS } from "./fs";
 import { mergeFile } from "./merge";
-import { LocalPaths, SyncReport, changedFiles, describeError, isDataFile, noteConflictCopies, recalculateTotals, walk } from "./offline";
-import { hasMarksToNumber } from "./repo";
+import { LocalPaths, SyncReport, changedFiles, describeError, isDataFile, noteConflictCopies, walk } from "./offline";
+import { settleTotals, Versions } from "./totals";
 
 export interface SendReport extends SyncReport {
   /** Changed in both places, waiting for the next pause to be joined. */
@@ -84,7 +84,8 @@ export async function sendChanges(paths: LocalPaths, realDir: string, stamp: str
   const keep = async (side: "drive" | "this-computer", rel: string, text: string | null) => {
     if (text !== null) await disk.writeAtomic(`${backupDir}/${side}/${rel}`, text, dir);
   };
-  const joinedClasses = new Set<string>();
+  /** The files as they were read, before anything was joined or taken in. */
+  const before = new Map<string, Versions>();
 
   const sendPlain = async (rel: string, ours: string, theirs: string | null) => {
     if (theirs !== ours) await toFolder(rel, ours);
@@ -100,6 +101,7 @@ export async function sendChanges(paths: LocalPaths, realDir: string, stamp: str
       disk.readTextIfExists(`${dir}/${rel}`),
     ]);
     if (ours === null) return;
+    before.set(rel, { base, ours, theirs });
     if (theirs === base || theirs === ours || (base === null && theirs === null)) {
       await sendPlain(rel, ours, theirs);
       return;
@@ -137,7 +139,6 @@ export async function sendChanges(paths: LocalPaths, realDir: string, stamp: str
     report.localChanged = true;
     report.joined.push(rel);
     for (const clash of result.clashes) report.clashes.push({ file: rel, clash });
-    if (cls) joinedClasses.add(cls);
     await noteConflictCopies(dir, rel, report);
   };
 
@@ -169,6 +170,7 @@ export async function sendChanges(paths: LocalPaths, realDir: string, stamp: str
       async (rel) => {
         const [theirs, base] = await Promise.all([disk.readTextIfExists(`${dir}/${rel}`), fs.readTextIfExists(baseFile(rel))]);
         if (theirs === null || theirs === base) return;
+        before.set(rel, { base, ours: base, theirs });
         await fs.writeAtomic(copyFile(rel), theirs);
         await fs.writeAtomic(baseFile(rel), theirs);
         report.pulled.push(rel);
@@ -187,29 +189,24 @@ export async function sendChanges(paths: LocalPaths, realDir: string, stamp: str
       report.pulled.push(rel);
       report.localChanged = true;
     }
-  }
 
-  // Marks that were joined before their question had arrived were left out of
-  // the totals: once it's here, theirs are worked out again as well.
-  for (const rel of report.pulled) {
-    const cls = rel.match(/^classes\/([^/]+)\/(assessment_questions|question_marks)\.csv$/)?.[1];
-    if (cls && (await hasMarksToNumber(dir, cls))) joinedClasses.add(cls);
-  }
-
-  // A joined set of question marks can disagree with the totals: work them out
-  // again here, and send the result straight away.
-  for (const cls of joinedClasses) await recalculateTotals(dir, cls);
-  if (joinedClasses.size > 0) {
-    await fs.flush();
-    const totals = (await changedFiles(paths)).filter((rel) => !report.failed.some((f) => f.file === rel));
-    await eachFile(totals, async (rel) => {
-      const [ours, base, theirs] = await Promise.all([
-        fs.readTextIfExists(`${paths.copy}/${rel}`),
-        fs.readTextIfExists(baseFile(rel)),
-        disk.readTextIfExists(`${dir}/${rel}`),
-      ]);
-      if (ours !== null && (theirs === base || theirs === ours)) await sendPlain(rel, ours, theirs);
-    });
+    // Joined question marks can disagree with the totals: those are put right
+    // here, and the result is sent straight away.
+    const classes = new Set([...before.keys()].flatMap((rel) => rel.match(/^classes\/([^/]+)\//)?.[1] ?? []));
+    let settled = false;
+    for (const cls of classes) if (await settleTotals(dir, cls, before, report)) settled = true;
+    if (settled) {
+      await fs.flush();
+      const totals = (await changedFiles(paths)).filter((rel) => !report.failed.some((f) => f.file === rel));
+      await eachFile(totals, async (rel) => {
+        const [ours, base, theirs] = await Promise.all([
+          fs.readTextIfExists(`${paths.copy}/${rel}`),
+          fs.readTextIfExists(baseFile(rel)),
+          disk.readTextIfExists(`${dir}/${rel}`),
+        ]);
+        if (ours !== null && (theirs === base || theirs === ours)) await sendPlain(rel, ours, theirs);
+      });
+    }
   }
   return report;
 }

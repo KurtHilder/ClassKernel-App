@@ -258,7 +258,7 @@ One row per student per ended lesson; the seating insights are worked out from i
 | Column | Meaning |
 | --- | --- |
 | `assessment_id`, `student_id` | |
-| `mark` | Total mark (empty = not written). For per-question tests, the sum of the question marks. |
+| `mark` | Total mark (empty = not written). For per-question tests, the sum of the question marks. The app shows that sum even if another number is here, as this file can come from another computer before `question_marks.csv` does; the next mark or comment typed in the class puts it right. |
 | `comment` | Optional comment from mark entry. |
 
 ### `question_marks.csv`
@@ -309,4 +309,4 @@ Kept in the app's own folder on each computer (`%LOCALAPPDATA%\com.classkernel.a
 | `state.json` | The data folder in use. |
 
 How each file is joined when both copies changed it (row by row, by plan or assessment, or as a whole file) is set in
-`FILE_RULES` in `src/lib/repo.ts`.
+`FILE_RULES` in `src/lib/repo.ts`. In `marks.csv` a row's mark and its comment are joined each on its own.
