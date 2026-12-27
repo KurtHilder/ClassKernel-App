@@ -15,6 +15,7 @@
 //     at a pause it is kept aside in the backups, as when copying back.
 // At a pause it also takes in files changed only in the data folder.
 
+import { nameClashes } from "./clashes";
 import { diskFS, getFS } from "./fs";
 import { mergeFile } from "./merge";
 import { LocalPaths, SyncReport, changedFiles, describeError, isDataFile, noteConflictCopies, walk } from "./offline";
@@ -207,6 +208,7 @@ export async function sendChanges(paths: LocalPaths, realDir: string, stamp: str
         if (ours !== null && (theirs === base || theirs === ours)) await sendPlain(rel, ours, theirs);
       });
     }
+    await nameClashes(dir, before, report);
   }
   return report;
 }

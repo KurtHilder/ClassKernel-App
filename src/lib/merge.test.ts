@@ -174,7 +174,7 @@ describe("mergeFile — a test's questions and their marks", () => {
   it("reports a mark changed for a question this computer took out", () => {
     const r = merged(mergeFile(QM, six, withoutQ2, six.replace("harry,2,4,2", "harry,2,1,2")));
     expect(marksOf(r.text)).not.toContain("2@2=1");
-    expect(r.clashes).toEqual([{ what: "t1, harry, 2", ours: "(removed)", theirs: "t1, harry, 2, 1" }]);
+    expect(r.clashes).toMatchObject([{ what: "t1, harry, 2", ours: "(removed)", theirs: "1" }]);
   });
 
   it("doesn't mix up the marks of questions added on both computers", () => {

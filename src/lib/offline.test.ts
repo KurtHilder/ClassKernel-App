@@ -274,7 +274,10 @@ describe("syncBack", () => {
     const report = await syncBack(paths, REAL, "s1");
     expect((await repo.loadMarks(REAL, CLS)).map((m) => [m.studentId, m.mark, m.comment])).toEqual([["s3", 5, ""], ["s2", null, "Late"]]);
     // The marks typed offline aren't thrown away: they are listed, and still in the file.
-    expect(report.clashes.filter((c) => c.file.endsWith("question_marks.csv")).map((c) => c.clash.ours)).toEqual(["t1, s1, 2, 4", "t1, s2, 2, 4"]);
+    expect(report.clashes.filter((c) => c.file.endsWith("question_marks.csv")).map((c) => [c.clash.what, c.clash.ours])).toEqual([
+      ["s1, t1, question 2 (taken out)", "4"],
+      ["s2, t1, question 2 (taken out)", "4"],
+    ]);
     expect((await repo.loadQuestionMarks(REAL, CLS)).filter((m) => m.number === null).map((m) => [m.studentId, m.mark, m.questionId])).toEqual([["s1", 4, "2"], ["s2", 4, "2"]]);
   });
 

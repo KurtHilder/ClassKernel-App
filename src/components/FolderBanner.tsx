@@ -9,15 +9,23 @@ const when = (iso: string) => (iso ? dateTimeInZone(iso) : "");
  * Above every page after a copy-back or send that needs a look: changes made
  * in both places, files kept aside. Stays until dismissed. (Working from this
  * computer's copy, or the folder being out of reach, is only the small chip
- * in the top bar: see SendStatus.)
+ * in the top bar: see SendStatus.) With privacy mode on, students' names and
+ * marks are covered here as on the pages (PrivacyGate).
  */
 export function FolderBanner() {
-  const { syncReport, dismissSyncReport } = useAppPick("syncReport", "dismissSyncReport");
+  const { syncReport, dismissSyncReport, userPrefs, sensitiveRevealed, revealSensitive } = useAppPick(
+    "syncReport",
+    "dismissSyncReport",
+    "userPrefs",
+    "sensitiveRevealed",
+    "revealSensitive",
+  );
 
   if (!syncReport) return null;
   const { copied, joined, clashes, keptAside, notes, backupDir } = syncReport;
   const changed = copied.length + joined.length;
   const needsALook = clashes.length > 0 || keptAside.length > 0 || notes.length > 0;
+  const covered = userPrefs.privacyMode && !sensitiveRevealed && clashes.some(({ clash }) => clash.student);
   return (
     <div className={`folder-banner ${needsALook ? "attention" : "done"}`} role="status">
       <Icon name={needsALook ? "info" : "check"} size={20} />
@@ -32,13 +40,22 @@ export function FolderBanner() {
         )}
         {needsALook && (
           <ul className="sync-notes">
-            {clashes.slice(0, 6).map(({ file, clash }, i) => (
-              <li key={`c${i}`}>
-                Changed in both places — <b>{clash.what}</b> in {file}: kept this computer's “{clash.ours}”, not “
-                {clash.theirs}”.
+            {covered ? (
+              <li>
+                Changed in both places — <b>{plural(clashes.length, "record")}</b>: kept this computer's version.{" "}
+                <button className="small" onClick={revealSensitive}>
+                  Show student details
+                </button>
               </li>
-            ))}
-            {clashes.length > 6 && <li>…and {clashes.length - 6} more changed in both places.</li>}
+            ) : (
+              clashes.slice(0, 6).map(({ file, clash: { what, ours, theirs } }, i) => (
+                <li key={`c${i}`}>
+                  Changed in both places — <b>{what || file}</b>
+                  {what && ` in ${file}`}: kept this computer's {ours || theirs ? `“${ours}”, not “${theirs}”` : "version"}.
+                </li>
+              ))
+            )}
+            {!covered && clashes.length > 6 && <li>…and {clashes.length - 6} more changed in both places.</li>}
             {keptAside.map(({ file, reason }) => (
               <li key={file}>
                 Not copied: {file}, because {reason}.

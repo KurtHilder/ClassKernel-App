@@ -17,6 +17,7 @@
 // The changed files are simply those that differ between local-copy/ and
 // offline-base/, so nothing has to be tracked per save.
 
+import { nameClashes } from "./clashes";
 import { diskFS, getFS } from "./fs";
 import { isDataFile } from "./dataFiles";
 import { mergeFile, Clash } from "./merge";
@@ -270,13 +271,14 @@ export async function syncBack(paths: LocalPaths, realDir: string, stamp: string
   }
 
   for (const cls of touchedClasses) {
-    // The ones only another computer changed weren't read above, and are still as they were.
-    for (const f of ["assessment_questions.csv", "question_marks.csv", "marks.csv"].map((name) => `classes/${cls}/${name}`)) {
+    // The ones only another computer changed weren't read above, and are still as they were. The last two have the names.
+    for (const f of ["assessment_questions", "question_marks", "marks", "students", "assessments"].map((name) => `classes/${cls}/${name}.csv`)) {
       if (!before.has(f)) await read(f);
     }
     await settleTotals(dir, cls, before, report);
     await noteLikelyDuplicates(dir, cls, report);
   }
+  await nameClashes(dir, before, report);
 
   // Not done until every file is: the marker stays, and the next attempt carries on.
   if (report.failed.length > 0) throw new CopyBackIncomplete(report);

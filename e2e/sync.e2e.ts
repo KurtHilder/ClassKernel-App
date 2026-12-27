@@ -29,6 +29,13 @@ async function changeOnDrive(page: Page, rel: string, column: number, value: num
   await page.evaluate(([r, text]) => window.__ckDemo!.editOnDrive(r, text), [rel, rows.map((c) => c.join(",")).join("\r\n")]);
 }
 
+/** The student in a row of the marks table: their name, and their id in the files. */
+async function studentIn(page: Page, row: Locator) {
+  const [lastName, firstName] = await row.locator("td.col-name").allInnerTexts();
+  const students = await cellsOnDrive(page, `classes/${CLASS}/students.csv`);
+  return { id: students.find((c) => c[1] === firstName && c[2] === lastName)![0], name: `${firstName} ${lastName}` };
+}
+
 /** Mark the first student on the register absent, today. */
 async function markFirstAbsent(page: Page) {
   await nav(page, "Attendance");
@@ -185,7 +192,7 @@ test("a question taken out here doesn't lose or move a mark changed on another c
   // A student with a mark for every question.
   const row = page.locator(".mark-grid tbody tr.done").first();
   const marks = () => row.locator("input.grid-input").evaluateAll((els) => els.map((e) => Number((e as HTMLInputElement).value)));
-  const [lastName, firstName] = await row.locator("td.col-name").allInnerTexts();
+  const { id: student } = await studentIn(page, row);
   const before = await marks();
 
   // Question 2 is taken out here, and not sent yet.
@@ -196,7 +203,6 @@ test("a question taken out here doesn't lose or move a mark changed on another c
   await expect(row).toBeVisible();
 
   // Meanwhile another computer, where it is still there, changes the student's mark for question 5.
-  const student = (await cellsOnDrive(page, `classes/${CLASS}/students.csv`)).find((c) => c[1] === firstName && c[2] === lastName)![0];
   const changed = before[4] === 3 ? 2 : 3;
   const test = (await cellsOnDrive(page, QUESTIONS))[1][0];
   const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
@@ -224,8 +230,7 @@ test("a total that comes from another computer before its marks isn't put back t
   const marked = page.locator(".mark-grid tbody tr.done");
   const [theirs, ours] = [marked.nth(0), marked.nth(1)];
   const total = (row: Locator) => row.locator("td.col-total").first();
-  const [lastName, firstName] = await theirs.locator("td.col-name").allInnerTexts();
-  const student = (await cellsOnDrive(page, `classes/${CLASS}/students.csv`)).find((c) => c[1] === firstName && c[2] === lastName)![0];
+  const { id: student } = await studentIn(page, theirs);
   const isTheirs = (c: string[]) => c[0] === test && c[1] === student;
   const onFile = async () => (await cellsOnDrive(page, MARKS)).find(isTheirs)![2];
 
@@ -256,9 +261,8 @@ test("an old total isn't taken for the mark of the one question left in a test",
   await enterMarks(page);
   const test = (await cellsOnDrive(page, QUESTIONS))[1][0];
   const row = page.locator(".mark-grid tbody tr.done").first();
-  const [lastName, firstName] = await row.locator("td.col-name").allInnerTexts();
   const mark = await row.locator("input.grid-input").first().inputValue();
-  const student = (await cellsOnDrive(page, `classes/${CLASS}/students.csv`)).find((c) => c[1] === firstName && c[2] === lastName)![0];
+  const { id: student, name } = await studentIn(page, row);
   const isTheirs = (c: string[]) => c[0] === test && c[1] === student;
   await cutToOneQuestion(page);
   await chip(page).click();
@@ -267,7 +271,7 @@ test("an old total isn't taken for the mark of the one question left in a test",
   // Google Drive kept another computer's marks.csv, from before the others were taken out, and this one's other files.
   await changeOnDrive(page, MARKS, 2, 25, isTheirs);
   await chip(page).click();
-  const input = page.getByRole("textbox", { name: `Mark for ${firstName} ${lastName}` });
+  const input = page.getByRole("textbox", { name: `Mark for ${name}` });
   await expect(async () => {
     await nav(page, "Home");
     await enterMarks(page);
@@ -277,9 +281,63 @@ test("an old total isn't taken for the mark of the one question left in a test",
   await page.getByRole("button", { name: "Add question" }).click();
   await page.locator("table.data tbody tr").last().locator('input[type="number"]').fill("5");
   await page.getByRole("button", { name: "Start marking" }).click();
-  await expect(page.getByRole("textbox", { name: `Q1 for ${firstName} ${lastName}` })).toHaveValue(mark);
+  await expect(page.getByRole("textbox", { name: `Q1 for ${name}` })).toHaveValue(mark);
   await chip(page).click();
   await expect.poll(async () => (await cellsOnDrive(page, MARKS)).find(isTheirs)![2]).toBe(mark);
+});
+
+test("a mark changed on both computers is listed by name, covered while the class may see the screen", async ({ page }) => {
+  await launch(page, 60);
+  await enterMarks(page);
+  const test = (await cellsOnDrive(page, QUESTIONS))[1][0];
+  const row = page.locator(".mark-grid tbody tr.done").first();
+  const { id: student, name } = await studentIn(page, row);
+  await row.locator("input.grid-input").nth(1).fill("1,5");
+  await changeOnDrive(page, QUESTION_MARKS, 3, 2.5, (c) => c[0] === test && c[1] === student && c[2] === "2");
+  await nav(page, "Home");
+  await chip(page).click();
+
+  const banner = page.locator(".folder-banner");
+  const show = banner.getByRole("button", { name: "Show student details" });
+  await expect(banner).toContainText("Changed in both places — 1 record: kept this computer's version.");
+  await expect(banner).not.toContainText(name);
+  await show.click();
+  const line = `Changed in both places — ${name}, Forces & energy test, question 2 in ${QUESTION_MARKS}: kept this computer's “1,5”, not “2,5”.`;
+  await expect(banner.locator("li")).toHaveText([line]);
+
+  // Covered again on the next page, as the pages are, and never with privacy mode off.
+  await settingsTab(page, "General");
+  await expect(show).toBeVisible();
+  await expect(banner).not.toContainText(name);
+  await page.getByRole("checkbox", { name: /^Privacy mode/ }).uncheck();
+  await expect(banner.locator("li")).toHaveText([line]);
+  await banner.getByRole("button", { name: "Dismiss" }).click();
+  await expect(banner).toHaveCount(0);
+});
+
+test("settings changed on both computers are listed at once: they aren't about a student", async ({ page }) => {
+  await launch(page, 60);
+  const change = async (names: string) => {
+    await settingsTab(page, "General");
+    await page.getByLabel("Seat names on the class-facing seating plan:").selectOption(names);
+    await settingsTab(page, "Assessments");
+    await page.getByRole("button", { name: "Level", exact: true }).click();
+  };
+  await change("firstInitial");
+  await chip(page).click();
+  await expect.poll(() => onDrive(page, "settings.csv")).toContain("seat_name_style,firstInitial");
+  const [settings, levels] = await Promise.all(["settings.csv", "cognitive_levels.csv"].map((rel) => onDrive(page, rel)));
+
+  await change("first");
+  await page.evaluate(
+    ([names, more]) => Promise.all([window.__ckDemo!.editOnDrive("settings.csv", names), window.__ckDemo!.editOnDrive("cognitive_levels.csv", more)]),
+    [settings!.replace("seat_name_style,firstInitial", "seat_name_style,full"), `${levels}X,Theirs\r\n`],
+  );
+  await chip(page).click();
+  await expect(page.locator(".folder-banner li")).toHaveText([
+    "Changed in both places — cognitive_levels.csv: kept this computer's version.",
+    "Changed in both places — seat_name_style in settings.csv: kept this computer's “first”, not “full”.",
+  ]);
 });
 
 test("End lesson is a natural pause: what it saved is sent at once", async ({ page }) => {

@@ -8,18 +8,23 @@
 
 import Papa from "papaparse";
 import { stringifyCsv } from "./csv";
+import { fmtDecimal } from "./format";
 import { MergeRule, NumberedColumns, mergeRuleFor, parseClassMd, serializeClassMd } from "./repo";
+import { dateTimeInZone } from "./time";
 import type { ClassInfo } from "./types";
 
 /** Something both sides changed differently; this computer's version was kept. */
 export interface Clash {
-  /** e.g. "attendance 2026-03-10, s-abc" or "the whole file". */
+  /** The row's key, e.g. "2026-03-10, s-abc", which clashes.ts puts in words; "" for a whole file. */
   what: string;
+  /** What each side has; both "" when there's no more to say than that they differ. */
   ours: string;
   theirs: string;
-  /** The row it's in, and the columns that clash, where those are joined on their own. */
+  /** In a file with rows: the row, and the columns that differ if it has more than one value. */
   row?: Row;
   columns?: string[];
+  /** It's about one student (clashes.ts). */
+  student?: boolean;
 }
 
 export type MergeResult =
@@ -121,8 +126,15 @@ function outputColumns(ruleColumns: string[], o: Table, t: Table): string[] {
   return out;
 }
 
+/** A value as the app shows it: a mark with a decimal comma, a time in the teacher's zone. */
+export function inWords(value: string): string {
+  if (/^-?\d+\.\d+$/.test(value)) return fmtDecimal(Number(value));
+  return /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(value) ? dateTimeInZone(value) : value;
+}
+
 function describe(row: Row | undefined, columns: string[]): string {
-  return row === undefined ? "(removed)" : columns.map((c) => row[c] ?? "").join(", ");
+  if (row === undefined) return "(removed)";
+  return columns.map((c) => inWords(row[c] ?? "")).filter(Boolean).join(", ") || "(none)";
 }
 
 function mergeKeyed(rule: Extract<MergeRule, { kind: "keyed" }>, base: string | null, ours: string, theirs: string): MergeResult {
@@ -134,27 +146,33 @@ function mergeKeyed(rule: Extract<MergeRule, { kind: "keyed" }>, base: string | 
   const byId = numbered ? matchedById(numbered, [b, o, t]) : () => false;
   const key = (row: Row) =>
     keyOf(numbered && byId(row) ? { ...row, [numbered.number]: `id ${norm(row[numbered.id])}` } : row, rule.key);
-  const shown = rule.columns.filter((c) => !rule.ignore?.includes(c) && c !== numbered?.id);
-  // A question that moved up, or was given its id, hasn't changed its mark.
-  const compared = shown.filter((c) => c !== numbered?.number);
+  // The row's values. A question that moved up, or was given its id, hasn't changed its mark.
+  const values = rule.columns.filter((c) => !rule.key.includes(c) && !rule.ignore?.includes(c) && c !== numbered?.id);
   const [bi, oi, ti] = [b, o, t].map((x) => index(x.rows, key));
   const clashes: Clash[] = [];
   const out: Row[] = [];
   const decide = (k: string): Row | undefined => {
     const [br, or, tr] = [bi.get(k), oi.get(k), ti.get(k)];
-    if (sameRow(or, br, compared)) return tr;
-    if (sameRow(tr, br, compared)) return or;
-    if (sameRow(or, tr, compared)) return or;
-    const what = rule.key.map((c) => (or ?? tr)?.[c] ?? "").join(", ");
+    if (sameRow(or, br, values)) return tr;
+    if (sameRow(tr, br, values)) return or;
+    if (sameRow(or, tr, values)) return or;
+    const row: Row = { ...(tr ?? or) };
+    const clash = (columns: string[]) =>
+      clashes.push({
+        what: rule.key.map((c) => row[c] ?? "").join(", "),
+        ours: describe(or, columns),
+        theirs: describe(tr, columns),
+        row,
+        columns: values.length > 1 ? columns : undefined,
+      });
     if (!rule.separate) {
-      clashes.push({ what, ours: describe(or, shown), theirs: describe(tr, shown) });
+      clash(values.filter((c) => norm(or?.[c]) !== norm(tr?.[c])));
       return or;
     }
-    const row: Row = { ...(tr ?? or) };
     for (const column of rule.separate) {
       const [bv, ov, tv] = [br, or, tr].map((r) => norm(r?.[column]));
       row[column] = (ov === bv ? tr : or)?.[column] ?? "";
-      if (ov !== bv && tv !== bv && ov !== tv) clashes.push({ what, ours: ov, theirs: tv, row, columns: [column] });
+      if (ov !== bv && tv !== bv && ov !== tv) clash([column]);
     }
     // Nothing left in any of them: the same as no row.
     return rule.separate.some((c) => norm(row[c])) ? row : undefined;
@@ -185,6 +203,10 @@ function mergeGrouped(rule: Extract<MergeRule, { kind: "grouped" }>, base: strin
   const value = (r: Row, c: string) => norm(r[c]) || (c === rule.numbered?.id ? norm(r[rule.numbered.number]) : "");
   const sig = (rows: Row[] | undefined) =>
     rows === undefined ? undefined : JSON.stringify(rows.map((r) => rule.columns.map((c) => value(r, c))));
+  const size = (rows: Row[] | undefined) => {
+    if (rows === undefined) return "(removed)";
+    return rule.each ? `${rows.length} ${rule.each}${rows.length === 1 ? "" : "s"}` : "changed";
+  };
   const [bg, og, tg] = [b, o, t].map(groups);
   const clashes: Clash[] = [];
   const out: Row[] = [];
@@ -197,12 +219,9 @@ function mergeGrouped(rule: Extract<MergeRule, { kind: "grouped" }>, base: strin
     else {
       rows = og.get(k);
       if (os !== ts) {
-        const first = (og.get(k) ?? tg.get(k))?.[0];
-        clashes.push({
-          what: rule.group.map((c) => first?.[c] ?? "").join(", "),
-          ours: og.has(k) ? `${og.get(k)!.length} rows` : "(removed)",
-          theirs: tg.has(k) ? `${tg.get(k)!.length} rows` : "(removed)",
-        });
+        const [row] = (og.get(k) ?? tg.get(k))!;
+        const [ours, theirs] = [og, tg].map((side) => size(side.get(k)));
+        clashes.push({ what: rule.group.map((c) => row[c] ?? "").join(", "), ...(ours === theirs ? { ours: "", theirs: "" } : { ours, theirs }), row });
       }
     }
     if (rows) out.push(...rows);
@@ -216,7 +235,7 @@ const sameText = (a: string | null, b: string | null) =>
 function mergeWhole(base: string | null, ours: string, theirs: string): MergeResult {
   if (sameText(ours, base) || sameText(ours, theirs)) return { status: "merged", text: theirs, clashes: [] };
   if (sameText(theirs, base)) return { status: "merged", text: ours, clashes: [] };
-  return { status: "merged", text: ours, clashes: [{ what: "the whole file", ours: "this computer's version", theirs: "the data folder's version" }] };
+  return { status: "merged", text: ours, clashes: [{ what: "", ours: "", theirs: "" }] };
 }
 
 const CLASS_FIELDS: Array<keyof ClassInfo> = ["year", "subject", "room", "archived", "color", "notes"];

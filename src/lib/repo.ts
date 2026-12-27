@@ -1162,6 +1162,7 @@ export async function saveUserPrefs(dataDir: string, prefs: UserPrefs): Promise<
 // loadQuestionMarks).
 // `separate`: columns of a row that are joined each on its own, as the mark on
 // one computer and its comment on the other.
+// `each`: what a row of a group is, to say how many there are.
 
 /** The columns that name a question: the test it's in, its number there and its id. */
 export interface NumberedColumns {
@@ -1172,7 +1173,7 @@ export interface NumberedColumns {
 
 export type MergeRule =
   | { kind: "keyed"; columns: string[]; key: string[]; ignore?: string[]; numbered?: NumberedColumns; separate?: string[] }
-  | { kind: "grouped"; columns: string[]; group: string[]; numbered?: NumberedColumns }
+  | { kind: "grouped"; columns: string[]; group: string[]; each?: string; numbered?: NumberedColumns }
   | { kind: "whole" }
   | { kind: "classMd" };
 
@@ -1203,7 +1204,7 @@ export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   },
   { pattern: new RegExp(`^${CLASS}desks\\.csv$`), rule: { kind: "whole" } },
   { pattern: new RegExp(`^${CLASS}room\\.csv$`), rule: { kind: "whole" } },
-  { pattern: new RegExp(`^${CLASS}seating\\.csv$`), rule: { kind: "grouped", columns: SEATING_COLS, group: ["plan_name"] } },
+  { pattern: new RegExp(`^${CLASS}seating\\.csv$`), rule: { kind: "grouped", columns: SEATING_COLS, group: ["plan_name"], each: "student" } },
   { pattern: new RegExp(`^${CLASS}seating_prefs\\.csv$`), rule: { kind: "whole" } },
   {
     pattern: new RegExp(`^${CLASS}lessons\\.csv$`),
@@ -1215,7 +1216,7 @@ export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   },
   {
     pattern: new RegExp(`^${CLASS}assessment_questions\\.csv$`),
-    rule: { kind: "grouped", columns: QUESTION_COLS, group: ["assessment_id"], numbered: QUESTION },
+    rule: { kind: "grouped", columns: QUESTION_COLS, group: ["assessment_id"], each: "question", numbered: QUESTION },
   },
   {
     pattern: new RegExp(`^${CLASS}question_marks\\.csv$`),

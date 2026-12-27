@@ -142,7 +142,9 @@ launch. A short message says when it's done:
   row**: every register entry, mark, behaviour and comment from both is kept. A mark stays with its question, even if
   you took a question out of the test on one computer while marking on the other, and each total is what the joined
   marks add up to. Only where both changed the very same thing (the same boy's mark for the same question) does this
-  computer's version win. Then a summary stays at the top of the screen, listing each one, until you dismiss it.
+  computer's version win. Then a summary stays at the top of the screen until you dismiss it, listing each one: whose
+  mark it is, for which test and question, and both values. With privacy mode on, press **Show student details** to see
+  the list.
   Seating plans, room layouts and the behaviour buttons are joined as whole units, so a plan never mixes two
   arrangements.
 - Both original versions of every file it touched are kept in `backups/.sync/<date and time>/` (`drive/` and
