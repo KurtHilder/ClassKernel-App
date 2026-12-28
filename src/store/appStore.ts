@@ -697,12 +697,9 @@ export const useApp = create<AppState>((set, get) => {
     const previous = get().currentClass;
     set({ noteSections });
     set({ dataDir: path, classes, behaviourCodes: codes, layoutTemplates, topics, cognitiveLevels, userPrefs, timerPresets, currentClass: null, ...closeSwitchedOff(get(), userPrefs) });
-    if (kind === "data") set({ folderStatus: waiting ? batchedStart(path, true) : null });
+    if (waiting) workBatched(path, true);
+    else if (kind === "data") set({ folderStatus: null });
     else if (realDir) set({ folderStatus: { kind: "copy", realDir, since: nowIso(), copyRefreshedAt: "", back: false } });
-    if (waiting) {
-      unsent = true;
-      watchSaves(true);
-    }
     const active = classes.filter((c) => !c.archived);
     const reopen = keepClass && previous && classes.some((c) => c.name === previous) ? previous : active[0]?.name;
     // Opening a class while sending in batches is a pause: what's waiting goes now.
@@ -1482,6 +1479,8 @@ let unsent = false;
  * Until it's back, the chip says so quietly; once it is, they're told that too.
  */
 let toldAway = false;
+/** Since when the data folder hasn't shown a class or a file that it held (batchSync.ts), as long as it's been in reach. */
+const missing = new Map<string, number>();
 let sendChain: Promise<unknown> = Promise.resolve();
 
 function batchedStatus() {
@@ -1530,15 +1529,19 @@ async function startBatching(realDir: string): Promise<void> {
   const paths = await localPaths();
   await getFS().flush();
   await startOfflineSession(paths, realDir);
-  unsent = false;
-  watchSaves(true);
   setFolder(realDir, null, paths.copy);
-  useApp.setState({ folderStatus: batchedStart(realDir, false) });
+  workBatched(realDir, false);
   armSendTimer();
 }
 
-function batchedStart(realDir: string, pending: boolean): FolderStatus {
-  return { kind: "batched", realDir, lastSent: null, pending, driveAway: false, sending: false, failed: [], lastError: null };
+/** What's saved in this computer's copy is sent from now on. `pending`: it has changes already. */
+function workBatched(realDir: string, pending: boolean): void {
+  unsent = pending;
+  missing.clear();
+  watchSaves(true);
+  useApp.setState({
+    folderStatus: { kind: "batched", realDir, lastSent: null, pending, driveAway: false, sending: false, failed: [], lastError: null },
+  });
 }
 
 /**
@@ -1556,7 +1559,8 @@ function send(atPause: boolean): Promise<boolean> {
     try {
       if (!(await isReady(s.realDir))) throw new FolderAway(`${s.realDir} can't be read just now`);
       const paths = await localPaths();
-      const report = await sendChanges(paths, s.realDir, backupStamp(), atPause, reloadFromCopy);
+      const { currentClass } = useApp.getState();
+      const report = await sendChanges(paths, s.realDir, backupStamp(), atPause, reloadFromCopy, missing);
       showSyncReport(report);
       unsent = false;
       const changed = await changedFiles(paths);
@@ -1576,11 +1580,14 @@ function send(atPause: boolean): Promise<boolean> {
         toldAway = false;
         useApp.getState().showToast("Your data folder is back — this computer's changes are in it");
       }
+      const { classes, showToast } = useApp.getState();
+      if (currentClass && !classes.some((c) => c.name === currentClass)) showToast(`The class ${currentClass} was renamed or removed on another computer`);
       return !pending;
     } catch (e) {
       console.warn("Couldn't send changes to the data folder", e);
       if (e instanceof FolderAway && e.report) showSyncReport(e.report);
       unsent = true;
+      missing.clear();
       patchBatched({ sending: false, driveAway: true, pending: true, lastError: describeError(e) });
       if (!toldAway) {
         toldAway = true;
@@ -1631,7 +1638,9 @@ let reloads = 0;
  * Read again what a send changed here: the whole-folder lists, and the open
  * class, keeping the screen as it is. What is typed or tapped while that's
  * being read is saved too, so then it's read once more, rather than put back
- * to how it was.
+ * to how it was. If the class has gone (renamed or removed on another
+ * computer), the first one opens instead: saving something in it from here
+ * would make its folder again.
  */
 async function reloadFromCopy(): Promise<void> {
   reloads++;
@@ -1639,9 +1648,17 @@ async function reloadFromCopy(): Promise<void> {
     const before = useApp.getState();
     const { dataDir, currentClass } = before;
     if (!dataDir) return;
-    const data = { currentClass, ...(await loadAppWide(dataDir)), ...(currentClass ? await loadClassData(dataDir, currentClass) : {}) };
+    const lists = await loadAppWide(dataDir);
+    const isGone = currentClass !== null && !lists.classes.some((c) => c.name === currentClass);
+    const data = { currentClass, ...lists, ...(currentClass && !isGone ? await loadClassData(dataDir, currentClass) : {}) };
     const now = useApp.getState();
-    if ((Object.keys(data) as Array<keyof typeof data>).every((k) => now[k] === before[k])) return useApp.setState(data);
+    if ((Object.keys(data) as Array<keyof typeof data>).some((k) => now[k] !== before[k])) continue;
+    useApp.setState(data);
+    if (!isGone) return;
+    const next = data.classes.find((c) => !c.archived);
+    if (next) await useApp.getState().openClass(next.name);
+    else useApp.setState({ currentClass: null });
+    return;
   }
 }
 

@@ -195,7 +195,7 @@ function chipLook(st: FolderStatus | null, now: number): ChipLook | null {
   }
   if (pending) {
     const left = failed.length
-      ? `\n\n${plural(failed.length, "file")} couldn't be sent last time — is it open in another program (Excel, say)? It's tried again with the next send.\n` +
+      ? `\n\n${plural(failed.length, "file")} couldn't be sent last time. That's tried again with the next send; if it goes on, check that nothing else has it open (Excel, say).\n` +
         failed
           .slice(0, 5)
           .map((f) => `• ${f.file}: ${f.error}`)

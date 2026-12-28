@@ -110,7 +110,7 @@ Without the file, the defaults are *Work ethic*, *Behaviour*, *Assessment*, *Hom
 
 ## Class files: `classes/<class name>/`
 
-The folder name is the class name.
+The folder name is the class name. A folder with none of the files below in it isn't a class.
 
 ### `class.md`
 

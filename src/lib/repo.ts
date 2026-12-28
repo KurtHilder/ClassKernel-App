@@ -149,6 +149,9 @@ export function parseClassMd(name: string, text: string): ClassInfo {
   return info;
 }
 
+/** Whether a folder has nothing of ClassKernel's in it, as is left here once its files were removed on another computer. */
+const isLeftEmpty = async (dir: string) => !(await getFS().listDir(dir)).some((e) => !e.isDir && isDataFile(e.name));
+
 export async function listClasses(dataDir: string): Promise<ClassInfo[]> {
   const fs = getFS();
   const dir = p(dataDir, "classes");
@@ -157,14 +160,14 @@ export async function listClasses(dataDir: string): Promise<ClassInfo[]> {
   const classes = await Promise.all(
     entries
       .filter((e) => e.isDir)
-      .map(async (e): Promise<ClassInfo> => {
+      .map(async (e): Promise<ClassInfo | null> => {
         const text = await fs.readTextIfExists(p(dir, e.name, "class.md"));
-        return text !== null
-          ? parseClassMd(e.name, text)
-          : { name: e.name, year: "", subject: "", room: "", notes: "", archived: false, color: "" };
+        if (text !== null) return parseClassMd(e.name, text);
+        if (await isLeftEmpty(p(dir, e.name))) return null;
+        return { name: e.name, year: "", subject: "", room: "", notes: "", archived: false, color: "" };
       }),
   );
-  return classes.sort((a, b) => a.name.localeCompare(b.name));
+  return classes.filter((c) => c !== null).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function saveClassInfo(dataDir: string, info: ClassInfo): Promise<void> {
@@ -627,11 +630,9 @@ export async function listLayoutTemplates(dataDir: string): Promise<string[]> {
   const fs = getFS();
   const dir = layoutsDir(dataDir);
   if (!(await fs.exists(dir))) return [];
-  const entries = await fs.listDir(dir);
-  return entries
-    .filter((e) => e.isDir && !e.name.startsWith("."))
-    .map((e) => e.name)
-    .sort((a, b) => a.localeCompare(b));
+  const names = (await fs.listDir(dir)).filter((e) => e.isDir && !e.name.startsWith(".")).map((e) => e.name);
+  const left = await Promise.all(names.map((name) => isLeftEmpty(p(dir, name))));
+  return names.filter((_, i) => !left[i]).sort((a, b) => a.localeCompare(b));
 }
 
 export async function saveLayoutTemplate(

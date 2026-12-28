@@ -84,6 +84,13 @@ message says your changes are in it.
   a message says what happened if anything needs a look.
 - **A class's tests and their marks go together.** If another computer changed any of them, yours wait for the next
   natural pause too, and are joined then. Until then the chip says **Changes waiting**.
+- **Files that Google Drive doesn't show for a moment** (while it's catching up, say) don't count as removed. Your
+  changes to them stay on the screen and on this computer, the chip says **Changes waiting**, and they go once the files
+  are back.
+- **A class renamed on another computer** is renamed here at the next natural pause. A class (or a file) deleted from
+  the data folder is taken away here once it has been missing for ten minutes. If that class was open, another one opens
+  and a message says so. Any change you made to it that hadn't been sent is kept in `backups/.sync/`, and the message at
+  the top of the screen names the file.
 - **Renaming a class**, **deleting a room template** and **restoring a backup** change the data folder itself, so
   they send what's waiting first. They need the folder to be reachable.
 - **How often** is set under **Settings → General → Data → Send changes to your data folder**: every 2, 5 or 10

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemFS, getFS, onWorkWrite, setFS, setFolder } from "./fs";
 import { parseCsv, stringifyCsv } from "./csv";
 import * as repo from "./repo";
@@ -207,22 +207,6 @@ describe("saving while changes are sent in batches", () => {
     expect(await changedFiles(paths)).toEqual([]);
   });
 
-  it("removes here what was removed in the data folder, but never on a listing that looks incomplete", async () => {
-    const tpl = `${REAL}/layouts/Lab/desks.csv`;
-    await disk.writeAtomic(tpl, "desk_id\nd1\n");
-    await sendChanges(paths, REAL, "s1", true); // taken in
-    expect(await getFS().readTextIfExists(tpl)).not.toBeNull();
-
-    await disk.rename(`${REAL}/layouts/Lab`, `${REAL}/layouts/.trash-Lab-1`);
-    await sendChanges(paths, REAL, "s2", true);
-    expect(await getFS().readTextIfExists(tpl)).toBeNull();
-
-    // A folder that suddenly lists almost nothing (a drive still catching up) empties nothing here.
-    await disk.rename(`${REAL}/classes`, `${REAL}/elsewhere`);
-    await sendChanges(paths, REAL, "s3", true);
-    expect(await getFS().readTextIfExists(ATT)).not.toBeNull();
-  });
-
   it("leaves alone files that aren't ClassKernel's own, in the folder and in the copy", async () => {
     for (const where of [REAL, paths.copy]) {
       await disk.writeAtomic(`${where}/desktop.ini`, "\uFFFE[.ShellClassInfo]");
@@ -277,16 +261,6 @@ describe("saving while changes are sent in batches", () => {
     expect(report.keptAside).toEqual([{ file: `classes/${CLS}/attendance.csv`, reason: "the data folder's version is empty" }]);
     expect(await getFS().readText(ATT)).toBe("");
     expect(await onDrive(`${REAL}/backups/.sync/s1/this-computer/classes/${CLS}/attendance.csv`)).toContain(",A,");
-  });
-
-  it("at a pause, keeps aside a change to a file the data folder no longer has", async () => {
-    await getFS().writeAtomic(ATT, att(["2026-03-09", "s1", "E"]));
-    await disk.rename(`${REAL}/classes/${CLS}`, `${REAL}/classes/10A-renamed`);
-    expect((await sendChanges(paths, REAL, "s0", false)).keptAside).toEqual([]);
-    const report = await sendChanges(paths, REAL, "s1", true);
-    expect(report.keptAside.map((k) => k.file)).toEqual([`classes/${CLS}/attendance.csv`]);
-    expect(await onDrive(ATT)).toBeNull(); // not re-created
-    expect(await onDrive(`${REAL}/backups/.sync/s1/this-computer/classes/${CLS}/attendance.csv`)).toContain(",E,");
   });
 });
 
@@ -355,14 +329,6 @@ describe("a class's test files", () => {
     expect((await sendChanges(paths, REAL, "s1", true)).keptAside).toHaveLength(1);
   });
 
-  it("stay here when the data folder shows only one of them for a moment", async () => {
-    await sendChanges(paths, REAL, "s1", true);
-    for (const path of [...disk.files.keys()]) if (path.startsWith(REAL) && ![MARKS, `${REAL}/behaviours.csv`].includes(path)) disk.files.delete(path);
-    await save(disk, saved([], [], 9, "Late").slice(2));
-    await sendChanges(paths, REAL, "s2", true);
-    for (const [path, text] of saved(["1,1", "2,2"], ["1,4,1", "2,5,2"], 9, "Late")) expect(await getFS().readText(path)).toBe(text);
-  });
-
   it("wait while another computer goes on saving them", async () => {
     const { readTextIfExists } = disk;
     let first = 4;
@@ -377,6 +343,216 @@ describe("a class's test files", () => {
     disk.readTextIfExists = readTextIfExists;
     await sendChanges(paths, REAL, "s2", true);
     await everywhere(saved(["1,1", "2,2"], [`1,${first},1`, "2,5,2"], first + 5));
+  });
+});
+
+describe("what the data folder doesn't show", () => {
+  const INFO = `classes/${CLS}/class.md`;
+  const FILE = `classes/${CLS}/attendance.csv`;
+  const LIST = `${REAL}/classes/${CLS}/students.csv`;
+  const missing = new Map<string, number>();
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    missing.clear();
+    // Other classes, so that this one is a small part of the folder.
+    for (const cls of [CLS, "11B", "12C", "12D"]) {
+      await disk.writeAtomic(`${REAL}/classes/${cls}/students.csv`, `id,first_name\r\n${cls}-1,Harry\r\n`);
+      await disk.writeAtomic(`${REAL}/classes/${cls}/bathroom.csv`, "date,student_id\r\n");
+    }
+    await pause();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  const send = (atPause: boolean, minutesLater = 0) => {
+    vi.setSystemTime(Date.now() + minutesLater * 60_000);
+    return sendChanges(paths, REAL, "s1", atPause, undefined, missing);
+  };
+  const pause = (minutesLater = 0) => send(true, minutesLater);
+  const register = (status: string) => att(["2026-03-09", "s1", status]);
+  const aside = () => onDrive(`${REAL}/backups/.sync/s1/this-computer/${FILE}`);
+  /** Take what `hidden` names out of the data folder. Returns a function that puts it back. */
+  const hide = (hidden: (rel: string) => boolean) => {
+    const files = [...disk.files].filter(([path]) => path.startsWith(`${REAL}/`) && hidden(path.slice(REAL.length + 1)));
+    for (const [path] of files) disk.files.delete(path);
+    return () => files.forEach(([path, text]) => disk.files.set(path, text));
+  };
+  const ofClass = (rel: string) => rel.startsWith(`classes/${CLS}/`);
+
+  it.each([
+    ["a file", (rel: string) => rel === FILE],
+    ["a class", ofClass],
+    ["nearly everything", (rel: string) => rel !== "behaviours.csv"],
+  ])("waits for it, with %s hidden for a moment: a change here goes once it's back", async (_, hidden) => {
+    await getFS().writeAtomic(ATT, register("A"));
+    const show = hide(hidden);
+    for (const later of [0, 2, 5]) {
+      expect(await pause(later)).toMatchObject({ keptAside: [], pulled: [], copied: [], failed: [{ file: FILE, error: "it isn't in the data folder just now" }] });
+      expect(await send(false, 1)).toMatchObject({ keptAside: [], copied: [], held: [FILE] });
+    }
+    expect(await changedFiles(paths)).toEqual([FILE]);
+    show();
+    expect((await send(false)).copied).toEqual([FILE]);
+    await everywhere([[ATT, register("A")]]);
+  });
+
+  it("joins a change here with what another computer put in its place", async () => {
+    await getFS().writeAtomic(ATT, att(["2026-03-09", "s1", "A"]));
+    hide((rel) => rel === FILE);
+    await pause();
+    await disk.writeAtomic(ATT, att(["2026-03-09", "s1", "P"], ["2026-03-09", "s2", "L"]));
+    expect(await pause(1)).toMatchObject({ joined: [FILE], clashes: [], keptAside: [] });
+    await everywhere([[ATT, att(["2026-03-09", "s1", "A"], ["2026-03-09", "s2", "L"])]]);
+  });
+
+  it("leaves it here meanwhile, if nothing waits for it", async () => {
+    const show = hide(ofClass);
+    expect(await pause()).toMatchObject({ pulled: [], failed: [] });
+    expect(await pause(9)).toMatchObject({ pulled: [], failed: [] });
+    expect(await getFS().readTextIfExists(ATT)).not.toBeNull();
+    show();
+    // It has been there since, so the time starts again.
+    await pause();
+    hide(ofClass);
+    await pause(5);
+    await pause(5);
+    expect(await getFS().readTextIfExists(ATT)).not.toBeNull();
+  });
+
+  it("starts the time again too if only a send between pauses saw it there", async () => {
+    await getFS().writeAtomic(ATT, register("A"));
+    const show = hide((rel) => rel === FILE);
+    await pause();
+    show();
+    await send(false, 5);
+    await getFS().writeAtomic(ATT, register("L"));
+    hide((rel) => rel === FILE);
+    expect((await pause(6)).keptAside).toEqual([]);
+  });
+
+  it("doesn't put a new file in a hidden class, which would make its folder a second time", async () => {
+    const lessons = `${REAL}/classes/${CLS}/lessons.csv`;
+    await getFS().writeAtomic(lessons, "session_id\r\nl1\r\n");
+    const show = hide(ofClass);
+    await send(false);
+    await pause();
+    expect(await onDrive(lessons)).toBeNull();
+    show();
+    await send(false);
+    await everywhere([[lessons, "session_id\r\nl1\r\n"]]);
+  });
+
+  it("waits with a class's test files if one of them is hidden", async () => {
+    const start = saved(["1,1", "2,2"], ["1,4,1", "2,3,2"], 7);
+    await save(getFS(), start);
+    await pause();
+    // A mark is changed here, and a comment on another computer.
+    await save(getFS(), saved(["1,1", "2,2"], ["1,4,1", "2,5,2"], 9).slice(1));
+    const show = hide((rel) => rel.endsWith("question_marks.csv"));
+    await save(disk, saved([], [], 7, "Late").slice(2));
+    await pause();
+    expect(await onDrive(MARKS)).toBe(saved([], [], 7, "Late")[2][1]);
+    expect(await getFS().readText(MARKS)).toBe(saved([], [], 9)[2][1]);
+    show();
+    await pause();
+    await everywhere(saved(["1,1", "2,2"], ["1,4,1", "2,5,2"], 9, "Late"));
+  });
+
+  it("takes a class as removed once it's been missing for 10 minutes: gone here too, with a change here kept aside", async () => {
+    await getFS().writeAtomic(ATT, register("A"));
+    hide(ofClass);
+    expect((await pause()).keptAside).toEqual([]);
+    expect((await pause(9)).keptAside).toEqual([]);
+    expect((await send(false, 2)).keptAside).toEqual([]); // not between pauses
+    const report = await pause();
+    expect(report.keptAside).toEqual([{ file: FILE, reason: 'the class "10A" was renamed or removed on another computer' }]);
+    expect(await aside()).toBe(register("A"));
+    expect(await getFS().readTextIfExists(ATT)).toBeNull();
+    expect(await getFS().readTextIfExists(LIST)).toBeNull();
+    expect((await onDrive(ATT)) ?? (await onDrive(LIST))).toBeNull(); // not re-created
+    expect(await changedFiles(paths)).toEqual([]);
+    expect(await pause(1)).toMatchObject({ keptAside: [], failed: [] });
+  });
+
+  it("says so if only a file was removed", async () => {
+    await getFS().writeAtomic(ATT, register("A"));
+    hide((rel) => rel === FILE);
+    await pause();
+    expect((await pause(10)).keptAside).toEqual([{ file: FILE, reason: "it was removed on another computer" }]);
+    expect(await getFS().readTextIfExists(LIST)).not.toBeNull();
+  });
+
+  it("never takes much of the folder as removed: a cloud drive can take long to list it all", async () => {
+    await getFS().writeAtomic(ATT, register("A"));
+    for (const hidden of [(rel: string) => /^classes\/1[012]/.test(rel), (rel: string) => rel === "behaviours.csv" || ofClass(rel)]) {
+      const show = hide(hidden);
+      await pause();
+      await pause(30);
+      show();
+    }
+    // Now that the rest of the folder is there, the time starts for the one class that isn't.
+    hide(ofClass);
+    expect(await pause(30)).toMatchObject({ keptAside: [], pulled: [] });
+    for (const cls of [CLS, "11B", "12C", "12D"]) expect(await getFS().readTextIfExists(`${REAL}/classes/${cls}/students.csv`)).not.toBeNull();
+    expect((await pause(10)).keptAside.map((k) => k.file)).toEqual([FILE]);
+  });
+
+  it("takes classes removed one by one as removed, down to the last", async () => {
+    for (const cls of ["11B", "12C", "12D", CLS]) {
+      hide((rel) => rel.startsWith(`classes/${cls}/`));
+      await pause();
+      await pause(10);
+      expect(await getFS().readTextIfExists(`${REAL}/classes/${cls}/students.csv`)).toBeNull();
+    }
+  });
+
+  it("takes a class as renamed at once if there's a new one with its class list", async () => {
+    await getFS().writeAtomic(ATT, register("A"));
+    await disk.rename(`${REAL}/classes/${CLS}`, `${REAL}/classes/10A Physics`);
+    expect((await send(false)).keptAside).toEqual([]);
+    const report = await pause();
+    expect(report.keptAside).toEqual([{ file: FILE, reason: 'the class "10A" was renamed or removed on another computer' }]);
+    expect(await aside()).toBe(register("A"));
+    expect(await getFS().readTextIfExists(`${REAL}/${INFO}`)).toBeNull();
+    expect(await onDrive(ATT)).toBeNull(); // not re-created
+    expect(await getFS().readText(ATT.replace(CLS, "10A Physics"))).toBe(register("P"));
+  });
+
+  it("keeps a change made while a renamed class is taken away aside at the next pause", async () => {
+    await disk.rename(`${REAL}/classes/${CLS}`, `${REAL}/classes/10A Physics`);
+    afterReading(ATT, () => void getFS().writeAtomic(ATT, register("A")));
+    await pause();
+    expect(await getFS().readTextIfExists(ATT)).toBe(register("A"));
+    expect((await pause(1)).keptAside.map((k) => k.file)).toEqual([FILE]);
+    expect(await getFS().readTextIfExists(ATT)).toBeNull();
+    expect(await onDrive(ATT)).toBeNull();
+  });
+
+  it("keeps a class aside whole, with a file that was new here", async () => {
+    await getFS().writeAtomic(`${REAL}/classes/${CLS}/lessons.csv`, "session_id\r\nl1\r\n");
+    await disk.rename(`${REAL}/classes/${CLS}`, `${REAL}/classes/10A Physics`);
+    expect((await pause()).keptAside.map((k) => k.file)).toEqual([`classes/${CLS}/lessons.csv`]);
+    expect([...disk.files.keys()].filter((path) => path.startsWith(`${REAL}/classes/${CLS}/`))).toEqual([]);
+    expect(await changedFiles(paths)).toEqual([]);
+  });
+
+  it("doesn't take a class for renamed when the one with its class list was there before", async () => {
+    await disk.writeAtomic(LIST.replace(CLS, "10A Chemistry"), (await onDrive(LIST))!);
+    await pause();
+    await getFS().writeAtomic(ATT, register("A"));
+    hide(ofClass);
+    expect((await pause()).keptAside).toEqual([]);
+  });
+
+  it.each([
+    ["with other students", "id,first_name\r\n10A-1,Harry\r\n", "id,first_name\r\n9C-1,Harry\r\n"],
+    ["without students, if it has none itself", "id,first_name\r\n", "id,first_name\r\n"],
+  ])("doesn't take a class for renamed when there's a new one %s", async (_, list, newList) => {
+    await disk.writeAtomic(LIST, list);
+    await pause();
+    await getFS().writeAtomic(ATT, register("A"));
+    hide(ofClass);
+    await disk.writeAtomic(LIST.replace(CLS, "10A Chemistry"), newList);
+    expect((await pause()).keptAside).toEqual([]);
   });
 });
 
@@ -438,7 +614,7 @@ describe("what is saved here while changes are sent", () => {
     const there = (await onDrive(ATT))!;
     disk.files.delete(ATT);
     afterReading(`${paths.base}/${FILE}`, () => void tap("s1", "A"));
-    expect(await sendChanges(paths, REAL, "s1", true, readRegister)).toMatchObject({ keptAside: [], failed: [] });
+    expect(await sendChanges(paths, REAL, "s1", true, readRegister)).toMatchObject({ keptAside: [], failed: [{ file: FILE }] });
     expect(await changedFiles(paths)).toEqual([FILE]);
     await disk.writeAtomic(ATT, there);
     await sendChanges(paths, REAL, "s2", false);

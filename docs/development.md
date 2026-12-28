@@ -79,6 +79,10 @@ Design points worth keeping:
   copy only if nothing was saved there since it was read. The base for the next join follows once the app has read it: a
   save from just before that would otherwise look like taking the other computer's change back. A class's test files go
   together, or all wait for the next pause. `sending.test.ts` types a mark at every step of a send.
+- **Not there isn't removed.** Google Drive may not show a file, a class or most of the folder for a moment, while it
+  catches up. So a file the folder held and doesn't show waits, with its class's test files. It counts as removed
+  (`findRemoved` in `batchSync.ts`) at a pause, once every look for ten minutes has missed it while the rest of the
+  folder was there; a class at once if a new class has the very same class list, as it was renamed then.
 - **A box shows what is saved.** Marks and weights can change while their page is open, when another computer's come in.
   So those boxes are `SavedInput`s, not inputs filled once with `defaultValue`: only the box being typed in shows what
   is typed, until it is left.

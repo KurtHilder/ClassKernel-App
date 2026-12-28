@@ -11,8 +11,10 @@
 //   - the data folder changed too (another computer): at a pause it is joined
 //     row by row (merge.ts), in both places; between pauses it waits, so the
 //     app's data never changes under a teacher mid-lesson;
-//   - the data folder no longer has it (a class renamed or removed elsewhere):
-//     at a pause it is kept aside in the backups, as when copying back.
+//   - the data folder doesn't show it any more: it waits, as Google Drive may
+//     only be hiding it for a moment. Once it's clear that it was removed on
+//     another computer, or its class renamed (findRemoved), it is kept aside in
+//     the backups at a pause, and is gone here too.
 // At a pause it also takes in files changed only in the data folder.
 //
 // The teacher can type while all this goes on, and the app saves a file as a
@@ -28,21 +30,30 @@
 //     something is typed.
 
 import { nameClashes } from "./clashes";
+import { parseCsv } from "./csv";
 import { diskFS, getFS } from "./fs";
 import { mergeFile } from "./merge";
 import { LocalPaths, SyncReport, changedFiles, describeError, isDataFile, noteConflictCopies, walk } from "./offline";
 import { settleTests, testFiles, Versions } from "./totals";
 
 export interface SendReport extends SyncReport {
-  /** Waiting for the next pause, to be joined with what another computer changed. */
+  /** Waiting for the next pause, to be joined with what another computer changed, or for the data folder to show it again. */
   held: string[];
   /** Taken in from the data folder (changed only there). */
   pulled: string[];
 }
 
+/**
+ * How long a class or a file has to be missing from the data folder before it counts as removed there. A sync app may not
+ * show one for a moment, for example while it puts another computer's version in its place.
+ */
+const REMOVED_AFTER_MS = 10 * 60_000;
+
 const slashes = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
 
 const classOf = (rel: string) => rel.match(/^classes\/([^/]+)\//)?.[1];
+/** The folder of a file's class (for a file of no class, one that isn't there). */
+const classFolder = (rel: string) => `classes/${classOf(rel) ?? ""}`;
 
 /**
  * Which files go together. A mark is saved in more than one of a class's test
@@ -86,10 +97,11 @@ export class FolderAway extends Error {
 
 /**
  * Send this computer's changes to the data folder. `atPause`: also join files
- * changed in both places, keep aside ones gone from the folder, and take in
+ * changed in both places, keep aside ones removed from the folder, and take in
  * files changed only there; otherwise those wait. Saves made while it runs
  * are simply sent next time. `readAgain` has the app read this computer's copy
- * again, once something came in.
+ * again, once something came in. `missing` holds since when the folder hasn't
+ * shown a class or a file: the same map for every send to it.
  */
 export async function sendChanges(
   paths: LocalPaths,
@@ -97,6 +109,7 @@ export async function sendChanges(
   stamp: string,
   atPause: boolean,
   readAgain: () => Promise<void> = async () => {},
+  missing = new Map<string, number>(),
 ): Promise<SendReport> {
   const fs = getFS();
   const disk = diskFS();
@@ -124,8 +137,9 @@ export async function sendChanges(
   const inFolder = new Map<string, string | null>();
   /** What a file is to be, in both places (null: it has gone). */
   const next = new Map<string, string | null>();
-  /** Files to remove here: they are gone from the data folder. */
-  let gone: string[] = [];
+  /** Files, and classes by their folder, that were removed from the data folder: see findRemoved. */
+  const removed = new Set<string>();
+  const isRemoved = (rel: string) => removed.has(rel) || removed.has(classFolder(rel));
 
   const notFailed = (rel: string) => !report.failed.some((f) => f.file === rel);
   /**
@@ -156,6 +170,12 @@ export async function sendChanges(
     report.clashes = report.clashes.filter(({ file }) => file !== rel);
   };
 
+  /** Whether the data folder held a file's class and doesn't show it now. */
+  const isClassMissing = async (rel: string): Promise<boolean> => {
+    const details = `${classFolder(rel)}/class.md`;
+    return (await fs.readTextIfExists(baseFile(details))) !== null && (await disk.readTextIfExists(`${dir}/${details}`)) === null;
+  };
+
   /** Work out what a file is to be. `wait`: one changed on another computer is left for the next pause. */
   const sort = async (rel: string, wait: boolean) => {
     const [ours, base, theirs] = await Promise.all([
@@ -166,8 +186,26 @@ export async function sendChanges(
     forget(rel);
     before.set(rel, { base, ours, theirs });
     inFolder.set(rel, theirs);
+    if (theirs === null) {
+      if (ours === null) return;
+      if (isRemoved(rel)) {
+        if (ours !== base) {
+          await keep("this-computer", rel, ours);
+          keptAside(rel, `${removed.has(rel) ? "it was" : `the class "${classOf(rel)}" was renamed or`} removed on another computer`);
+        }
+        next.set(rel, null);
+      } else if (base === null && !(await isClassMissing(rel))) {
+        next.set(rel, ours); // new here
+      } else {
+        // Hidden for the moment, as far as anyone can tell. (A new file would make its class's folder a second time.)
+        if (!wait) throw new Error(`${base === null ? "its class" : "it"} isn't in the data folder just now`);
+        if (ours !== base) report.held.push(rel);
+      }
+      return;
+    }
+    for (const part of [rel, classFolder(rel)]) missing.delete(part);
     if (ours === base) {
-      if (theirs !== base && (theirs !== null || gone.includes(rel))) next.set(rel, theirs);
+      if (theirs !== base) next.set(rel, theirs);
       return;
     }
     if (ours === null) return;
@@ -180,15 +218,7 @@ export async function sendChanges(
       report.copied.push(rel);
       return;
     }
-    if (atPause && wait && theirs === null) {
-      // Gone from the data folder: kept aside, and no longer offered.
-      const cls = classOf(rel);
-      await keep("this-computer", rel, ours);
-      await fs.writeAtomic(baseFile(rel), ours);
-      keptAside(rel, cls ? `the class "${cls}" was renamed or removed on another computer` : "it was removed on another computer");
-      return;
-    }
-    if (wait || theirs === null) {
+    if (wait) {
       report.held.push(rel);
       return;
     }
@@ -253,7 +283,46 @@ export async function sendChanges(
     for (const rel of files) if (!(await attempt(rel, write))) return;
   };
 
-  /** What changed only in the data folder (another computer), and what is gone from it. */
+  /**
+   * The files that were removed from the data folder. What it held and doesn't show now may only be hidden for a moment.
+   * So a file counts as removed, and so does a class that shows none of its files, once it's been missing for a while with
+   * the rest of the folder there. (A cloud drive still catching up can list next to nothing, and that must never empty this
+   * computer's copy.) A class counts at once if there is a new one with the very same students: then it was renamed.
+   */
+  const findRemoved = async (files: Set<string>): Promise<string[]> => {
+    const held = await walk(paths.base);
+    const [now, then] = [[...files], held].map((rels) => new Set(rels.map(classFolder)));
+    const newLists = new Set<string | null>();
+    await eachFile(
+      [...now].filter((folder) => !then.has(folder)).map((folder) => `${folder}/students.csv`),
+      async (rel) => {
+        const list = await disk.readTextIfExists(`${dir}/${rel}`);
+        if (list !== null && parseCsv(list).length > 0) newLists.add(list);
+      },
+    );
+
+    const gone = held.filter((rel) => !files.has(rel));
+    const parts = new Map<string, string[]>();
+    for (const rel of gone) {
+      const part = classOf(rel) && !now.has(classFolder(rel)) ? classFolder(rel) : rel;
+      parts.set(part, [...(parts.get(part) ?? []), rel]);
+    }
+    for (const part of [...missing.keys()]) if (!parts.has(part)) missing.delete(part);
+    const out: string[] = [];
+    for (const [part, rels] of parts) {
+      const isRenamed = newLists.has(await fs.readTextIfExists(baseFile(`${part}/students.csv`)));
+      const restThere = files.has("behaviours.csv") && gone.length - rels.length <= (held.length - rels.length) / 4;
+      if (isRenamed) missing.set(part, 0);
+      else if (!restThere) missing.delete(part);
+      else if (!missing.has(part)) missing.set(part, Date.now());
+      if (Date.now() - (missing.get(part) ?? Infinity) < REMOVED_AFTER_MS) continue;
+      removed.add(part);
+      out.push(...rels);
+    }
+    return out;
+  };
+
+  /** What differs in the data folder: files that another computer changed, and those that were removed. */
   const lookThere = async (changedHere: string[]): Promise<string[]> => {
     const changed: string[] = [];
     const files = new Set(await dataFiles(dir));
@@ -264,13 +333,7 @@ export async function sendChanges(
         if (theirs !== null && theirs !== base) changed.push(rel);
       },
     );
-    // Removed from the data folder and untouched here: removed here too. Only
-    // when the folder's listing looks whole: a cloud drive still catching up
-    // can list next to nothing, and that must never empty this computer's copy.
-    const baseFiles = await walk(paths.base);
-    const missing = baseFiles.filter((rel) => !files.has(rel) && !changedHere.includes(rel));
-    if (files.has("behaviours.csv") && missing.length <= baseFiles.length / 4) gone = missing;
-    return changed;
+    return [...changed, ...(await findRemoved(files))];
   };
 
   // This computer's copy as the app sees it: through the data folder's own paths, in step with its saves.
@@ -313,7 +376,7 @@ export async function sendChanges(
     await fs.flush();
     for (const files of groups(await changedFiles(paths))) {
       await sortGroup(files, true);
-      const changedThere = files.some((rel) => before.get(rel)?.theirs !== before.get(rel)?.base);
+      const changedThere = files.some((rel) => report.held.includes(rel) || before.get(rel)?.theirs !== before.get(rel)?.base);
       if (changedThere) report.held.push(...files.filter((rel) => next.has(rel)));
       else await writeGroup(files);
     }
@@ -321,8 +384,7 @@ export async function sendChanges(
 
     // Then what had to wait or was saved here since, and what changed only there.
     const changedHere = await changedFiles(paths);
-    const changedThere = await lookThere(changedHere);
-    for (const files of groups([...changedThere, ...gone, ...changedHere])) {
+    for (const files of groups([...(await lookThere(changedHere)), ...changedHere])) {
       await sortGroup(files);
       settle(files);
       await writeGroup(files);

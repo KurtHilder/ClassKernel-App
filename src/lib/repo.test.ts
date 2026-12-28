@@ -51,6 +51,13 @@ describe("class.md", () => {
     expect(classes[0]).toMatchObject({ name: CLS, year: "7", subject: "Science", room: "Lab 2", notes: "hello", color: "#1f6f8b" });
   });
 
+  it("isn't needed for a class to be listed, unlike the class's other files", async () => {
+    await repo.saveStudents(DIR, "8B", []);
+    // Left empty here once its files were removed on another computer.
+    await fs.writeAtomic(`${DIR}/classes/9C/desktop.ini`, "");
+    expect((await repo.listClasses(DIR)).map((c) => c.name)).toEqual([CLS, "8B"]);
+  });
+
   it("parses a file without front matter as pure notes", () => {
     const info = repo.parseClassMd("X", "just notes\nline 2");
     expect(info.notes).toBe("just notes\nline 2");
@@ -282,6 +289,11 @@ describe("layout templates", () => {
     expect(await repo.listLayoutTemplates(DIR)).toContain("Temp");
     await repo.deleteLayoutTemplate(DIR, "Temp");
     expect(await repo.listLayoutTemplates(DIR)).not.toContain("Temp");
+  });
+
+  it("doesn't list one that was deleted on another computer, which leaves its folder here", async () => {
+    await fs.mkdirs(`${DIR}/layouts/Temp`);
+    expect(await repo.listLayoutTemplates(DIR)).toEqual([]);
   });
 });
 
