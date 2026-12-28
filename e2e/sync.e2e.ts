@@ -1,5 +1,5 @@
 import { Locator, Page } from "@playwright/test";
-import { cutToOneQuestion, expect, nav, reveal, settingsTab, test } from "./fixtures";
+import { cutToOneQuestion, enableTools, expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
 
 // Changes are saved on this computer and sent to the data folder (Google
 // Drive) in batches: every few minutes and at natural pauses, not after every
@@ -586,6 +586,87 @@ test("End lesson is a natural pause: what it saved is sent at once", async ({ pa
   await page.locator(".modal button.primary").click();
   await expect.poll(() => onDrive(page, `classes/${CLASS}/lessons.csv`)).not.toBe(lessonsBefore);
   await expect(chip(page)).toContainText("Sent");
+});
+
+test("class notes that come in show at once, and leaving their box saves only what was typed", async ({ page }) => {
+  const file = `classes/${CLASS}/class.md`;
+  await launch(page, 60);
+  await nav(page, "Class");
+  const notes = page.locator("main textarea");
+  await expect(notes).not.toHaveValue(/Lab on Friday/);
+
+  // Another computer adds a line, and it comes in while the page is open here.
+  const theirs = `${await onDrive(page, file)}\nLab on Friday`;
+  await page.evaluate(([rel, text]) => window.__ckDemo!.editOnDrive(rel, text), [file, theirs]);
+  await chip(page).click();
+  await expect(notes).toHaveValue(/Lab on Friday/);
+
+  // In and out of the box, as closing the app does: nothing typed, nothing saved.
+  await notes.focus();
+  await notes.blur();
+  await expect(page.locator(".toast", { hasText: "Class details saved" })).toHaveCount(0);
+  await expect(chip(page)).toHaveText("Up to date");
+
+  // What is typed goes with what came in.
+  await notes.focus();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.type(", room 4");
+  await notes.blur();
+  await expect(page.locator(".toast")).toContainText("Class details saved");
+  await chip(page).click();
+  await expect.poll(() => onDrive(page, file)).toContain("Lab on Friday, room 4");
+});
+
+test("a name or a short name that comes in while Settings is open isn't undone by leaving its box", async ({ page }) => {
+  await launch(page, 60);
+  const comesInAndStays = async (box: Locator, value: string) => {
+    await chip(page).click();
+    await expect(box).toHaveValue(value);
+    await box.focus();
+    await box.blur();
+    await chip(page).click();
+    await expect(chip(page)).toHaveText("Sent just now");
+    await expect(box).toHaveValue(value);
+  };
+
+  await settingsTab(page, "General");
+  const school = page.getByLabel("School name");
+  await school.fill("Hilltop High");
+  await school.blur();
+  await chip(page).click();
+  const typed = "report_school,Hilltop High";
+  await expect.poll(() => onDrive(page, "settings.csv")).toContain(typed);
+  const theirs = (await onDrive(page, "settings.csv"))!.replace(typed, "report_school,Hillside High");
+  await page.evaluate((text) => window.__ckDemo!.editOnDrive("settings.csv", text), theirs);
+  await comesInAndStays(school, "Hillside High");
+  expect(await onDrive(page, "settings.csv")).toContain("report_school,Hillside High");
+
+  await settingsTab(page, "Assessments");
+  const short = page.locator(".topic-table tr", { has: page.locator('input[value="Forces"]') }).locator("input").nth(1);
+  await expect(short).toHaveValue("For");
+  await changeOnDrive(page, "topics.csv", 3, "Frc", (c) => c[2] === "Forces");
+  await comesInAndStays(short, "Frc");
+  expect(await onDrive(page, "topics.csv")).toContain("Forces,Frc");
+});
+
+test("a report comment that comes in isn't undone by leaving its box", async ({ page }) => {
+  const file = `classes/${CLASS}/report_comments.csv`;
+  await launch(page, 1);
+  await enableTools(page, ["parent-reports"]);
+  await openTool(page, "Parent reports");
+  await reveal(page);
+  const comment = page.locator(".report-edit").first();
+  await comment.fill("Works well.");
+  await comment.blur();
+  await expect.poll(() => onDrive(page, file), { timeout: 8_000 }).toContain("Works well.");
+
+  // Changed on another computer: shown here, and still there after the box is left.
+  await changeOnDrive(page, file, 1, "Works harder.", (c) => c[1] === "Works well.");
+  await chip(page).dispatchEvent("click"); // the preview covers it
+  await expect(comment).toHaveValue("Works harder.");
+  await comment.focus();
+  await comment.blur();
+  await expect(comment).toHaveValue("Works harder.");
 });
 
 test("With every save, each change goes to the data folder by itself a moment later", async ({ page }) => {

@@ -14,6 +14,7 @@ import {
   unshareTopics,
 } from "../../lib/topics";
 import Icon from "../Icon";
+import SavedInput from "../marks/SavedInput";
 
 /**
  * The per-grade topic bank (topics.csv) that question dropdowns offer: grades,
@@ -301,12 +302,7 @@ function TopicAreaTable({
               />
             </td>
             <td>
-              <input
-                key={`short-${r.subtopic}`}
-                defaultValue={r.short}
-                placeholder="—"
-                onBlur={(e) => onSetShort(r.subtopic, e.target.value)}
-              />
+              <SavedInput saved={r.short} onLeave={(short) => onSetShort(r.subtopic, short)} placeholder="—" />
             </td>
             <td>
               <button className="icon-only small danger" onClick={() => onRemove(r.subtopic)} title="Remove subtopic">
