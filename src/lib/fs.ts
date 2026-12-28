@@ -389,7 +389,7 @@ export class MirrorFS implements AppFS {
     return this.inner.copyFolder(src, dest, skip);
   }
   removeLocal(path: string) {
-    return this.inner.removeLocal(path);
+    return this.inner.removeLocal(this.at(path));
   }
   localDir() {
     return this.inner.localDir();
@@ -427,17 +427,19 @@ interface QueuedWrite {
 export class QueuedFS implements AppFS {
   private tails = new Map<string, Promise<void>>();
   private waiting = new Map<string, QueuedWrite>();
+  private asked = new Map<string, number>();
   /** Settles when the running backup snapshot (if any) has finished. */
   private backup: Promise<void> = Promise.resolve();
 
   constructor(readonly inner: AppFS) {}
 
   private key(path: string): string {
-    return path.replace(/\\/g, "/");
+    return path.replace(/[\\/]+/g, "/");
   }
 
   private enqueue(path: string, run: () => Promise<void>): Promise<void> {
     const key = this.key(path);
+    this.asked.set(key, (this.asked.get(key) ?? 0) + 1);
     const queued = this.waiting.get(key);
     if (queued) {
       queued.run = run;
@@ -480,6 +482,26 @@ export class QueuedFS implements AppFS {
   }
   writeBinary(path: string, bytes: Uint8Array) {
     return this.enqueue(path, () => this.inner.writeBinary(path, bytes));
+  }
+  /**
+   * Put something else in a file (null: remove it), but only if it still holds
+   * `was`: a save made meanwhile stays, also one that is yet to reach the disk.
+   * Returns whether it did.
+   */
+  async replace(path: string, was: string | null, contents: string | null): Promise<boolean> {
+    if (this.waiting.has(this.key(path))) return false;
+    let replaced = false;
+    // A save asked for before this one's turn takes its place (enqueue).
+    await this.enqueue(path, async () => {
+      if ((await this.inner.readTextIfExists(path)) !== was) return;
+      await (contents === null ? this.inner.removeLocal(path) : this.inner.writeAtomic(path, contents));
+      replaced = true;
+    });
+    return replaced;
+  }
+  /** How many writes to a file have been asked for. If that's the same as before, it wasn't saved since. */
+  writes(path: string): number {
+    return this.asked.get(this.key(path)) ?? 0;
   }
   /** Settles once every write queued so far has reached the disk (or failed). */
   async flush(): Promise<void> {

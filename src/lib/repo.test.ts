@@ -425,23 +425,17 @@ describe("assessment_questions.csv + question_marks.csv", () => {
     expect((await repo.loadAssessmentQuestions(DIR, CLS)).map((q) => [q.id, q.number])).toEqual([["1", 1], ["2", 2], ["", 3]]);
   });
 
-  it("writes the marks' numbers and ids again only if they aren't right", async () => {
-    const put = async () => {
-      const [marks, questions] = [await repo.loadQuestionMarks(DIR, CLS), await repo.loadAssessmentQuestions(DIR, CLS)];
-      await repo.renumberQuestionMarks(DIR, CLS, marks, questions);
-    };
+  it("puts the marks' numbers and ids right only if they aren't", async () => {
+    const renumbered = async () => repo.renumberQuestionMarks(await fs.readText(QUESTION_MARKS), await repo.loadAssessmentQuestions(DIR, CLS));
+    const right = "assessment_id,student_id,q_number,mark,question_id\r\na1,harry,1,4,1\r\na1,harry,2,6,3\r\n";
     await questionsInFile("1@1", "3@2");
     await marksInFile("1@1=4", "3@3=6");
-    await put();
-    expect(await readMarks()).toEqual(["a1,harry,1,4,1", "a1,harry,2,6,3"]);
+    expect(await renumbered()).toBe(right);
     await marksInFile("1@1=4", "@2=6");
-    await put();
-    expect(await readMarks()).toEqual(["a1,harry,1,4,1", "a1,harry,2,6,3"]);
-    // Right already: the file isn't touched (a column a newer version added stays).
-    const asItIs = "assessment_id,student_id,q_number,mark,question_id,late\r\na1,harry,1,4.0,1,yes\r\n";
-    await fs.writeAtomic(QUESTION_MARKS, asItIs);
-    await put();
-    expect(await fs.readText(QUESTION_MARKS)).toBe(asItIs);
+    expect(await renumbered()).toBe(right);
+    // Right already: the file is left as it is (a column a newer version added stays).
+    await fs.writeAtomic(QUESTION_MARKS, "assessment_id,student_id,q_number,mark,question_id,late\r\na1,harry,1,4.0,1,yes\r\n");
+    expect(await renumbered()).toBeNull();
   });
 });
 

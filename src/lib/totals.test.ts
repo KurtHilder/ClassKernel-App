@@ -166,6 +166,39 @@ describe("totals, sent in batches", () => {
     expect(report.clashes).toEqual([]);
   });
 
+  it("adds up a total again that both computers changed to the same number, with marks for different questions", async () => {
+    await type(files("1 2", { harry: "5 3", amy: "2 2" }));
+    await arrive(files("1 2", { harry: "4 4", amy: "2 2" }), ...ALL);
+    await send(true);
+    expect(await settled()).toEqual(["harry 9", "amy 4"]);
+  });
+
+  it("doesn't list a total that came before its marks as changed on both", async () => {
+    // Harry's mark for question 1 changes here, the one for question 2 there: only his total is here yet.
+    await type(files("1 2", { harry: "1 3", amy: "2 2" }));
+    await arrive(harrysMark, "marks");
+    expect((await send(true)).clashes).toEqual([]);
+    expect(await settled()).toEqual(["harry 4", "amy 4"]);
+  });
+
+  it("adds up a total again that was saved here just before the app had read the other computer's mark", async () => {
+    // Harry's marks are here as joined, 1 and 5; his total is still from 1 and 3.
+    await type({ ...files("1 2", { harry: "1 5", amy: "2 2" }), marks: files("1 2", { harry: "1 3", amy: "2 2" }).marks });
+    await arrive(harrysMark, ...ALL);
+    expect((await send(true)).clashes).toEqual([]);
+    expect(await settled()).toEqual(["harry 6", "amy 4"]);
+  });
+
+  it("keeps a student's total from before the test had questions as it was typed here, and lists it if it was typed on both", async () => {
+    await type(files("1 2", { harry: "4 3" }, {}, { amy: 5 }));
+    await send(true);
+    await type(files("1 2", { harry: "4 3" }, {}, { amy: 8 }));
+    await arrive(files("1 2", { harry: "4 5" }, {}, { amy: 6 }), ...ALL);
+    const report = await send(true);
+    expect(await settled()).toEqual(["harry 9", "amy 8"]);
+    expect(report.clashes.map(({ clash }) => [clash.ours, clash.theirs])).toEqual([["8", "6"]]);
+  });
+
   it("gives a student a total again who lost it here and got another mark there", async () => {
     await type(files("1 2", { harry: "4 3", amy: "- -" }));
     await arrive(files("1 2 3", { harry: "4 3 -", amy: "2 2 5" }), ...ALL);
@@ -195,13 +228,18 @@ describe("totals, sent in batches", () => {
   });
 
   it("keeps a mark's total when the mark was sent before it, and another question was taken out there", async () => {
-    // Harry gets a mark for question 3 here. Between pauses it goes ahead; the totals wait, as the other computer changed them.
+    // Harry's mark for question 2 changes here. It goes ahead; the totals wait, as marks.csv is open in Excel just now.
     const three = files("1 2 3", { harry: "4 3 -", amy: "2 2 1" });
     await type(three);
     await send(true);
     await type(files("1 2 3", { harry: "4 1 -", amy: "2 2 1" }));
-    await arrive(files("1 2 3", { harry: "4 3 -", amy: "2 2 1" }, { amy: "Late" }), "marks");
-    expect((await send(false)).held).toEqual(["classes/10A/marks.csv"]);
+    const { writeAtomic } = disk;
+    disk.writeAtomic = async (path, ...rest) => {
+      if (path === `${CLASS}/marks.csv`) throw new Error("being used by another process (os error 32)");
+      return writeAtomic.call(disk, path, ...rest);
+    };
+    expect((await send(false)).failed.map((f) => f.file)).toEqual(["classes/10A/marks.csv"]);
+    disk.writeAtomic = writeAtomic;
     await type(files("1 2 3", { harry: "4 1 5", amy: "2 2 1" }));
     await arrive({ ...files("1 2", { harry: "4 1", amy: "2 2" }), marks: files("1 2", { harry: "4 3", amy: "2 2" }, { amy: "Late" }).marks }, ...ALL);
     await send(true);

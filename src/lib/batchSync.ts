@@ -14,23 +14,50 @@
 //   - the data folder no longer has it (a class renamed or removed elsewhere):
 //     at a pause it is kept aside in the backups, as when copying back.
 // At a pause it also takes in files changed only in the data folder.
+//
+// The teacher can type while all this goes on, and the app saves a file as a
+// whole, from what it has in memory. So:
+//   - what was saved here since a file was read stays. The other computer's
+//     version isn't put over it, but joined with it at the next pause;
+//   - the base follows a version that came in only once the app has read it. A
+//     save made just before that still lacks what came in, and measured from the
+//     new version it would look like taking that back;
+//   - a class's test files go together (groups). If another computer changed one
+//     of them they all wait for the pause, and are made to agree (totals.ts)
+//     before any is written. So the data folder's agree too, at whichever step
+//     something is typed.
 
 import { nameClashes } from "./clashes";
 import { diskFS, getFS } from "./fs";
 import { mergeFile } from "./merge";
 import { LocalPaths, SyncReport, changedFiles, describeError, isDataFile, noteConflictCopies, walk } from "./offline";
-import { settleTests, Versions } from "./totals";
+import { settleTests, testFiles, Versions } from "./totals";
 
 export interface SendReport extends SyncReport {
-  /** Changed in both places, waiting for the next pause to be joined. */
+  /** Waiting for the next pause, to be joined with what another computer changed. */
   held: string[];
   /** Taken in from the data folder (changed only there). */
   pulled: string[];
-  /** This computer's copy changed (joined or taken in): what's in memory must be read again. */
-  localChanged: boolean;
 }
 
 const slashes = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
+
+const classOf = (rel: string) => rel.match(/^classes\/([^/]+)\//)?.[1];
+
+/**
+ * Which files go together. A mark is saved in more than one of a class's test
+ * files (totals.ts), so those are one group, with the marks before the totals
+ * they add up to. Any other file is on its own.
+ */
+function groups(files: Iterable<string>): string[][] {
+  const out = new Map<string, string[]>();
+  for (const rel of files) {
+    const tests = testFiles(classOf(rel) ?? "");
+    const group = tests.includes(rel) ? tests : [rel];
+    out.set(group[0], group);
+  }
+  return [...out.values()];
+}
 
 /**
  * ClassKernel's own files in the data folder, relative to it (offline.ts
@@ -52,15 +79,25 @@ async function dataFiles(dir: string, prefix = ""): Promise<string[]> {
 }
 
 /** The data folder itself can't be reached: nothing can be sent until it's back. */
-export class FolderAway extends Error {}
+export class FolderAway extends Error {
+  /** What had been done by then. The teacher still has to see what was joined. */
+  report?: SendReport;
+}
 
 /**
  * Send this computer's changes to the data folder. `atPause`: also join files
  * changed in both places, keep aside ones gone from the folder, and take in
  * files changed only there; otherwise those wait. Saves made while it runs
- * are simply sent next time.
+ * are simply sent next time. `readAgain` has the app read this computer's copy
+ * again, once something came in.
  */
-export async function sendChanges(paths: LocalPaths, realDir: string, stamp: string, atPause: boolean): Promise<SendReport> {
+export async function sendChanges(
+  paths: LocalPaths,
+  realDir: string,
+  stamp: string,
+  atPause: boolean,
+  readAgain: () => Promise<void> = async () => {},
+): Promise<SendReport> {
   const fs = getFS();
   const disk = diskFS();
   const dir = slashes(realDir);
@@ -76,138 +113,235 @@ export async function sendChanges(paths: LocalPaths, realDir: string, stamp: str
     backupDir,
     held: [],
     pulled: [],
-    localChanged: false,
   };
-  // The copy as the app sees it: through the data folder's own paths, in step with its saves.
-  const copyFile = (rel: string) => `${dir}/${rel}`;
   const baseFile = (rel: string) => `${paths.base}/${rel}`;
-  const toFolder = (rel: string, text: string) => disk.writeAtomic(`${dir}/${rel}`, text, dir);
   const keep = async (side: "drive" | "this-computer", rel: string, text: string | null) => {
     if (text !== null) await disk.writeAtomic(`${backupDir}/${side}/${rel}`, text, dir);
   };
-  /** The files as they were read, before anything was joined or taken in. */
+  /** The files as they were read. */
   const before = new Map<string, Versions>();
+  /** What the data folder holds: as read, or as written here since. */
+  const inFolder = new Map<string, string | null>();
+  /** What a file is to be, in both places (null: it has gone). */
+  const next = new Map<string, string | null>();
+  /** Files to remove here: they are gone from the data folder. */
+  let gone: string[] = [];
 
-  const sendPlain = async (rel: string, ours: string, theirs: string | null) => {
-    if (theirs !== ours) await toFolder(rel, ours);
-    await fs.writeAtomic(baseFile(rel), ours);
-    report.copied.push(rel);
-  };
-
-  /** Send one changed file, or (between pauses) leave it waiting. */
-  const sendFile = async (rel: string) => {
-    const [ours, base, theirs] = await Promise.all([
-      fs.readTextIfExists(`${paths.copy}/${rel}`),
-      fs.readTextIfExists(baseFile(rel)),
-      disk.readTextIfExists(`${dir}/${rel}`),
-    ]);
-    if (ours === null) return;
-    before.set(rel, { base, ours, theirs });
-    if (theirs === base || theirs === ours || (base === null && theirs === null)) {
-      await sendPlain(rel, ours, theirs);
-      return;
-    }
-    if (!atPause) {
-      report.held.push(rel);
-      return;
-    }
-    const cls = rel.match(/^classes\/([^/]+)\//)?.[1];
-    if (base !== null && theirs === null) {
-      // Gone from the data folder: kept aside, and no longer offered.
-      await keep("this-computer", rel, ours);
-      await fs.writeAtomic(baseFile(rel), ours);
-      report.keptAside.push({
-        file: rel,
-        reason: cls ? `the class "${cls}" was renamed or removed on another computer` : "it was removed on another computer",
-      });
-      return;
-    }
-    const result = mergeFile(rel, base, ours, theirs as string);
-    await keep("drive", rel, theirs);
-    await keep("this-computer", rel, ours);
-    if (result.status === "refused") {
-      // The data folder's version stands, here too; this computer's is in the backups.
-      report.keptAside.push({ file: rel, reason: result.reason });
-      await fs.writeAtomic(copyFile(rel), theirs as string);
-      await fs.writeAtomic(baseFile(rel), theirs as string);
-      report.localChanged = true;
-      return;
-    }
-    await toFolder(rel, result.text);
-    // Only if nothing was saved here meanwhile; otherwise it's joined again next time.
-    if ((await fs.readTextIfExists(copyFile(rel))) === ours) await fs.writeAtomic(copyFile(rel), result.text);
-    await fs.writeAtomic(baseFile(rel), result.text);
-    report.localChanged = true;
-    report.joined.push(rel);
-    for (const clash of result.clashes) report.clashes.push({ file: rel, clash });
-    await noteConflictCopies(dir, rel, report);
-  };
-
+  const notFailed = (rel: string) => !report.failed.some((f) => f.file === rel);
   /**
    * One file that can't be read or written just now (open in Excel, or not
    * yet downloaded by the sync app) is left for next time; the others still
    * go. If the folder itself has gone, though, there's no point carrying on.
    */
-  const eachFile = async (files: string[], work: (rel: string) => Promise<void>) => {
-    for (const rel of files) {
-      try {
-        await work(rel);
-      } catch (e) {
-        if (!(await disk.exists(dir))) throw new FolderAway(describeError(e));
-        report.failed.push({ file: rel, error: describeError(e) });
-      }
+  const attempt = async <T>(rel: string, work: (rel: string) => Promise<T>): Promise<T | undefined> => {
+    try {
+      return await work(rel);
+    } catch (e) {
+      if (!(await disk.exists(dir))) throw new FolderAway(describeError(e));
+      if (notFailed(rel)) report.failed.push({ file: rel, error: describeError(e) });
     }
   };
+  const eachFile = async (files: Iterable<string>, work: (rel: string) => Promise<void>) => {
+    for (const rel of files) await attempt(rel, work);
+  };
 
-  await fs.flush();
-  await eachFile(await changedFiles(paths), sendFile);
+  const keptAside = (rel: string, reason: string) => {
+    report.keptAside = [...report.keptAside.filter(({ file }) => file !== rel), { file: rel, reason }];
+  };
+  /** Take back what was made of a file. */
+  const forget = (rel: string) => {
+    next.delete(rel);
+    report.held = report.held.filter((f) => f !== rel);
+    report.joined = report.joined.filter((f) => f !== rel);
+    report.clashes = report.clashes.filter(({ file }) => file !== rel);
+  };
 
-  if (atPause) {
-    // Changed only in the data folder (another computer): taken in here.
-    const changedHere = new Set(await changedFiles(paths));
-    const inFolder = new Set(await dataFiles(dir));
+  /** Work out what a file is to be. `wait`: one changed on another computer is left for the next pause. */
+  const sort = async (rel: string, wait: boolean) => {
+    const [ours, base, theirs] = await Promise.all([
+      fs.readTextIfExists(`${paths.copy}/${rel}`),
+      fs.readTextIfExists(baseFile(rel)),
+      disk.readTextIfExists(`${dir}/${rel}`),
+    ]);
+    forget(rel);
+    before.set(rel, { base, ours, theirs });
+    inFolder.set(rel, theirs);
+    if (ours === base) {
+      if (theirs !== base && (theirs !== null || gone.includes(rel))) next.set(rel, theirs);
+      return;
+    }
+    if (ours === null) return;
+    if (theirs === base) {
+      next.set(rel, ours);
+      return;
+    }
+    if (theirs === ours) {
+      await fs.writeAtomic(baseFile(rel), ours);
+      report.copied.push(rel);
+      return;
+    }
+    if (atPause && wait && theirs === null) {
+      // Gone from the data folder: kept aside, and no longer offered.
+      const cls = classOf(rel);
+      await keep("this-computer", rel, ours);
+      await fs.writeAtomic(baseFile(rel), ours);
+      keptAside(rel, cls ? `the class "${cls}" was renamed or removed on another computer` : "it was removed on another computer");
+      return;
+    }
+    if (wait || theirs === null) {
+      report.held.push(rel);
+      return;
+    }
+    const result = mergeFile(rel, base, ours, theirs);
+    await keep("drive", rel, theirs);
+    await keep("this-computer", rel, ours);
+    if (result.status === "refused") {
+      // The data folder's version stands, here too; this computer's is in the backups.
+      next.set(rel, theirs);
+      keptAside(rel, result.reason);
+      return;
+    }
+    next.set(rel, result.text);
+    report.joined.push(rel);
+    for (const clash of result.clashes) report.clashes.push({ file: rel, clash });
+  };
+
+  /**
+   * Work out what a group's files are to be, from versions that belong
+   * together: one that was saved, here or there, since it was read is read
+   * again. If that goes on and on, or one can't be read just now, they all wait
+   * for next time.
+   */
+  const sortGroup = async (files: string[], wait = false) => {
+    let toRead = files;
+    for (let tries = 0; tries < 5 && files.every(notFailed); tries++) {
+      await eachFile(toRead, (rel) => sort(rel, wait));
+      if (files.length === 1) return;
+      toRead = [];
+      await fs.flush();
+      await eachFile(files.filter(notFailed), async (rel) => {
+        const [here, there] = await Promise.all([fs.readTextIfExists(`${paths.copy}/${rel}`), disk.readTextIfExists(`${dir}/${rel}`)]);
+        if (here !== before.get(rel)!.ours || there !== inFolder.get(rel)) toRead.push(rel);
+      });
+      if (toRead.length === 0 && files.every(notFailed)) return;
+    }
+    files.forEach(forget);
+  };
+
+  /** Joined one by one, a class's test files can disagree about a test's marks: put that right. */
+  const settle = (files: string[]) => {
+    if (files.length === 1 || !files.some((rel) => next.has(rel))) return;
+    const joined = new Map(files.map((rel) => [rel, next.has(rel) ? next.get(rel)! : before.get(rel)!.ours]));
+    for (const { file, text } of settleTests(classOf(files[0])!, joined, before, report)) next.set(file, text);
+  };
+
+  /** Write what a file is to be in the data folder. Not if it was changed there again since it was read. */
+  const write = async (rel: string): Promise<boolean> => {
+    const text = next.get(rel) ?? null;
+    if (text === null || text === inFolder.get(rel)) return true;
+    if ((await disk.readTextIfExists(`${dir}/${rel}`)) !== inFolder.get(rel)) return false;
+    await disk.writeAtomic(`${dir}/${rel}`, text, dir);
+    inFolder.set(rel, text);
+    // This computer's changes are there now, and the other computer's are taken in like any it has made since.
+    const { ours } = before.get(rel)!;
+    if (ours !== null) await fs.writeAtomic(baseFile(rel), ours);
+    if (text === ours) report.copied.push(rel);
+    return true;
+  };
+  /** Once one can't be written, the rest of its group waits with it for next time. */
+  const writeGroup = async (files: string[]) => {
+    for (const rel of files) if (!(await attempt(rel, write))) return;
+  };
+
+  /** What changed only in the data folder (another computer), and what is gone from it. */
+  const lookThere = async (changedHere: string[]): Promise<string[]> => {
+    const changed: string[] = [];
+    const files = new Set(await dataFiles(dir));
     await eachFile(
-      [...inFolder].filter((rel) => !changedHere.has(rel)),
+      [...files].filter((rel) => !changedHere.includes(rel)),
       async (rel) => {
         const [theirs, base] = await Promise.all([disk.readTextIfExists(`${dir}/${rel}`), fs.readTextIfExists(baseFile(rel))]);
-        if (theirs === null || theirs === base) return;
-        before.set(rel, { base, ours: base, theirs });
-        await fs.writeAtomic(copyFile(rel), theirs);
-        await fs.writeAtomic(baseFile(rel), theirs);
-        report.pulled.push(rel);
-        report.localChanged = true;
+        if (theirs !== null && theirs !== base) changed.push(rel);
       },
     );
     // Removed from the data folder and untouched here: removed here too. Only
     // when the folder's listing looks whole: a cloud drive still catching up
     // can list next to nothing, and that must never empty this computer's copy.
     const baseFiles = await walk(paths.base);
-    const missing = baseFiles.filter((rel) => !inFolder.has(rel) && !changedHere.has(rel));
-    const listingWhole = inFolder.has("behaviours.csv") && missing.length <= baseFiles.length / 4;
-    for (const rel of listingWhole ? missing : []) {
-      await fs.removeLocal(`${paths.copy}/${rel}`).catch(() => {});
-      await fs.removeLocal(baseFile(rel)).catch(() => {});
-      report.pulled.push(rel);
-      report.localChanged = true;
-    }
+    const missing = baseFiles.filter((rel) => !files.has(rel) && !changedHere.includes(rel));
+    if (files.has("behaviours.csv") && missing.length <= baseFiles.length / 4) gone = missing;
+    return changed;
+  };
 
-    // Joined one by one, a class's files can disagree about a test's marks:
-    // that's put right here, and the result is sent straight away.
-    const classes = new Set([...before.keys()].flatMap((rel) => rel.match(/^classes\/([^/]+)\//)?.[1] ?? []));
-    let settled = false;
-    for (const cls of classes) if (await settleTests(dir, cls, before, report)) settled = true;
-    if (settled) {
-      await fs.flush();
-      const changed = (await changedFiles(paths)).filter((rel) => !report.failed.some((f) => f.file === rel));
-      await eachFile(changed, async (rel) => {
-        const [ours, base, theirs] = await Promise.all([
-          fs.readTextIfExists(`${paths.copy}/${rel}`),
-          fs.readTextIfExists(baseFile(rel)),
-          disk.readTextIfExists(`${dir}/${rel}`),
-        ]);
-        if (ours !== null && (theirs === base || theirs === ours)) await sendPlain(rel, ours, theirs);
-      });
+  // This computer's copy as the app sees it: through the data folder's own paths, in step with its saves.
+  const copyFile = (rel: string) => `${dir}/${rel}`;
+  /** Files put in this computer's copy, with the number of writes to each by then. */
+  const takenIn = new Map<string, number>();
+  /** Put a file in this computer's copy, unless something was saved there since it was read. */
+  const takeIn = async (rel: string) => {
+    const { base, ours, theirs } = before.get(rel)!;
+    const text = next.get(rel) ?? null;
+    if (text === ours) return;
+    const writes = fs.writes(copyFile(rel));
+    if (!(await fs.replace(copyFile(rel), ours, text))) return;
+    takenIn.set(rel, writes + 1);
+    if (ours === base && theirs !== base) report.pulled.push(rel);
+  };
+
+  /** Have the app read what came in. The base follows, except for a file that was saved again before the app had read it. */
+  const follow = async () => {
+    if (takenIn.size === 0) return;
+    try {
+      await readAgain();
+    } catch (e) {
+      // The app still has what it had, so its copy has to as well: then all of this comes in next time.
+      for (const rel of takenIn.keys()) {
+        await fs.replace(copyFile(rel), next.get(rel) ?? null, before.get(rel)!.ours).catch(() => {});
+        if (notFailed(rel)) report.failed.push({ file: rel, error: describeError(e) });
+      }
+      takenIn.clear();
     }
+    const read = [...takenIn].filter(([rel, writes]) => fs.writes(copyFile(rel)) === writes).map(([rel]) => rel);
+    await eachFile(read, async (rel) => {
+      const text = inFolder.get(rel) ?? null;
+      await (text === null ? fs.removeLocal(baseFile(rel)) : fs.writeAtomic(baseFile(rel), text));
+    });
+  };
+
+  const send = async () => {
+    // What changed only here goes first, whatever comes of the rest.
+    await fs.flush();
+    for (const files of groups(await changedFiles(paths))) {
+      await sortGroup(files, true);
+      const changedThere = files.some((rel) => before.get(rel)?.theirs !== before.get(rel)?.base);
+      if (changedThere) report.held.push(...files.filter((rel) => next.has(rel)));
+      else await writeGroup(files);
+    }
+    if (!atPause) return;
+
+    // Then what had to wait or was saved here since, and what changed only there.
+    const changedHere = await changedFiles(paths);
+    const changedThere = await lookThere(changedHere);
+    for (const files of groups([...changedThere, ...gone, ...changedHere])) {
+      await sortGroup(files);
+      settle(files);
+      await writeGroup(files);
+    }
+    await eachFile(next.keys(), takeIn);
+  };
+  try {
+    await send();
+  } catch (e) {
+    if (e instanceof FolderAway) e.report = report;
+    throw e;
+  } finally {
+    // Also when the data folder goes away halfway: the app has to know what did come in.
+    await follow();
+    // What was joined but got to neither place is joined again next time, and listed then.
+    const joined = report.joined.filter((rel) => takenIn.has(rel) || inFolder.get(rel) === next.get(rel));
+    report.joined = joined;
+    report.clashes = report.clashes.filter(({ file }) => joined.includes(file));
+    for (const rel of joined) await noteConflictCopies(dir, rel, report);
     await nameClashes(dir, before, report);
   }
   return report;

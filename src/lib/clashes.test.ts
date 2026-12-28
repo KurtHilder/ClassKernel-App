@@ -163,7 +163,7 @@ describe.each(routes)("what both computers changed, %s", (_, join) => {
         "question_marks.csv": [["1,2,3,2", "1,2,5,2"]],
       },
     );
-    expect(list(report)).toEqual(["Harry Baker, Practical (mark): 7, not 8", "Harry Baker, Forces test, question 2: 4, not 5"]);
+    expect(list(report).sort()).toEqual(["Harry Baker, Forces test, question 2: 4, not 5", "Harry Baker, Practical (mark): 7, not 8"]);
   });
 
   it("tells the ones about one student apart, which privacy mode covers", async () => {

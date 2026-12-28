@@ -1067,7 +1067,13 @@ export const useApp = create<AppState>((set, get) => {
   async openClass(name) {
     const { dataDir } = get();
     if (!dataDir) return;
-    const data = await loadClassData(dataDir, name);
+    let data: Awaited<ReturnType<typeof loadClassData>>;
+    let before: number;
+    do {
+      before = reloads;
+      data = await loadClassData(dataDir, name);
+      // Changes from another computer came in meanwhile: part of this can be from before them.
+    } while (before !== reloads);
     const { currentClass, toast } = get();
     set({
       currentClass: name,
@@ -1550,10 +1556,12 @@ function send(atPause: boolean): Promise<boolean> {
     try {
       if (!(await isReady(s.realDir))) throw new FolderAway(`${s.realDir} can't be read just now`);
       const paths = await localPaths();
-      const report = await sendChanges(paths, s.realDir, backupStamp(), atPause);
-      if (report.localChanged) await reloadFromCopy();
+      const report = await sendChanges(paths, s.realDir, backupStamp(), atPause, reloadFromCopy);
       showSyncReport(report);
-      const pending = (await changedFiles(paths)).length > 0;
+      unsent = false;
+      const changed = await changedFiles(paths);
+      // Or saved while those were being looked for (watchSaves).
+      const pending = changed.length > 0 || unsent;
       unsent = pending;
       const problem = report.failed[0];
       patchBatched({
@@ -1571,6 +1579,7 @@ function send(atPause: boolean): Promise<boolean> {
       return !pending;
     } catch (e) {
       console.warn("Couldn't send changes to the data folder", e);
+      if (e instanceof FolderAway && e.report) showSyncReport(e.report);
       unsent = true;
       patchBatched({ sending: false, driveAway: true, pending: true, lastError: describeError(e) });
       if (!toldAway) {
@@ -1615,15 +1624,25 @@ function showSyncReport(report: SyncReport, done?: string): void {
   else if (done) useApp.getState().showToast(done);
 }
 
-/** Read again what a send changed here: the whole-folder lists, and the open class, keeping the screen as it is. */
+/** How often a send has had this computer's copy read again (openClass). */
+let reloads = 0;
+
+/**
+ * Read again what a send changed here: the whole-folder lists, and the open
+ * class, keeping the screen as it is. What is typed or tapped while that's
+ * being read is saved too, so then it's read once more, rather than put back
+ * to how it was.
+ */
 async function reloadFromCopy(): Promise<void> {
-  const { dataDir, currentClass } = useApp.getState();
-  if (!dataDir) return;
-  useApp.setState(await loadAppWide(dataDir));
-  if (!currentClass) return;
-  const data = await loadClassData(dataDir, currentClass);
-  // Not if the teacher moved to another class meanwhile.
-  if (useApp.getState().currentClass === currentClass) useApp.setState(data);
+  reloads++;
+  for (;;) {
+    const before = useApp.getState();
+    const { dataDir, currentClass } = before;
+    if (!dataDir) return;
+    const data = { currentClass, ...(await loadAppWide(dataDir)), ...(currentClass ? await loadClassData(dataDir, currentClass) : {}) };
+    const now = useApp.getState();
+    if ((Object.keys(data) as Array<keyof typeof data>).every((k) => now[k] === before[k])) return useApp.setState(data);
+  }
 }
 
 /** Stop working in the copy: everything sent first, then saves go straight to the data folder again. */

@@ -118,6 +118,39 @@ describe("QueuedFS", () => {
     const fs = new QueuedFS(new MemFS());
     expect(await fs.readTextIfExists("nowhere.csv")).toBeNull();
   });
+
+  it("puts something else in a file only if it wasn't saved since it was read", async () => {
+    const disk = new SlowFS();
+    const fs = new QueuedFS(disk);
+    const file = `${await disk.localDir()}/marks.csv`;
+    await fs.writeAtomic(file, "read");
+    expect(await fs.replace(file, "read", "joined")).toBe(true);
+    expect(await disk.readText(file)).toBe("joined");
+    expect(await fs.replace(file, "read", "again")).toBe(false);
+
+    // A save that is on its way to the disk, and one asked for while this waits its turn.
+    const saved = fs.writeAtomic(file, "typed");
+    expect(await fs.replace(file, "joined", "again")).toBe(false);
+    await saved;
+    const [replaced] = await Promise.all([fs.replace(file, "typed", "again"), fs.writeAtomic(file, "typed later")]);
+    expect(replaced).toBe(false);
+    expect(await disk.readText(file)).toBe("typed later");
+
+    expect(await fs.replace(file, "typed later", null)).toBe(true);
+    expect(await disk.readTextIfExists(file)).toBeNull();
+    expect(await fs.replace(file, null, "back")).toBe(true);
+    expect(await disk.readText(file)).toBe("back");
+  });
+
+  it("counts every write asked for, by either spelling of the path", async () => {
+    const fs = new QueuedFS(new SlowFS());
+    expect(fs.writes("d/marks.csv")).toBe(0);
+    const saves = [fs.writeAtomic("d/marks.csv", "1"), fs.writeAtomic("d\\marks.csv", "12")];
+    expect(fs.writes("d//marks.csv")).toBe(2); // though they reach the disk as one
+    await Promise.all(saves);
+    await fs.writeAtomic("d/other.csv", "x");
+    expect(fs.writes("d/marks.csv")).toBe(2);
+  });
 });
 
 describe("MirrorFS", () => {
@@ -165,6 +198,17 @@ describe("MirrorFS", () => {
     mirror.setFolder("G:/Drive/CK", null);
     await fs.writeAtomic("G:/Drive/CK/a.csv", "x");
     expect(await disk.readTextIfExists("/this-computer/local-copy/a.csv")).toBeNull();
+  });
+
+  it("removes a file from this computer's copy only, while the app works there", async () => {
+    const { disk, fs, mirror } = setup();
+    const copy = `${await disk.localDir()}/local-copy`;
+    for (const dir of ["G:/Drive/CK", copy]) await disk.writeAtomic(`${dir}/a.csv`, "x");
+    await expect(fs.removeLocal("G:/Drive/CK/a.csv")).rejects.toThrow(/Not in the app's local folder/);
+    mirror.setFolder("G:/Drive/CK", null, copy);
+    await fs.removeLocal("G:/Drive/CK/a.csv");
+    expect(await disk.readTextIfExists(`${copy}/a.csv`)).toBeNull();
+    expect(await disk.readText("G:/Drive/CK/a.csv")).toBe("x");
   });
 });
 

@@ -24,7 +24,7 @@ import { mergeFile, Clash } from "./merge";
 
 export { isDataFile };
 import * as repo from "./repo";
-import { settleTests, Versions } from "./totals";
+import { settleTests, testFiles, Versions } from "./totals";
 
 export interface LocalPaths {
   root: string;
@@ -271,11 +271,13 @@ export async function syncBack(paths: LocalPaths, realDir: string, stamp: string
   }
 
   for (const cls of touchedClasses) {
-    // The ones only another computer changed weren't read above, and are still as they were. The last two have the names.
-    for (const f of ["assessment_questions", "question_marks", "marks", "students", "assessments"].map((name) => `classes/${cls}/${name}.csv`)) {
+    // The ones only another computer changed weren't read above, and are still as they were. The students' has their names.
+    const now = new Map<string, string | null>();
+    for (const f of [...testFiles(cls), `classes/${cls}/students.csv`]) {
       if (!before.has(f)) await read(f);
+      now.set(f, await fs.readTextIfExists(`${dir}/${f}`));
     }
-    await settleTests(dir, cls, before, report);
+    for (const { file, text } of settleTests(cls, now, before, report)) await write(file, text);
     await noteLikelyDuplicates(dir, cls, report);
   }
   await nameClashes(dir, before, report);
