@@ -143,8 +143,9 @@ a backup, and **Save to data folder** (Export can still save anywhere).
 
 When the folder is back, and has stayed back for half a minute (so Google Drive has caught up), ClassKernel copies
 this computer's changes into it — not mid-lesson in teaching mode, but as soon as you leave it, or straight away by
-pressing the chip (it reads **Folder back · Copy back now**). If you close the app first, it happens at the next
-launch. A short message says when it's done:
+pressing the chip (it reads **Folder back · Copy back now**). You can go on working meanwhile: the page stays as it is,
+and what you type then is copied too. If you close the app first, it happens at the next launch. A short message says
+when it's done:
 
 ![The changes are back in the data folder](../images/folder-copied-back.png)
 
@@ -160,10 +161,10 @@ launch. A short message says when it's done:
   the list.
   Seating plans, room layouts and the behaviour buttons are joined as whole units, so a plan never mixes two
   arrangements.
-- Both original versions of every file it touched are kept in `backups/.sync/<date and time>/` (`drive/` and
+- Both original versions of every file it joined are kept in `backups/.sync/<date and time>/` (`drive/` and
   `this-computer/`), so nothing is lost even then.
-- A class renamed on another computer meanwhile isn't re-created: your changes to it are kept in that folder and the
-  summary says so.
+- A class renamed or deleted on another computer meanwhile isn't re-created: your changes to it are kept in that folder
+  and the summary says so.
 - A file that can't be copied just then (open in Excel, say) is left for later; everything else goes, and the app
   carries on sending that file in the background until it's done.
 

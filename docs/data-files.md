@@ -292,9 +292,10 @@ isn't uploaded in full at every launch. Only on a computer that keeps no copy (*
 are they made in the data folder's `backups/`, as all of them were before. Older snapshots there stay listed under
 Restore, and nothing new is added or deleted there. A restore copies back only the `.csv` and `.md` files.
 
-`backups/.sync/<YYYY-MM-DD_hhmmss>/` holds both originals of every file changed when this computer's copy was copied
-back after the data folder had been unavailable: `drive/` (the data folder's version) and `this-computer/`, with the
-real file names. These aren't listed under Restore a backup and are never deleted automatically.
+`backups/.sync/<YYYY-MM-DD_hhmmss>/` holds both originals of every file that was joined because it had changed on this
+computer and on another: `drive/` (the data folder's version) and `this-computer/`, with the real file names. A file
+changed here and removed on another computer (its class was renamed, say) is kept in `this-computer/` too. These aren't
+listed under Restore a backup and are never deleted automatically.
 
 ## This computer's copy (not in the data folder)
 
@@ -303,8 +304,8 @@ Kept in the app's own folder on each computer (`%LOCALAPPDATA%\com.classkernel.a
 | Path | |
 | --- | --- |
 | `local-copy/` | The data folder without `backups/` and `exports/`, refreshed at each launch and updated by every save. `.source.json` records which folder and when. |
-| `offline-base/` | While working from the copy: the copy as it was when the data folder went missing, what the changes are compared against when copying back. |
-| `offline-session.json` | Present while this computer has changes not yet copied back. |
+| `offline-base/` | Each file as this computer last had it in common with the data folder. What has changed since, here and there, is found by comparing with it. |
+| `offline-session.json` | Present while this computer may have changes that aren't in the data folder yet. The next launch then carries on from the copy and sends them. |
 | `backups/<YYYY-MM-DD_hhmmss>/` | The launch snapshots, as described under Backups above, while this computer keeps a copy. Removed with it when **Keep a copy on this computer** is switched off. |
 | `state.json` | The data folder in use. |
 

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { MemFS, setFS, setFolder } from "./fs";
-import { CopyBackIncomplete, LocalPaths, SyncReport, localPaths, startOfflineSession, syncBack } from "./offline";
+import { LocalPaths, SyncReport, localPaths, startOfflineSession } from "./offline";
 import { sendChanges } from "./batchSync";
 import { setTimeZone } from "./time";
 
@@ -33,8 +33,6 @@ type Edits = Record<string, Array<[string, string]>>;
 let disk: MemFS;
 let paths: LocalPaths;
 
-/** Let the two computers make their changes, join them, and give the report. */
-type Route = (here: Edits, there: Edits) => Promise<SyncReport>;
 const edit = async (dir: string, edits: Edits) => {
   for (const [name, changes] of Object.entries(edits)) {
     const rel = name in FOLDER ? name : `classes/10A/${name}`;
@@ -46,25 +44,12 @@ const edit = async (dir: string, edits: Edits) => {
     await disk.writeAtomic(`${dir}/${rel}`, text);
   }
 };
-const routes: Array<[string, Route]> = [
-  [
-    "sent in batches",
-    async (here, there) => {
-      setFolder(REAL, null, paths.copy);
-      await edit(paths.copy, here);
-      await edit(REAL, there);
-      return sendChanges(paths, REAL, "s1", true);
-    },
-  ],
-  [
-    "copied back after working offline",
-    async (here, there) => {
-      await edit(paths.copy, here);
-      await edit(REAL, there);
-      return syncBack(paths, REAL, "s1");
-    },
-  ],
-];
+/** Let the two computers make their changes, join them, and give the report. */
+const join = async (here: Edits, there: Edits): Promise<SyncReport> => {
+  await edit(paths.copy, here);
+  await edit(REAL, there);
+  return sendChanges(paths, REAL, "s1", true);
+};
 
 /** The list as the banner has it (FolderBanner). */
 const list = (report: SyncReport) =>
@@ -81,10 +66,11 @@ beforeEach(async () => {
   for (const [rel, text] of Object.entries(FOLDER)) await disk.writeAtomic(`${REAL}/${rel}`, text);
   await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
   await startOfflineSession(paths, REAL);
+  setFolder(REAL, null, paths.copy);
 });
 afterAll(() => setTimeZone(""));
 
-describe.each(routes)("what both computers changed, %s", (_, join) => {
+describe("what both computers changed", () => {
   it.each([
     ["a question's mark", "question_marks.csv", "1,2,3,2", "1,2,1.5,2", "1,2,5,2", "Harry Baker, Forces test, question 2: 1,5, not 5"],
     ["a test's one mark", "marks.csv", "a-2,s-1,6", "a-2,s-1,7.5", "a-2,s-1,8", "Harry Baker, Practical (mark): 7,5, not 8"],
@@ -187,27 +173,22 @@ describe.each(routes)("what both computers changed, %s", (_, join) => {
 });
 
 it("a file that can't be read just then costs only a name", async () => {
-  const [, copyBack] = routes[1];
   const read = disk.readTextIfExists.bind(disk);
   disk.readTextIfExists = async (path) => {
-    if (path === `${REAL}/behaviours.csv`) throw new Error("open in Excel");
+    if (path.endsWith("/behaviours.csv")) throw new Error("open in Excel");
     return read(path);
   };
-  const report = await copyBack({ "behaviour.csv": [["DIS,-1", "DIS,-2"]] }, { "behaviour.csv": [["DIS,-1", "DIS,-3"]] });
+  const report = await join({ "behaviour.csv": [["DIS,-1", "DIS,-2"]] }, { "behaviour.csv": [["DIS,-1", "DIS,-3"]] });
   expect(list(report)).toEqual(["Harry Baker, 2026-03-09 10:15, DIS (points): -2, not -3"]);
 });
 
-it("an incomplete copy-back has the names too", async () => {
-  const [, copyBack] = routes[1];
+it("the names are there too if not everything could be sent", async () => {
   const write = disk.writeAtomic.bind(disk);
   disk.writeAtomic = async (path, text, ...rest) => {
     if (path === `${REAL}/classes/10A/seating.csv`) throw new Error("open in Excel");
     return write(path, text, ...rest);
   };
-  const report = await copyBack(
-    { "attendance.csv": [["P,", "A,"]], "seating.csv": [["s-1", "s-2"]] },
-    { "attendance.csv": [["P,", "L,"]] },
-  ).catch((e: unknown) => (e as CopyBackIncomplete).report);
+  const report = await join({ "attendance.csv": [["P,", "A,"]], "seating.csv": [["s-1", "s-2"]] }, { "attendance.csv": [["P,", "L,"]] });
   expect(report.failed.map((f) => f.file)).toEqual(["classes/10A/seating.csv"]);
   expect(list(report)).toEqual(["Harry Baker, 2026-03-09 (status): A, not L"]);
 });

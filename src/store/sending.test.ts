@@ -1,10 +1,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemFS, getFS, setFS, setFolder } from "../lib/fs";
-import { changedFiles, localPaths } from "../lib/offline";
+import { changedFiles, localPaths, readSession, readSource } from "../lib/offline";
 import { questionTotal, withQuestionMark } from "../lib/questionMarks";
 import * as repo from "../lib/repo";
+import { currentTimeZone, setTimeZone } from "../lib/time";
 import type { Mark, QuestionMark } from "../lib/types";
-import { setSimulateDrive, useApp } from "./appStore";
+import { sendBeforeClosing, sendTiming, setSimulateDrive, useApp } from "./appStore";
 
 // Sending to a synced folder takes a while, and the teacher goes on working
 // meanwhile, here or on another computer. Whatever step of a send a mark is
@@ -177,6 +178,8 @@ function hide(which: (rel: string) => boolean, dir = REAL) {
   for (const [path] of hidden) disk.files.delete(path);
   return () => hidden.forEach(([path, text]) => disk.files.set(path, text));
 }
+/** Until a send that was started in the background is done. */
+const sent = () => expect.poll(() => app().folderStatus, { interval: 1 }).toMatchObject({ kind: "batched", sending: false, lastSent: expect.any(String) });
 
 describe("when Google Drive doesn't show the open class for a moment", () => {
   it.each([
@@ -254,5 +257,246 @@ describe("when the open class has been missing for ten minutes", () => {
     hide(its, OTHER);
     expect(await openAfter(10)).toBe("10A");
     expect(await openAfter(10)).toBe("11B");
+  });
+});
+
+it("goes by the time zone chosen on another computer", async () => {
+  await open();
+  await disk.writeAtomic(`${REAL}/settings.csv`, "key,value\r\ntime_zone,Pacific/Auckland\r\n");
+  await app().sendNow();
+  expect(currentTimeZone()).toBe("Pacific/Auckland");
+  setTimeZone("");
+});
+
+describe("when this computer is to stop working in its copy", () => {
+  const { minuteMs } = sendTiming;
+  const settings: Record<string, string> = {};
+  beforeEach(async () => {
+    vi.stubGlobal("localStorage", { getItem: (key: string) => settings[key] ?? null, setItem: (key: string, value: string) => (settings[key] = value) });
+    await open();
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sendTiming.minuteMs = minuteMs;
+    for (const key of Object.keys(settings)) delete settings[key];
+  });
+
+  it("does so once, however often it's asked", async () => {
+    type("ben", 2, 4);
+    const { base, session } = await localPaths();
+    const removeLocal = vi.spyOn(disk, "removeLocal");
+    await Promise.all([app().setSendEvery("now"), app().setSendEvery("now")]);
+    expect(app()).toMatchObject({ folderStatus: null, saveError: null });
+    await everywhere({ harry: "2+2=4", amy: "2+2=4", ben: "2+4=6" }, "asked twice");
+    expect(removeLocal.mock.calls).toEqual([[session], [base]]);
+  });
+
+  it("goes on in it if the teacher changes their mind before everything could be sent", async () => {
+    sendTiming.minuteMs = 1;
+    type("ben", 2, 4);
+    const show = hide((rel) => rel === "classes/10A/question_marks.csv");
+    await app().setKeepLocalCopy(false);
+    await app().setKeepLocalCopy(true);
+    show();
+    await expect.poll(() => app().folderStatus, { interval: 1 }).toMatchObject({ pending: false });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(app().folderStatus).toMatchObject({ kind: "batched" });
+  });
+});
+
+describe("when Google Drive wasn't there yet at the start, and comes back", () => {
+  const AWAY = `${REAL}-not-there-yet`;
+  /** The app as started again without it: working from this computer's copy, with class 10A on screen. */
+  async function openWithoutDrive() {
+    await open();
+    await sendBeforeClosing();
+    await disk.rename(REAL, AWAY);
+    setFolder(null, null);
+    useApp.setState({ dataDir: null, classes: [], currentClass: null, folderStatus: { kind: "waiting", realDir: REAL, since: 0, copyAvailable: true } });
+    await app().openLocalCopy();
+    expect(app()).toMatchObject({ dataDir: REAL, currentClass: "10A", folderStatus: { kind: "copy", realDir: REAL } });
+  }
+
+  it.each([
+    ["nothing changed there", () => {}, "2+4=6"],
+    ["with another mark for the same student there", () => typeThere("10A", "ben", 1, 5), "5+4=9"],
+  ])("loses no mark, whichever step another is typed at while this computer's are sent (%s)", { timeout: 60_000 }, async (_, there, ben) => {
+    for (let step = 1; ; step++) {
+      await openWithoutDrive();
+      type("ben", 2, 4);
+      await disk.rename(AWAY, REAL);
+      there();
+      const seen = new Set<string>();
+      const stop = useApp.subscribe((s) => seen.add(`${s.folderStatus?.kind}, ${s.currentClass} open`));
+      const typed = atStep(step, () => type("harry", 2, 3));
+      await app().syncNow();
+      await sent();
+      if (!typed()) return expect(step).toBeGreaterThan(100);
+      const when = `typed at step ${step}`;
+      expect(onScreen().harry, when).toBe("2+3=5");
+      expect(app().toast?.message, when).toMatch(/^Your data folder is back — this computer's changes are in it/);
+      await app().sendNow();
+      stop();
+      await everywhere({ harry: "2+3=5", amy: "2+2=4", ben }, when);
+      // The page stays as it was all along.
+      expect([...seen].filter((s) => s !== "copy, 10A open"), when).toEqual(["batched, 10A open"]);
+    }
+  });
+
+  it("backs the folder up once this computer's changes are in it, and saves meanwhile", async () => {
+    await openWithoutDrive();
+    type("ben", 2, 4);
+    await disk.rename(AWAY, REAL);
+    typeThere("10A", "ben", 1, 5);
+    const { snapshot } = disk;
+    let goOn: (() => void) | undefined;
+    disk.snapshot = async (...args) => {
+      await new Promise<void>((resolve) => (goOn = resolve));
+      return snapshot.call(disk, ...args);
+    };
+    await app().syncNow();
+    await expect.poll(() => goOn, { interval: 1 }).toBeDefined();
+    expect(app().toast?.message).toBe("Your data folder is back — this computer's changes are in it, joined with changes made on another computer");
+    const { backups, copy } = await localPaths();
+    type("harry", 2, 3);
+    await expect.poll(() => inFiles(copy).harry, { interval: 1 }).toBe("2+3=5");
+    goOn!();
+    const copies = () => [...disk.files].filter(([path]) => path.startsWith(`${backups}/`) && path.endsWith("/classes/10A/question_marks.csv")).map(([, text]) => text);
+    await expect.poll(copies, { interval: 1 }).toContainEqual(expect.stringContaining("t1,ben,2,4,"));
+  });
+
+  it("says so if something can't go yet, and goes on sending it", async () => {
+    await openWithoutDrive();
+    type("ben", 2, 4);
+    await disk.rename(AWAY, REAL);
+    const show = hide((rel) => rel === "classes/10A/question_marks.csv");
+    await app().syncNow();
+    await sent();
+    expect(app().toast?.message).toBe("Your data folder is back. Not everything could be sent yet (classes/10A/question_marks.csv) — it's tried again by itself");
+    show();
+    await app().sendNow();
+    await everywhere({ harry: "2+2=4", amy: "2+2=4", ben: "2+4=6" }, "shown again");
+  });
+
+  it("goes on trying if it's gone again, quietly", async () => {
+    await openWithoutDrive();
+    type("ben", 2, 4);
+    await disk.rename(AWAY, REAL);
+    // There when it's looked for, and gone by the time something is sent.
+    atStep(2, () => void disk.rename(REAL, AWAY));
+    const message = app().toast?.message;
+    await app().syncNow();
+    await expect.poll(() => app().folderStatus, { interval: 1 }).toMatchObject({ kind: "batched", sending: false, driveAway: true, pending: true });
+    expect(app().toast?.message).toBe(message);
+    expect(onScreen().ben).toBe("2+4=6");
+    await disk.rename(AWAY, REAL);
+    await app().sendNow();
+    await everywhere({ harry: "2+2=4", amy: "2+2=4", ben: "2+4=6" }, "back for good");
+  });
+
+  describe("with changes sent at every save", () => {
+    const { minuteMs } = sendTiming;
+    beforeEach(async () => {
+      await openWithoutDrive();
+      vi.stubGlobal("localStorage", { getItem: (key: string) => (key === "classkernel.sendEvery" ? "now" : null) });
+      type("ben", 2, 4);
+      await disk.rename(AWAY, REAL);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      sendTiming.minuteMs = minuteMs;
+    });
+
+    it("saves in the folder itself again", async () => {
+      await app().syncNow();
+      await expect.poll(() => app().folderStatus, { interval: 1 }).toBeNull();
+      expect(await readSession(await localPaths())).toBeNull();
+      type("harry", 2, 3);
+      await getFS().flush();
+      await everywhere({ harry: "2+3=5", amy: "2+2=4", ben: "2+4=6" }, "saved straight there");
+    });
+
+    it("does so by itself as soon as everything could be sent", async () => {
+      sendTiming.minuteMs = 1;
+      const show = hide((rel) => rel === "classes/10A/question_marks.csv");
+      await app().syncNow();
+      await sent();
+      expect(app().folderStatus).toMatchObject({ pending: true });
+      show();
+      // But not in teaching mode, or with a question on screen.
+      for (const busy of [{ focusMode: true }, { focusMode: false, dialog: { kind: "confirm" as const, title: "Sure?" } }]) {
+        useApp.setState(busy);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(app().folderStatus).toMatchObject({ kind: "batched" });
+      }
+      useApp.setState({ dialog: null });
+      await expect.poll(() => app().folderStatus, { interval: 1 }).toBeNull();
+      await everywhere({ harry: "2+2=4", amy: "2+2=4", ben: "2+4=6" }, "sent after all");
+    });
+  });
+
+  describe("in another place", () => {
+    const MOVED = "H:/My Drive/ClassKernel";
+    const choose = async (path: string, answer: boolean) => {
+      const chosen = app().chooseDataDir(path);
+      await expect.poll(() => app().dialog ?? app().toast?.message, { interval: 1 }).not.toBe(before);
+      if (app().dialog) app().resolveDialog(answer);
+      await chosen;
+    };
+    let before: string | undefined;
+    beforeEach(async () => {
+      await openWithoutDrive();
+      type("ben", 2, 4);
+      before = app().toast?.message;
+    });
+
+    it("carries on there once the teacher has chosen it", async () => {
+      await disk.rename(AWAY, MOVED);
+      disk.files.delete(`${MOVED}/classes/11B/assessments.csv`); // not there yet, say
+      await choose(MOVED, true);
+      await sent();
+      expect(app()).toMatchObject({ dataDir: MOVED, currentClass: "10A", syncReport: null });
+      expect(app().toast?.message).toBe("Your data folder is back — this computer's changes are in it");
+      for (const marks of [onScreen(), inFiles(MOVED), inFiles((await localPaths()).copy)]) expect(marks).toEqual({ harry: "2+2=4", amy: "2+2=4", ben: "2+4=6" });
+      // The next start looks for it there too.
+      const paths = await localPaths();
+      expect([(await readSession(paths))?.realDir, (await readSource(paths))?.realDir]).toEqual([MOVED, MOVED]);
+    });
+
+    it("goes on working from the copy if the teacher would rather not", async () => {
+      await disk.rename(AWAY, MOVED);
+      await choose(MOVED, false);
+      expect(app()).toMatchObject({ dataDir: REAL, folderStatus: { kind: "copy" } });
+      expect(inFiles(MOVED).ben).toBe("2+2=4");
+    });
+
+    it("goes on working from the copy if that can't be opened", async () => {
+      await disk.rename(AWAY, MOVED);
+      const { copy } = await localPaths();
+      const { listDir } = disk;
+      let denied = 0;
+      disk.listDir = async (path) => {
+        if (path === `${copy}/classes` && !denied++) throw new Error("Access is denied. (os error 5)");
+        return listDir.call(disk, path);
+      };
+      await choose(MOVED, true);
+      expect(app()).toMatchObject({ dataDir: REAL, currentClass: "10A", folderStatus: { kind: "copy", realDir: REAL } });
+      expect(app().toast?.message).toBe("Couldn't copy your changes there — still working from this computer's copy");
+      type("harry", 2, 3);
+      await getFS().flush();
+      for (const marks of [onScreen(), inFiles(copy)]) expect(marks).toEqual({ harry: "2+3=5", amy: "2+2=4", ben: "2+4=6" });
+    });
+
+    it("doesn't send them to a folder with other classes in it", async () => {
+      const OTHER = "H:/My Drive/Last year";
+      await repo.ensureDataDir(OTHER);
+      await repo.saveClassInfo(OTHER, { name: "9C", year: "9", subject: "PS", room: "", notes: "", archived: false, color: "" });
+      const there = () => [...disk.files].filter(([path]) => path.startsWith(OTHER));
+      const was = there();
+      await choose(OTHER, true);
+      expect(app().toast?.message).toMatch(/^That folder doesn't hold your ClassKernel data/);
+      expect(app()).toMatchObject({ dataDir: REAL, currentClass: "10A", folderStatus: { kind: "copy" } });
+      expect(there()).toEqual(was);
+    });
   });
 });

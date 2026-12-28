@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { MemFS, getFS, setFS } from "./fs";
+import { MemFS, setFS, setFolder } from "./fs";
 import { stringifyCsv, parseCsv } from "./csv";
 import * as repo from "./repo";
+import { sendChanges } from "./batchSync";
 import {
-  CopyBackIncomplete,
   LocalPaths,
   SettleTracker,
   changedFiles,
@@ -13,7 +13,6 @@ import {
   readSession,
   startOfflineSession,
   isDataFile,
-  syncBack,
 } from "./offline";
 
 const REAL = "G:/My Drive/ClassKernel";
@@ -93,44 +92,54 @@ describe("an offline period", () => {
   });
 });
 
-describe("syncBack", () => {
+describe("once the folder is back, this computer's changes", () => {
   const ATT = `classes/${CLS}/attendance.csv`;
   const offline = async (rel: string, text: string) => {
     await startOfflineSession(paths, REAL);
     await disk.writeAtomic(`${paths.copy}/${rel}`, text);
   };
+  /** Sent there from this computer's copy, as at any natural pause (batchSync.ts). Then the folder itself can be read. */
+  const comeBack = async (stamp = "s1") => {
+    setFolder(REAL, null, paths.copy);
+    const report = await sendChanges(paths, REAL, stamp, true);
+    setFolder(null, null);
+    if (report.failed.length > 0) return report;
+    // What came of it is here as well, with nothing left to send.
+    expect(await changedFiles(paths)).toEqual([]);
+    for (const [path, text] of disk.files) if (path.startsWith(`${paths.copy}/classes/`)) expect(await disk.readText(path.replace(paths.copy, REAL))).toBe(text);
+    return report;
+  };
 
-  it("copies a change across when the data folder hasn't changed, keeping the original", async () => {
+  it("are copied across when the data folder hasn't changed", async () => {
     await offline(ATT, att(["2026-03-09", "s1", "P"], ["2026-03-10", "s1", "A"]));
-    const r = await syncBack(paths, REAL, "s1");
-    expect(r.copied).toEqual([ATT]);
+    expect(await comeBack()).toMatchObject({ copied: [ATT], joined: [], keptAside: [], notes: [] });
     expect(await disk.readText(`${REAL}/${ATT}`)).toBe(att(["2026-03-09", "s1", "P"], ["2026-03-10", "s1", "A"]));
-    expect(await disk.readText(`${REAL}/backups/.sync/s1/drive/${ATT}`)).toBe(att(["2026-03-09", "s1", "P"]));
-    expect(await readSession(paths)).toBeNull();
-    expect(await disk.exists(paths.base)).toBe(false);
   });
 
-  it("joins with work done on another computer since the copy was taken", async () => {
+  it("are joined with work done on another computer since the copy was taken", async () => {
     await offline(ATT, att(["2026-03-09", "s1", "P"], ["2026-03-10", "s1", "A"]));
     await disk.writeAtomic(`${REAL}/${ATT}`, att(["2026-03-09", "s1", "L"], ["2026-03-09", "s2", "P"]));
-    const r = await syncBack(paths, REAL, "s1");
+    const r = await comeBack();
     expect(r.joined).toEqual([ATT]);
     const rows = parseCsv(await disk.readText(`${REAL}/${ATT}`)).map((x) => `${x.date} ${x.student_id} ${x.status}`);
     expect(rows).toEqual(["2026-03-09 s1 L", "2026-03-09 s2 P", "2026-03-10 s1 A"]);
-    expect(await disk.readTextIfExists(`${REAL}/backups/.sync/s1/this-computer/${ATT}`)).not.toBeNull();
+    // Both originals are kept.
+    for (const [side, mark] of [["drive", "2026-03-09,s1,L"], ["this-computer", "2026-03-10,s1,A"]]) {
+      expect(await disk.readText(`${REAL}/backups/.sync/s1/${side}/${ATT}`)).toContain(mark);
+    }
   });
 
-  it("joins work from a session that was closed before Drive came back", async () => {
+  it("go there too from a session that was closed before Drive came back", async () => {
     await offline(ATT, att(["2026-03-09", "s1", "P"], ["2026-03-10", "s1", "A"]));
     // The app closes; next morning Drive is up. Boot sees the marker first.
     const next = await localPaths();
     const session = await readSession(next);
     expect(decideBoot({ savedDir: REAL, session, ready: true, source: null })).toEqual({ kind: "open", dir: REAL });
-    await syncBack(next, REAL, "s2");
+    await comeBack();
     expect(await disk.readText(`${REAL}/${ATT}`)).toContain("2026-03-10,s1,A");
   });
 
-  it("copies the rest when one file can't be read just now, and keeps the marker for it", async () => {
+  it("go across but for a file that can't be read just now, which goes the next time", async () => {
     await offline(ATT, att(["2026-03-09", "s1", "P"], ["2026-03-10", "s1", "A"]));
     const info = `classes/${CLS}/class.md`;
     await disk.writeAtomic(`${paths.copy}/${info}`, (await disk.readText(`${paths.copy}/${info}`)).replace("Lab 3", "Lab 7"));
@@ -139,47 +148,45 @@ describe("syncBack", () => {
     const { readTextIfExists } = disk;
     disk.readTextIfExists = (path) =>
       path === `${REAL}/${ATT}` ? Promise.reject(new Error("os error 32")) : readTextIfExists.call(disk, path);
-    const err = await syncBack(paths, REAL, "s1").catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(CopyBackIncomplete);
-    expect((err as CopyBackIncomplete).report.copied).toEqual([info]);
-    expect((err as CopyBackIncomplete).report.failed.map((f) => f.file)).toEqual([ATT]);
+    expect(await comeBack()).toMatchObject({ copied: [info], failed: [{ file: ATT, error: "os error 32" }] });
     expect(await disk.readText(`${REAL}/${info}`)).toContain("Lab 7");
-    expect(await readSession(paths)).not.toBeNull();
+    expect(await changedFiles(paths)).toEqual([ATT]);
 
     disk.readTextIfExists = readTextIfExists;
-    const r = await syncBack(paths, REAL, "s2");
-    expect(r.copied).toContain(ATT);
+    expect((await comeBack("s2")).copied).toEqual([ATT]);
     expect(await disk.readText(`${REAL}/${ATT}`)).toContain("2026-03-10,s1,A");
-    expect(await readSession(paths)).toBeNull();
   });
 
-  it("doesn't re-create a class renamed on another computer", async () => {
+  it("don't make a class again that was renamed on another computer", async () => {
+    await repo.saveStudents(REAL, CLS, [{ id: "s1", firstName: "Harry", lastName: "Baker", adamNo: "", gender: "", flags: "", notes: "" }]);
+    await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
     await offline(ATT, att(["2026-03-09", "s1", "P"], ["2026-03-10", "s1", "A"]));
     await disk.rename(`${REAL}/classes/${CLS}`, `${REAL}/classes/10A Physics`);
-    const r = await syncBack(paths, REAL, "s1");
+    const r = await comeBack();
     expect(r.keptAside).toHaveLength(1);
     expect(r.keptAside[0].reason).toMatch(/renamed or removed/);
     expect(await disk.exists(`${REAL}/classes/${CLS}/attendance.csv`)).toBe(false);
     expect(await disk.readTextIfExists(`${REAL}/backups/.sync/s1/this-computer/${ATT}`)).not.toBeNull();
   });
 
-  it("writes a class created while offline", async () => {
+  it("can be a whole new class", async () => {
     await startOfflineSession(paths, REAL);
     await disk.writeAtomic(`${paths.copy}/classes/11B/class.md`, "---\nname: 11B\n---\n");
-    const r = await syncBack(paths, REAL, "s1");
+    const r = await comeBack();
     expect(r.copied).toEqual(["classes/11B/class.md"]);
-    expect(await disk.exists(`${REAL}/classes/11B/class.md`)).toBe(true);
+    expect(await disk.readText(`${REAL}/classes/11B/class.md`)).toContain("name: 11B");
   });
 
-  it("leaves a file it can't safely join, with both versions kept", async () => {
+  it("are kept aside if they can't safely be joined", async () => {
     await offline(ATT, att(["2026-03-09", "s1", "A"]));
     await disk.writeAtomic(`${REAL}/${ATT}`, "");
-    const r = await syncBack(paths, REAL, "s1");
+    const r = await comeBack();
     expect(r.keptAside[0].reason).toMatch(/empty/);
     expect(await disk.readText(`${REAL}/${ATT}`)).toBe("");
+    expect(await disk.readText(`${REAL}/backups/.sync/s1/this-computer/${ATT}`)).toContain("2026-03-09,s1,A");
   });
 
-  it("picks up where it stopped after a failure, without doubling anything", async () => {
+  it("go on where they stopped after a failure, without doubling anything", async () => {
     const BEH = `classes/${CLS}/behaviour.csv`;
     const cols = ["timestamp", "student_id", "code", "points", "note"];
     await startOfflineSession(paths, REAL);
@@ -193,12 +200,11 @@ describe("syncBack", () => {
       if (path.startsWith(`${REAL}/classes`) && ++writes > 1) throw new Error("Drive went away");
       return real(path, text, root);
     };
-    await expect(syncBack(paths, REAL, "s1")).rejects.toThrow("Drive went away");
-    expect(await readSession(paths)).not.toBeNull();
+    expect((await comeBack()).failed).toEqual([{ file: BEH, error: "Drive went away" }]);
     disk.writeAtomic = real;
-    await syncBack(paths, REAL, "s2");
-    expect(parseCsv(await getFS().readText(`${REAL}/${BEH}`))).toHaveLength(2);
-    expect(await getFS().readText(`${REAL}/${ATT}`)).toContain("2026-03-10,s1,A");
+    await comeBack("s2");
+    expect(parseCsv(await disk.readText(`${REAL}/${BEH}`))).toHaveLength(2);
+    expect(await disk.readText(`${REAL}/${ATT}`)).toContain("2026-03-10,s1,A");
   });
 
   it("works test totals out again from the joined question marks", async () => {
@@ -229,7 +235,7 @@ describe("syncBack", () => {
       ),
     );
     await disk.writeAtomic(`${REAL}/${MK}`, stringifyCsv([{ assessment_id: "t1", student_id: "s1", mark: 5, comment: "" }], mcols));
-    await syncBack(paths, REAL, "s1");
+    await comeBack();
     const marks = await repo.loadMarks(REAL, CLS);
     expect(marks.find((m) => m.studentId === "s1")?.mark).toBe(7);
   });
@@ -249,7 +255,7 @@ describe("syncBack", () => {
     // Offline the mark for question 3 changes to 5; at home question 2 is taken out.
     await save(paths.copy, three, 4, 3, 5);
     await save(REAL, [question("1", 1), question("3", 2)], 4, 2);
-    await syncBack(paths, REAL, "s1");
+    await comeBack();
     expect(await repo.loadQuestionMarks(REAL, CLS)).toEqual(marks(4, 5));
     expect((await repo.loadMarks(REAL, CLS)).map((m) => m.mark)).toEqual([9]);
     expect(await disk.readText(`${REAL}/classes/${CLS}/question_marks.csv`)).toContain("t1,s1,2,5,3"); // its number now, and its id
@@ -271,7 +277,7 @@ describe("syncBack", () => {
     await save(paths.copy, 2, ["s1", 2, 4, ""], ["s2", 2, 4, "Late"]);
     await save(REAL, 1);
     await repo.saveMarks(REAL, CLS, [...(await repo.loadMarks(REAL, CLS)), { assessmentId: "t1", studentId: "s2", mark: null, comment: "Late" }]);
-    const report = await syncBack(paths, REAL, "s1");
+    const report = await comeBack();
     expect((await repo.loadMarks(REAL, CLS)).map((m) => [m.studentId, m.mark, m.comment])).toEqual([["s3", 5, ""], ["s2", null, "Late"]]);
     // The marks typed offline aren't thrown away: they are listed, and still in the file.
     expect(report.clashes.filter((c) => c.file.endsWith("question_marks.csv")).map((c) => [c.clash.what, c.clash.ours])).toEqual([
@@ -294,26 +300,41 @@ describe("syncBack", () => {
     // Offline an overall mark is typed (by a version that left the question's mark as it was); at home, a mark for another test.
     await repo.saveMarks(paths.copy, CLS, [typed("t1", "s1", 6)]);
     await repo.saveMarks(REAL, CLS, [typed("t1", "s1", 4), typed("t2", "s1", 9)]);
-    await syncBack(paths, REAL, "s1");
+    await comeBack();
     expect((await repo.loadMarks(REAL, CLS)).map((m) => [m.assessmentId, m.mark])).toEqual([["t1", 6], ["t2", 9]]);
   });
 
-  it("points out a student added on both computers", async () => {
-    const ST = `classes/${CLS}/students.csv`;
-    const cols = ["id", "first_name", "last_name", "adam_no", "gender", "flags", "notes"];
-    const s = (id: string) => ({ id, first_name: "Thabo", last_name: "Mokoena", adam_no: "", gender: "", flags: "", notes: "" });
+  it("are pointed out if they are twice there now: a student or a test added on both computers", async () => {
+    const student = (id: string, firstName: string, lastName: string, adamNo = "") => ({ id, firstName, lastName, adamNo, gender: "", flags: "", notes: "" });
+    const test = (id: string, title: string, date = "2026-03-02") => ({ id, title, date, totalMarks: 10, category: "Test", questionCount: 1, contentArea: "", kind: "informal" as const, weight: 1 });
+    // Two boys of the same name were there already, and two tests.
+    const students = [student("s1", "Sam", "Nel"), student("s2", "Sam", "Nel")];
+    const tests = [test("t1", "Quiz"), test("t2", "Quiz")];
+    await repo.saveStudents(REAL, CLS, students);
+    await repo.saveAssessments(REAL, CLS, tests);
+    await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
     await startOfflineSession(paths, REAL);
-    await disk.writeAtomic(`${paths.copy}/${ST}`, stringifyCsv([s("a1")], cols));
-    await disk.writeAtomic(`${REAL}/${ST}`, stringifyCsv([s("b2")], cols));
-    const r = await syncBack(paths, REAL, "s1");
-    expect(r.notes.some((n) => n.includes("Thabo Mokoena appears twice"))).toBe(true);
+    await repo.saveStudents(paths.copy, CLS, [...students, student("a1", "Thabo", "Mokoena"), student("a2", "Liam", "Smith", "123"), student("a3", "Ben", "Roux", "7")]);
+    await repo.saveStudents(REAL, CLS, [...students, student("b1", "thabo", "Mokoena "), student("b2", "William", "Smith", "123"), student("b3", "Ben", "Le Roux", "8")]);
+    await repo.saveAssessments(paths.copy, CLS, [...tests, test("a1", "Forces"), test("a2", "Waves")]);
+    await repo.saveAssessments(REAL, CLS, [...tests, test("b1", "forces"), test("b2", "Waves", "2026-04-02")]);
+    const twice = [
+      `${CLS}: "Forces" (2026-03-02) appears twice on the Marks page.`,
+      `${CLS}: Thabo Mokoena appears twice in the class list — remove one in Settings → Students.`,
+      `${CLS}: Liam Smith appears twice in the class list — remove one in Settings → Students.`,
+    ];
+    expect((await comeBack()).notes).toEqual(twice);
+    // Said once: they are both there on both computers from now on.
+    await repo.saveStudents(paths.copy, CLS, [...(await repo.loadStudents(paths.copy, CLS)), student("a4", "Tom", "Fox")]);
+    await repo.saveStudents(REAL, CLS, [...(await repo.loadStudents(REAL, CLS)), student("b4", "Dan", "Fox")]);
+    expect(await comeBack("s2")).toMatchObject({ joined: [`classes/${CLS}/students.csv`], notes: [] });
   });
 
-  it("points out a sync client's conflict copy", async () => {
-    await offline(ATT, att(["2026-03-10", "s1", "A"]));
+  it("come with a note about a sync client's conflict copy of a file they are joined in", async () => {
+    await offline(ATT, att(["2026-03-09", "s1", "P"], ["2026-03-10", "s1", "A"]));
+    await disk.writeAtomic(`${REAL}/${ATT}`, att(["2026-03-09", "s1", "L"]));
     await disk.writeAtomic(`${REAL}/classes/${CLS}/attendance (1).csv`, "x");
-    const r = await syncBack(paths, REAL, "s1");
-    expect(r.notes.some((n) => n.includes("attendance (1).csv"))).toBe(true);
+    expect((await comeBack()).notes).toEqual([expect.stringContaining("attendance (1).csv")]);
   });
 });
 

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { MemFS, getFS, setFS, setFolder } from "./fs";
 import { parseCsv, stringifyCsv } from "./csv";
 import * as repo from "./repo";
-import { LocalPaths, changedFiles, localPaths, startOfflineSession, syncBack } from "./offline";
+import { LocalPaths, changedFiles, localPaths, startOfflineSession } from "./offline";
 import { sendChanges } from "./batchSync";
 
 // The totals of a test marked per question, when this computer's work is joined
@@ -391,20 +391,22 @@ describe("totals, after working offline", () => {
     await disk.snapshot(REAL, "x", 14, { to: paths.copy, guard: paths.session });
     await startOfflineSession(paths, REAL);
     await write(disk, `${paths.copy}/classes/10A`, version);
+    setFolder(REAL, null, paths.copy);
   };
+  const comeBack = () => sendChanges(paths, REAL, "s1", true);
   const saved = async () => totals(await disk.readText(`${CLASS}/marks.csv`));
 
   it("keeps one that is in the data folder before its marks", async () => {
     await offline(files("1 2", { harry: "4 3", amy: "2 3" }));
     await write(disk, CLASS, harrysMark, ["marks"]);
-    await syncBack(paths, REAL, "s1");
+    await comeBack();
     expect(await saved()).toEqual(["harry 9", "amy 5"]);
   });
 
   it("are out of what the questions add up to, if both computers changed them", async () => {
     await offline(files("1 2 3", { harry: "4 3 5", amy: "2 2 -" }));
     await write(disk, CLASS, files("2", { harry: "3", amy: "2" }));
-    const report = await syncBack(paths, REAL, "s1");
+    const report = await comeBack();
     expect(listed(await disk.readText(`${CLASS}/assessment_questions.csv`))).toEqual(["2", "3"]);
     expect(test1(await disk.readText(`${CLASS}/assessments.csv`))).toBe("2 questions out of 10, weight 1");
     expect(await saved()).toEqual(["harry 8", "amy 2"]);
@@ -414,7 +416,7 @@ describe("totals, after working offline", () => {
   it("adds up marks that are there before their total", async () => {
     await offline(files("1 2", { harry: "4 3", amy: "2 2" }, { amy: "Late" }));
     await write(disk, CLASS, harrysMark, ["question_marks"]);
-    await syncBack(paths, REAL, "s1");
+    await comeBack();
     expect(await saved()).toEqual(["harry 9", "amy 4 Late"]);
   });
 
@@ -423,9 +425,9 @@ describe("totals, after working offline", () => {
     await write(disk, CLASS, harrysMark);
     const save = disk.writeAtomic;
     disk.writeAtomic = (path, text, root) => (path === `${CLASS}/marks.csv` ? Promise.reject(new Error("open in Excel")) : save.call(disk, path, text, root));
-    await expect(syncBack(paths, REAL, "s1")).rejects.toThrow("open in Excel");
+    expect((await comeBack()).failed).toEqual([{ file: "classes/10A/marks.csv", error: "open in Excel" }]);
     disk.writeAtomic = save;
-    await syncBack(paths, REAL, "s2");
+    await comeBack();
     expect(await saved()).toEqual(["harry 6", "amy 4"]);
   });
 });

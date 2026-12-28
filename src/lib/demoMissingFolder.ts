@@ -49,7 +49,7 @@ export function installMissingFolderDemo(): void {
       folderBack: async () => {
         if (back) return;
         back = true;
-        await fs.rename(away, dataDir);
+        await diskFS().rename(away, dataDir);
       },
       // The folder itself, never this computer's copy of it.
       editOnDrive: (rel, text) => diskFS().writeAtomic(`${back ? dataDir : away}/${rel}`, text),

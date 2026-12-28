@@ -58,7 +58,6 @@
   --z-modal: 100;
   --z-banner: 110;
   --z-toast: 120;
-  --z-blocking: 200;
   --z-report: 2000;
 
   /* Meanings rather than colours: each is used for the same thing everywhere,
@@ -1322,11 +1321,6 @@ button.send-status.icon-only { padding: 0; width: 32px; justify-content: center;
   background: var(--md-tertiary-container); color: var(--md-on-tertiary-container); box-shadow: var(--md-elev-1);
 }
 .strip-mode .copy-chip { top: auto; bottom: 8px; left: 8px; right: 8px; justify-content: center; }
-.sync-overlay {
-  position: fixed; inset: 0; z-index: var(--z-blocking); display: grid; place-items: center; background: rgba(24, 29, 25, 0.45);
-}
-.sync-overlay .panel { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 32px; text-align: center; }
-.sync-overlay .panel p { margin: 0; font-size: 16px; }
 .waiting-panel { max-width: 560px; }
 .waiting-panel h2 { display: flex; align-items: center; gap: 10px; }
 .waiting-panel code { word-break: break-all; }

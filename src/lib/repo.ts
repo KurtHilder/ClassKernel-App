@@ -193,8 +193,11 @@ async function loadCsvFile(path: string): Promise<ReturnType<typeof parseCsv>> {
 const STUDENT_COLS = ["id", "first_name", "last_name", "adam_no", "gender", "flags", "notes"];
 
 export async function loadStudents(dataDir: string, className: string): Promise<Student[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "students.csv"));
-  return rows
+  return parseStudents(await getFS().readTextIfExists(p(classDir(dataDir, className), "students.csv")));
+}
+
+export function parseStudents(text: string | null): Student[] {
+  return csvRows(text)
     .filter((r) => r.id)
     .map((r) => ({
       id: r.id,

@@ -1,11 +1,10 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { backupStamp, nowIso, today } from "../lib/id";
-import { getFS, isTauri, onWorkWrite, setFolder } from "../lib/fs";
-import { FolderAway, needsALook, sendChanges } from "../lib/batchSync";
+import { diskFS, getFS, isTauri, onWorkWrite, setFolder } from "../lib/fs";
+import { FolderAway, SendReport, holdsSameData, needsALook, sendChanges } from "../lib/batchSync";
 import * as repo from "../lib/repo";
 import {
-  CopyBackIncomplete,
   LocalPaths,
   SettleTracker,
   SyncReport,
@@ -19,7 +18,6 @@ import {
   readState,
   sameFolder,
   startOfflineSession,
-  syncBack,
   writeState,
 } from "../lib/offline";
 import { seedDemoData } from "../lib/demo";
@@ -156,14 +154,12 @@ export function keepLocalCopy(): boolean {
  * Where the data comes from when it isn't simply the data folder:
  * - waiting: the saved folder isn't there yet (Google Drive still starting);
  * - copy: working from this computer's copy; `back` once the folder has
- *   returned and settled, while the copy-back waits for a safe moment;
- *   `lastError`, why the last copy-back didn't work;
- * - syncing: copying this computer's changes back into the folder.
+ *   returned, until its changes are sent there (returnToFolder);
+ * - batched: working in this computer's copy too, with the folder there.
  */
 export type FolderStatus =
   | { kind: "waiting"; realDir: string; since: number; copyAvailable: boolean }
-  | { kind: "copy"; realDir: string; since: string; copyRefreshedAt: string; back: boolean; lastError?: string }
-  | { kind: "syncing"; realDir: string }
+  | { kind: "copy"; realDir: string; since: string; copyRefreshedAt: string; back: boolean }
   /**
    * Working in this computer's copy, sending the changes to the data folder
    * (realDir) every few minutes and at natural pauses (batchSync.ts).
@@ -252,7 +248,7 @@ export interface AppState {
   saveError: { label: string } | null;
   /** Null while the data folder itself is open (see FolderStatus). */
   folderStatus: FolderStatus | null;
-  /** What the last copy-back did, until the teacher dismisses it. */
+  /** What a send did that needs a look, until the teacher dismisses it. */
   syncReport: SyncReport | null;
 
   behaviourCodes: BehaviourCode[];
@@ -290,12 +286,12 @@ export interface AppState {
   /**
    * Open a folder the teacher chose. While this computer has changes not yet
    * copied back, the chosen folder is taken as where the data folder is now:
-   * the changes are copied into it first (after a confirm).
+   * the changes are copied into it (after a confirm).
    */
   chooseDataDir(path: string): Promise<void>;
   pickAndSetDataDir(): Promise<void>;
-  /** Load a folder into the app: the data folder ("data") or this computer's copy ("copy"). */
-  openFolder(path: string, opts: { kind: "data" | "copy"; realDir?: string; create?: boolean; keepClass?: boolean }): Promise<void>;
+  /** Load the data folder into the app: from the folder itself ("data"), or from this computer's copy of it ("copy"). */
+  openFolder(path: string, opts: { kind: "data" | "copy"; create?: boolean; keepClass?: boolean }): Promise<void>;
   /** Stop waiting for the data folder and work from this computer's copy. */
   openLocalCopy(): Promise<void>;
   /** Copy this computer's changes back into the data folder now (it must be ready). */
@@ -571,37 +567,31 @@ export const useApp = create<AppState>((set, get) => {
       return;
     }
     const paths = await localPaths();
-    if (await readSession(paths)) {
+    const session = await readSession(paths);
+    if (session) {
       // Only the data folder itself (wherever it is now) can take these
-      // changes; an empty or unrelated folder would just set them aside.
-      if (!(await isReady(path))) {
+      // changes; they have no place in an empty or unrelated folder.
+      if (!(await isReady(path)) || !(await holdsSameData(paths, path))) {
         get().showToast("That folder doesn't hold your ClassKernel data — choose the folder with behaviours.csv and classes/ in it");
         return;
       }
       const ok = await get().confirmDialog({
         title: "Copy this computer's changes there?",
-        body: `This computer has changes made while your data folder wasn't available. They'll be copied into ${path} (joined with anything changed there meanwhile) before it opens.`,
+        body: `This computer has changes made while your data folder wasn't available. They'll be copied into ${path}, joined with anything changed there meanwhile.`,
         confirmLabel: "Copy and open",
       });
       if (!ok) return;
       stopPolling();
-      set({ folderStatus: { kind: "syncing", realDir: path } });
+      toldAway = true;
       try {
-        await getFS().flush();
-        showSyncReport(await syncBack(paths, path, backupStamp()), "This computer's changes are in that folder now");
+        // It carries on from this computer's copy, and sends the changes there.
+        await get().openFolder(path, { kind: "data", keepClass: true });
       } catch (e) {
-        if (e instanceof CopyBackIncomplete) {
-          // The rest went: the files left over are sent from the folder's own session (openFolder).
-          showSyncReport(e.report, "This computer's changes are in that folder now");
-          await get().openFolder(path, { kind: "data", create: true });
-          return;
-        }
-        console.warn("Copying back failed", e);
-        const session = await readSession(paths);
-        if (session) await openCopy(paths, session.realDir);
+        console.warn("Couldn't open the folder", e);
+        await openCopy(paths, session.realDir);
         get().showToast("Couldn't copy your changes there — still working from this computer's copy");
-        return;
       }
+      return;
     }
     stopPolling();
     await get().openFolder(path, { kind: "data", create: true });
@@ -612,7 +602,7 @@ export const useApp = create<AppState>((set, get) => {
     if (picked) await get().chooseDataDir(picked);
   },
 
-  async openFolder(path, { kind, realDir, create = false, keepClass = false }) {
+  async openFolder(path, { kind, create = false, keepClass = false }) {
     if (batchedStatus()) await stopBatchingNow();
     const fs = getFS();
     const paths = await localPaths();
@@ -634,13 +624,12 @@ export const useApp = create<AppState>((set, get) => {
       }
       if (waiting) {
         // They go to this folder (it may have moved, say to another drive letter).
-        if (!sameFolder(waiting.realDir, path)) await fs.writeAtomic(paths.session, JSON.stringify({ ...waiting, realDir: path }));
+        if (!sameFolder(waiting.realDir, path)) {
+          await fs.writeAtomic(paths.session, JSON.stringify({ ...waiting, realDir: path }));
+          await fs.writeAtomic(paths.source, JSON.stringify({ realDir: path, refreshedAt: waiting.copyRefreshedAt }));
+        }
         void writeState(paths, path).catch((e) => console.warn("Couldn't record the data folder", e));
         setFolder(path, null, paths.copy);
-        // Today's backup of the folder; the marker keeps it from refreshing the copy.
-        void fs
-          .snapshot(path, backupStamp(), repo.BACKUP_DAYS_TO_KEEP, { to: paths.copy, guard: paths.session }, backupsFor(paths))
-          .catch((e) => console.warn("Backup snapshot failed", e));
       } else if (copying) {
         const keep = keepLocalCopy();
         const source = await readSource(paths);
@@ -671,8 +660,8 @@ export const useApp = create<AppState>((set, get) => {
         setFolder(path, null);
       }
     } else {
-      // The copy is its own root and is never mirrored, snapshotted or remembered as the data folder.
-      setFolder(path, null);
+      // The copy stands in for the folder, under the folder's own paths: when it's back, nothing here has to change.
+      setFolder(path, null, paths.copy);
     }
     const { classes, behaviourCodes, layoutTemplates, topics, cognitiveLevels, userPrefs, timerPresets, noteSections } =
       await loadAppWide(path);
@@ -697,19 +686,15 @@ export const useApp = create<AppState>((set, get) => {
     const previous = get().currentClass;
     set({ noteSections });
     set({ dataDir: path, classes, behaviourCodes: codes, layoutTemplates, topics, cognitiveLevels, userPrefs, timerPresets, currentClass: null, ...closeSwitchedOff(get(), userPrefs) });
-    if (waiting) workBatched(path, true);
-    else if (kind === "data") set({ folderStatus: null });
-    else if (realDir) set({ folderStatus: { kind: "copy", realDir, since: nowIso(), copyRefreshedAt: "", back: false } });
+    if (kind === "copy") set({ folderStatus: { kind: "copy", realDir: path, since: nowIso(), copyRefreshedAt: "", back: false } });
+    else if (waiting) workBatched(path, true);
+    else set({ folderStatus: null });
     const active = classes.filter((c) => !c.archived);
     const reopen = keepClass && previous && classes.some((c) => c.name === previous) ? previous : active[0]?.name;
     // Opening a class while sending in batches is a pause: what's waiting goes now.
     if (reopen) await get().openClass(reopen);
     else if (waiting) void send(true);
-    if (waiting) {
-      // Batching was switched off meanwhile: send, then save straight to the folder again.
-      if (sendEvery() === "now" || !keepLocalCopy()) void stopBatchingNow();
-      else armSendTimer();
-    }
+    if (waiting) carryOn(paths, path);
     if (renames.size > 0) {
       get().showToast(`Behaviour codes are now 3 characters: ${describeRenames(renames)}`, { label: "OK", run: () => {} });
     }
@@ -731,7 +716,7 @@ export const useApp = create<AppState>((set, get) => {
       get().showToast("Your data folder still isn't available");
       return;
     }
-    await copyBack(status.realDir);
+    await returnToFolder(status.realDir);
   },
 
   dismissSyncReport() {
@@ -785,6 +770,7 @@ export const useApp = create<AppState>((set, get) => {
       get().showToast("This computer's latest changes haven't reached your data folder yet — try again once Google Drive is back");
       return;
     }
+    armSendTimer();
     const { dataDir, folderStatus } = get();
     if (folderStatus) return;
     const paths = await localPaths();
@@ -1469,7 +1455,8 @@ export function useAppPick<K extends keyof AppState>(...keys: K[]): Pick<AppStat
 // are sent to the data folder every few minutes and at natural pauses, so a
 // synced folder isn't uploading after every tap. The offline session marker
 // stays while batched, so changes not yet sent survive a crash or power cut:
-// the next launch works from the copy and copies them back (offline.ts).
+// the next launch works from the copy and sends them. Coming back from working
+// offline is the same: the folder is there again, with changes left to send.
 
 let sendTimer: ReturnType<typeof setInterval> | undefined;
 /** A save has landed in the copy since the last send began. */
@@ -1498,13 +1485,23 @@ function clearSendTimer(): void {
   sendTimer = undefined;
 }
 
+/** Whether changes are to be sent in batches (Settings → Data), rather than every save going straight to the folder. */
+const inBatches = () => sendEvery() !== "now" && keepLocalCopy();
+
 function armSendTimer(): void {
   clearSendTimer();
-  const every = sendEvery();
-  if (!batchedStatus() || every === "pauses" || every === "now") return;
-  sendTimer = setInterval(() => {
-    if (unsent) void send(false);
-  }, Number(every) * sendTiming.minuteMs);
+  if (!batchedStatus()) return;
+  if (!inBatches()) {
+    // Batched only because something can't be sent just yet: that's tried until it can, but not mid-lesson.
+    sendTimer = setInterval(() => {
+      const { focusMode, dialog } = useApp.getState();
+      if (!focusMode && !dialog) void stopBatchingNow();
+    }, 2 * sendTiming.minuteMs);
+  } else if (sendEvery() !== "pauses") {
+    sendTimer = setInterval(() => {
+      if (unsent) void send(false);
+    }, Number(sendEvery()) * sendTiming.minuteMs);
+  }
 }
 
 function watchSaves(on: boolean): void {
@@ -1525,7 +1522,7 @@ function watchSaves(on: boolean): void {
  */
 async function startBatching(realDir: string): Promise<void> {
   const st = useApp.getState();
-  if (st.folderStatus || st.dataDir !== realDir || sendEvery() === "now" || !keepLocalCopy()) return;
+  if (st.folderStatus || st.dataDir !== realDir || !inBatches()) return;
   const paths = await localPaths();
   await getFS().flush();
   await startOfflineSession(paths, realDir);
@@ -1542,6 +1539,23 @@ function workBatched(realDir: string, pending: boolean): void {
   useApp.setState({
     folderStatus: { kind: "batched", realDir, lastSent: null, pending, driveAway: false, sending: false, failed: [], lastError: null },
   });
+}
+
+/**
+ * After that, with changes left from before, which are being sent now: back
+ * the folder up once they are, and go on sending. The copy isn't refreshed
+ * from the folder, being ahead of it, and saves don't wait for the backup:
+ * they aren't made in the folder.
+ */
+function carryOn(paths: LocalPaths, realDir: string): void {
+  void sendChain
+    .then(() => diskFS().snapshot(realDir, backupStamp(), repo.BACKUP_DAYS_TO_KEEP, undefined, backupsFor(paths)))
+    .catch((e) => console.warn("Backup snapshot failed", e))
+    .then(() => {
+      // Batching was switched off meanwhile: save straight to the folder again.
+      if (!inBatches()) return stopBatchingNow();
+    });
+  armSendTimer();
 }
 
 /**
@@ -1578,7 +1592,7 @@ function send(atPause: boolean): Promise<boolean> {
       });
       if (toldAway) {
         toldAway = false;
-        useApp.getState().showToast("Your data folder is back — this computer's changes are in it");
+        useApp.getState().showToast(folderIsBack(report));
       }
       const { classes, showToast } = useApp.getState();
       if (currentClass && !classes.some((c) => c.name === currentClass)) showToast(`The class ${currentClass} was renamed or removed on another computer`);
@@ -1615,20 +1629,16 @@ export function backupsFor(paths: LocalPaths): string | undefined {
   return keepLocalCopy() ? paths.backups : undefined;
 }
 
-/** The short message after a copy-back with nothing to look at. */
-function copiedBack(report: SyncReport): string {
-  return report.joined.length > 0
-    ? "Your data folder is back — this computer's changes are in it, joined with changes made on another computer"
-    : "Your data folder is back — this computer's changes are in it";
+/** The short message when the folder can be reached again. */
+function folderIsBack({ joined, failed, held }: SendReport): string {
+  const left = failed[0]?.file ?? held[0];
+  if (left) return `Your data folder is back. Not everything could be sent yet (${left}) — it's tried again by itself`;
+  return `Your data folder is back — this computer's changes are in it${joined.length > 0 ? ", joined with changes made on another computer" : ""}`;
 }
 
-/**
- * A copy-back or send that needs a look (clashes, files kept aside) stays on
- * screen until dismissed; otherwise there's at most a short message.
- */
-function showSyncReport(report: SyncReport, done?: string): void {
+/** A send that needs a look (clashes, files kept aside) stays on screen until dismissed. */
+function showSyncReport(report: SyncReport): void {
   if (needsALook(report)) useApp.setState({ syncReport: report });
-  else if (done) useApp.getState().showToast(done);
 }
 
 /** How often a send has had this computer's copy read again (openClass). */
@@ -1653,6 +1663,7 @@ async function reloadFromCopy(): Promise<void> {
     const data = { currentClass, ...lists, ...(currentClass && !isGone ? await loadClassData(dataDir, currentClass) : {}) };
     const now = useApp.getState();
     if ((Object.keys(data) as Array<keyof typeof data>).some((k) => now[k] !== before[k])) continue;
+    setTimeZone(data.userPrefs.timeZone);
     useApp.setState(data);
     if (!isGone) return;
     const next = data.classes.find((c) => !c.archived);
@@ -1662,8 +1673,13 @@ async function reloadFromCopy(): Promise<void> {
   }
 }
 
+let stopping: Promise<boolean> | null = null;
 /** Stop working in the copy: everything sent first, then saves go straight to the data folder again. */
-async function stopBatchingNow(): Promise<boolean> {
+function stopBatchingNow(): Promise<boolean> {
+  stopping ??= stop().finally(() => (stopping = null));
+  return stopping;
+}
+async function stop(): Promise<boolean> {
   const s = batchedStatus();
   if (!s) return true;
   clearSendTimer();
@@ -1806,21 +1822,18 @@ async function loadClassData(dataDir: string, name: string) {
   };
 }
 
-/** Said once per spell on the copy that a copy-back didn't work; the chip carries the rest. */
-let toldCopyBackFailed = false;
-
 /**
- * Work from this computer's copy, keeping its starting point for the
- * copy-back, and watch for the folder. Said once; then only the small chip
- * in the top bar shows it, until the folder is back.
+ * Work from this computer's copy, keeping its starting point for the way
+ * back, and watch for the folder. Said once; then only the small chip in the
+ * top bar shows it, until the folder is back.
  */
-async function openCopy(paths: LocalPaths, realDir: string, back = false): Promise<void> {
+async function openCopy(paths: LocalPaths, realDir: string): Promise<void> {
   const session = await startOfflineSession(paths, realDir);
-  await useApp.getState().openFolder(paths.copy, { kind: "copy", realDir });
+  await useApp.getState().openFolder(realDir, { kind: "copy" });
   useApp.setState({
-    folderStatus: { kind: "copy", realDir, since: session.since, copyRefreshedAt: session.copyRefreshedAt, back },
+    folderStatus: { kind: "copy", realDir, since: session.since, copyRefreshedAt: session.copyRefreshedAt, back: false },
   });
-  toldCopyBackFailed = false;
+  toldAway = true;
   useApp
     .getState()
     .showToast("Your data folder can't be reached — you're working from this computer's copy, and your changes go back once it's there", {
@@ -1864,10 +1877,10 @@ function waitForFolder(realDir: string, copyAvailable: boolean): void {
 /**
  * While working from the copy: watch for the data folder to come back. Once
  * it has stayed ready for a while (a cloud drive shows its cached files first
- * and catches up after), copy the changes back, but only at a safe moment:
- * not mid-lesson in teaching mode, and with no dialog open. Meanwhile the
- * banner says whether the folder can be read now, and offers to copy back
- * straight away once it can.
+ * and catches up after), go back to it, but only at a safe moment: not
+ * mid-lesson in teaching mode, and with no dialog open. Meanwhile the chip
+ * says whether the folder can be read now, and offers to do it straight away
+ * once it can.
  */
 function watchForReturn(realDir: string): void {
   stopPolling();
@@ -1880,7 +1893,7 @@ function watchForReturn(realDir: string): void {
     const st = useApp.getState();
     if (st.folderStatus?.kind !== "copy") return;
     if (settled && !st.focusMode && !st.dialog) {
-      await copyBack(realDir);
+      await returnToFolder(realDir);
       return;
     }
     if (st.folderStatus.back !== ready) useApp.setState({ folderStatus: { ...st.folderStatus, back: ready } });
@@ -1889,53 +1902,27 @@ function watchForReturn(realDir: string): void {
   pollTimer = setTimeout(() => void tick(), folderTiming.returnPollMs);
 }
 
-/** Copy this computer's changes into the data folder, then reopen it on the same class and screen. */
-async function copyBack(realDir: string): Promise<void> {
+/**
+ * The data folder is back: send this computer's changes there, joined with
+ * what changed there meanwhile, and go on sending in batches. The copy, its
+ * starting point and the marker are all that needs, so nothing is opened
+ * again, and nothing covers the page: what is typed meanwhile is saved in the
+ * copy and sent like the rest.
+ */
+async function returnToFolder(realDir: string): Promise<void> {
   stopPolling();
-  const before = useApp.getState().folderStatus;
-  // An Undo still on screen holds the data from before the join; it must not write over it.
-  useApp.setState({ folderStatus: { kind: "syncing", realDir }, toast: null });
-  const paths = await localPaths();
-  try {
-    await getFS().flush();
-    const report = await syncBack(paths, realDir, backupStamp());
-    await useApp.getState().openFolder(realDir, { kind: "data", keepClass: true });
-    showSyncReport(report, copiedBack(report));
-  } catch (e) {
-    if (e instanceof CopyBackIncomplete) {
-      // Everything else went. The marker stays, so opening the folder carries
-      // on from the copy and sends the files left over in batches.
-      try {
-        await useApp.getState().openFolder(realDir, { kind: "data", keepClass: true });
-        showSyncReport(e.report, copiedBack(e.report));
-        return;
-      } catch (err) {
-        e = err;
-      }
-    }
-    console.warn("Copying back failed", e);
-    if (await readSession(paths)) {
-      // Nothing lost: still working from the copy; the next poll tries again, quietly.
-      if (before?.kind === "copy") useApp.setState({ folderStatus: { ...before, back: false, lastError: describeError(e) } });
-      watchForReturn(realDir);
-      if (!toldCopyBackFailed) {
-        toldCopyBackFailed = true;
-        useApp.getState().showToast("Couldn't copy your changes back yet — still working from this computer's copy, and it tries again by itself");
-      }
-    } else {
-      // Copied back, but the folder couldn't be opened after all: wait for it.
-      waitForFolder(realDir, false);
-    }
-  }
+  workBatched(realDir, true);
+  void send(true);
+  carryOn(await localPaths(), realDir);
 }
 
 /**
- * Whether the app is working from this computer's copy. A few actions wait
- * for the data folder: a class rename or template deletion can't be copied
- * back safely, and "Save to data folder" would land in the copy.
+ * Whether the app is working from this computer's copy, with the data folder
+ * away. A few actions wait for it: a class rename or template deletion can't
+ * be copied back safely, and "Save to data folder" has nowhere to go.
  */
 export function useWorkingFromCopy(): boolean {
-  return useApp((s) => s.folderStatus?.kind === "copy" || s.folderStatus?.kind === "syncing");
+  return useApp((s) => s.folderStatus?.kind === "copy");
 }
 
 /** Why an action waits for the data folder (a tooltip for its disabled button). */

@@ -1,14 +1,16 @@
-// Working from this computer's copy of the data folder when Google Drive (or
-// OneDrive) isn't there yet, and copying the changes back once it is.
+// This computer's copy of the data folder, and what is changed in it while the
+// folder itself isn't: with Google Drive (or OneDrive) not there yet, or until
+// the next send (batchSync.ts). That sends the changes, in both cases.
 //
 // On this computer, beside the app (AppFS.localDir()):
 //   local-copy/            the copy, kept current by every save (MirrorFS) and
 //                          refreshed at each normal launch; .source.json last
-//   offline-base/          the copy as it was when the data folder went
-//                          missing: what joining back compares against
-//   offline-session.json   "this computer has changes not yet copied back";
-//                          written last when going offline, removed last
-//                          after joining back
+//   offline-base/          the copy as it was when work in it began, file by
+//                          file followed by each send: what joining compares
+//                          against
+//   offline-session.json   "this computer has changes not yet in the folder";
+//                          written last when work in the copy begins, removed
+//                          first once everything is sent and it ends
 //   state.json             the data folder in use, in case WebView storage
 //                          is ever cleared while changes are waiting
 //   backups/<stamp>/       the snapshots taken at each launch, while this
@@ -17,14 +19,13 @@
 // The changed files are simply those that differ between local-copy/ and
 // offline-base/, so nothing has to be tracked per save.
 
-import { nameClashes } from "./clashes";
 import { diskFS, getFS } from "./fs";
 import { isDataFile } from "./dataFiles";
-import { mergeFile, Clash } from "./merge";
+import type { Clash } from "./merge";
 
 export { isDataFile };
 import * as repo from "./repo";
-import { settleTests, testFiles, Versions } from "./totals";
+import type { Versions } from "./totals";
 
 export interface LocalPaths {
   root: string;
@@ -161,7 +162,7 @@ export async function walk(dir: string, prefix = ""): Promise<string[]> {
 
 /**
  * Files that differ between the copy and its starting point: added or
- * changed while offline. One that can't be read just now counts as changed,
+ * changed here since. One that can't be read just now counts as changed,
  * so whoever sends it finds out why (and the others still go).
  */
 export async function changedFiles(paths: LocalPaths): Promise<string[]> {
@@ -179,8 +180,8 @@ export async function changedFiles(paths: LocalPaths): Promise<string[]> {
 }
 
 export interface SyncReport {
-  /** The banner's heading, when it isn't the copy-back's. */
-  heading?: string;
+  /** The banner's heading. */
+  heading: string;
   /** Files copied across as they were (only this computer had changed them). */
   copied: string[];
   /** Files joined with changes made elsewhere. */
@@ -194,106 +195,6 @@ export interface SyncReport {
   failed: Array<{ file: string; error: string }>;
   /** Where the originals were saved (inside the data folder). */
   backupDir: string;
-}
-
-/**
- * Copy this computer's changes into the data folder. For each changed file:
- * - new here and not in the data folder: written as it is;
- * - gone from the data folder although it existed when the copy was taken
- *   (a class renamed or removed on another computer): not re-created, but
- *   kept aside and reported;
- * - unchanged in the data folder since then: this computer's version is written;
- * - changed on both sides: joined row by row (merge.ts).
- * Both originals of every file it touches are saved first, under
- * backups/.sync/<stamp>/ (hidden from the Restore list). Mark totals, and what
- * a test is out of, are then put right where both changed what they add up
- * (totals.ts). The offline marker is removed only once every file is done; if
- * anything fails, it stays and the next attempt (idempotent) carries on.
- */
-export async function syncBack(paths: LocalPaths, realDir: string, stamp: string): Promise<SyncReport> {
-  const fs = getFS();
-  const dir = slashes(realDir);
-  const backupDir = `${dir}/backups/.sync/${stamp}`;
-  const report: SyncReport = { copied: [], joined: [], clashes: [], keptAside: [], notes: [], failed: [], backupDir };
-  const write = (rel: string, text: string) => fs.writeAtomic(`${dir}/${rel}`, text, dir);
-  const keep = async (side: "drive" | "this-computer", rel: string, text: string | null) => {
-    if (text !== null) await fs.writeAtomic(`${backupDir}/${side}/${rel}`, text, dir);
-  };
-  const touchedClasses = new Set<string>();
-  /** The files as they were read, before anything was joined. */
-  const before = new Map<string, Versions>();
-  const read = async (rel: string): Promise<Versions> => {
-    const [ours, base, theirs] = await Promise.all([paths.copy, paths.base, dir].map((at) => fs.readTextIfExists(`${at}/${rel}`)));
-    before.set(rel, { base, ours, theirs });
-    return { base, ours, theirs };
-  };
-
-  const copyBackFile = async (rel: string) => {
-    const { ours, base, theirs } = await read(rel);
-    if (ours === null) return;
-    const cls = rel.match(/^classes\/([^/]+)\//)?.[1];
-    if (base !== null && theirs === null) {
-      await keep("this-computer", rel, ours);
-      report.keptAside.push({ file: rel, reason: cls ? `the class "${cls}" was renamed or removed on another computer` : "it was removed on another computer" });
-      return;
-    }
-    if (theirs === null) {
-      await write(rel, ours);
-      report.copied.push(rel);
-    } else if (theirs === base || theirs === ours) {
-      await keep("drive", rel, theirs);
-      await write(rel, ours);
-      report.copied.push(rel);
-    } else {
-      const result = mergeFile(rel, base, ours, theirs);
-      await keep("drive", rel, theirs);
-      await keep("this-computer", rel, ours);
-      if (result.status === "refused") {
-        report.keptAside.push({ file: rel, reason: result.reason });
-        return;
-      }
-      await write(rel, result.text);
-      report.joined.push(rel);
-      for (const clash of result.clashes) report.clashes.push({ file: rel, clash });
-    }
-    if (cls) touchedClasses.add(cls);
-    await noteConflictCopies(dir, rel, report);
-  };
-
-  // One file that can't be read or written just now (open in Excel, say)
-  // doesn't hold up the rest; it is tried again next time.
-  for (const rel of await changedFiles(paths)) {
-    try {
-      await copyBackFile(rel);
-    } catch (e) {
-      report.failed.push({ file: rel, error: describeError(e) });
-    }
-  }
-
-  for (const cls of touchedClasses) {
-    // The ones only another computer changed weren't read above, and are still as they were. The students' has their names.
-    const now = new Map<string, string | null>();
-    for (const f of [...testFiles(cls), `classes/${cls}/students.csv`]) {
-      if (!before.has(f)) await read(f);
-      now.set(f, await fs.readTextIfExists(`${dir}/${f}`));
-    }
-    for (const { file, text } of settleTests(cls, now, before, report)) await write(file, text);
-    await noteLikelyDuplicates(dir, cls, report);
-  }
-  await nameClashes(dir, before, report);
-
-  // Not done until every file is: the marker stays, and the next attempt carries on.
-  if (report.failed.length > 0) throw new CopyBackIncomplete(report);
-  await fs.removeLocal(paths.session);
-  await fs.removeLocal(paths.base);
-  return report;
-}
-
-/** A copy-back that couldn't take every file across: what it did, and which files are left. */
-export class CopyBackIncomplete extends Error {
-  constructor(readonly report: SyncReport) {
-    super(`Couldn't copy ${report.failed.map((f) => `${f.file} (${f.error})`).join(", ")}`);
-  }
 }
 
 /** An error as a short line for the teacher (the Rust side sends plain strings). */
@@ -323,34 +224,33 @@ export async function noteConflictCopies(dir: string, rel: string, report: SyncR
   }
 }
 
-/** A student or test added on both computers ends up twice, under two ids; say so. */
-async function noteLikelyDuplicates(dir: string, cls: string, report: SyncReport): Promise<void> {
-  const [students, assessments] = await Promise.all([repo.loadStudents(dir, cls), repo.loadAssessments(dir, cls)]);
-  const seen = new Map<string, string>();
-  for (const s of students) {
-    const keys = [`name:${s.firstName.trim().toLowerCase()} ${s.lastName.trim().toLowerCase()}`];
-    if (s.adamNo.trim()) keys.push(`adam:${s.adamNo.trim()}`);
-    for (const k of keys) {
-      const other = seen.get(k);
-      if (other && other !== s.id) {
-        report.notes.push(`${cls}: ${s.firstName} ${s.lastName} appears twice in the class list — remove one in Settings → Students.`);
-        break;
-      }
-      seen.set(k, s.id);
+/** A student or test added on both computers is there twice once the two are joined, under two ids: say so. */
+export function noteLikelyDuplicates(rel: string, { ours, theirs }: Versions, joined: string | null, report: SyncReport): void {
+  const [, cls, list] = rel.match(/^classes\/([^/]+)\/(students|assessments)\.csv$/) ?? [];
+  /** The ones that only this computer had, and those that only the other one had. */
+  const bySide = <T extends { id: string }>(parse: (text: string | null) => T[]) =>
+    [theirs, ours].map((text) => {
+      const other = new Set(parse(text).map((x) => x.id));
+      return parse(joined).filter((x) => !other.has(x.id));
+    });
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  if (list === "students") {
+    const [here, there] = bySide(repo.parseStudents);
+    for (const s of here) {
+      const twice = there.some((o) => (same(s.firstName, o.firstName) && same(s.lastName, o.lastName)) || (s.adamNo.trim() !== "" && same(s.adamNo, o.adamNo)));
+      if (twice) report.notes.push(`${cls}: ${s.firstName} ${s.lastName} appears twice in the class list — remove one in Settings → Students.`);
     }
-  }
-  const tests = new Map<string, string>();
-  for (const a of assessments) {
-    const k = `${a.title.trim().toLowerCase()}|${a.date}`;
-    const other = tests.get(k);
-    if (other && other !== a.id) report.notes.push(`${cls}: "${a.title}" (${a.date}) appears twice on the Marks page.`);
-    tests.set(k, a.id);
+  } else if (list === "assessments") {
+    const [here, there] = bySide(repo.parseAssessments);
+    for (const a of here) {
+      if (there.some((o) => same(a.title, o.title) && a.date === o.date)) report.notes.push(`${cls}: "${a.title}" (${a.date}) appears twice on the Marks page.`);
+    }
   }
 }
 
 /**
  * Two polls at least `settleMs` apart must both find the folder ready before
- * joining back: a cloud drive shows what it had cached first and catches up
+ * going back to it: a cloud drive shows what it had cached first and catches up
  * on changes from other computers over the next minute or so.
  */
 export class SettleTracker {

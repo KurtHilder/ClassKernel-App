@@ -33,7 +33,7 @@ import { nameClashes } from "./clashes";
 import { parseCsv } from "./csv";
 import { diskFS, getFS } from "./fs";
 import { mergeFile } from "./merge";
-import { LocalPaths, SyncReport, changedFiles, describeError, isDataFile, noteConflictCopies, walk } from "./offline";
+import { LocalPaths, SyncReport, changedFiles, describeError, isDataFile, noteConflictCopies, noteLikelyDuplicates, walk } from "./offline";
 import { settleTests, testFiles, Versions } from "./totals";
 
 export interface SendReport extends SyncReport {
@@ -87,6 +87,13 @@ async function dataFiles(dir: string, prefix = ""): Promise<string[]> {
     } else if (isDataFile(rel)) out.push(rel);
   }
   return out;
+}
+
+/** Whether a folder holds the data that this computer's copy came from, as when the data folder has moved: most of the same files. */
+export async function holdsSameData(paths: LocalPaths, dir: string): Promise<boolean> {
+  const files = new Set(await dataFiles(slashes(dir)));
+  const held = await walk(paths.base);
+  return held.filter((rel) => files.has(rel)).length >= held.length / 2;
 }
 
 /** The data folder itself can't be reached: nothing can be sent until it's back. */
@@ -403,7 +410,10 @@ export async function sendChanges(
     const joined = report.joined.filter((rel) => takenIn.has(rel) || inFolder.get(rel) === next.get(rel));
     report.joined = joined;
     report.clashes = report.clashes.filter(({ file }) => joined.includes(file));
-    for (const rel of joined) await noteConflictCopies(dir, rel, report);
+    for (const rel of joined) {
+      noteLikelyDuplicates(rel, before.get(rel)!, next.get(rel) ?? null, report);
+      await noteConflictCopies(dir, rel, report);
+    }
     await nameClashes(dir, before, report);
   }
   return report;
