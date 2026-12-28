@@ -16,24 +16,23 @@ export default function DataSettings() {
     "chooseDataDir",
     "folderStatus",
   );
-  // While the data folder is away, dataDir is this computer's copy.
-  const awayFrom = folderStatus?.kind === "copy" || folderStatus?.kind === "syncing" ? folderStatus.realDir : null;
-  // Why the last send or copy-back didn't (all) go, word for word: what to pass on if it keeps happening.
-  const problem = folderStatus?.kind === "batched" || folderStatus?.kind === "copy" ? folderStatus.lastError : null;
+  const away = folderStatus?.kind === "copy";
+  // Why the last send didn't (all) go, word for word: what to pass on if it keeps happening.
+  const problem = folderStatus?.kind === "batched" ? folderStatus.lastError : null;
 
   return (
     <div className="panel">
       <h3>Data</h3>
       <div className="row">
         <span>
-          Data folder: <code>{awayFrom ?? dataDir}</code>
-          {awayFrom && <span className="muted"> — not available; working from this computer's copy</span>}
+          Data folder: <code>{dataDir}</code>
+          {away && <span className="muted"> — not available; working from this computer's copy</span>}
         </span>
         <button
           onClick={() => void pickAndSetDataDir()}
-          title={awayFrom ? "If your data folder has moved (say, to another drive letter), choose it: this computer's changes are copied into it" : undefined}
+          title={away ? "If your data folder has moved (say, to another drive letter), choose it: this computer's changes are copied into it" : undefined}
         >
-          {awayFrom ? "My data folder is somewhere else…" : "Change data folder…"}
+          {away ? "My data folder is somewhere else…" : "Change data folder…"}
         </button>
       </div>
       <p className="muted">
@@ -51,7 +50,7 @@ export default function DataSettings() {
         Classes: {classes.filter((c) => !c.archived).length} active, {classes.filter((c) => c.archived).length}{" "}
         archived. Archived classes stay on disk in <code>classes/</code>; restore them from Class notes.
       </p>
-      <LocalCopySettings away={!!awayFrom} />
+      <LocalCopySettings away={away} />
       {problem && (
         <p className="muted send-problem" role="status">
           <b>Last problem sending to your data folder:</b> <code>{problem}</code>. Your changes are safe on this computer
@@ -59,7 +58,7 @@ export default function DataSettings() {
           program that has the file open, or pass this line on.
         </p>
       )}
-      {awayFrom ? (
+      {away ? (
         <p className="muted">Restoring a backup is available again once your data folder is back.</p>
       ) : (
         <BackupRestore dataDir={dataDir} onRestore={chooseDataDir} confirmDialog={confirmDialog} showToast={showToast} />
@@ -74,7 +73,7 @@ export default function DataSettings() {
  * student information, so a shared computer can switch it off.
  */
 function LocalCopySettings({ away }: { away: boolean }) {
-  const { setKeepLocalCopy, confirmDialog, showToast } = useAppPick("setKeepLocalCopy", "confirmDialog", "showToast");
+  const { setKeepLocalCopy, confirmDialog } = useAppPick("setKeepLocalCopy", "confirmDialog");
   const [keep, setKeep] = useState(keepLocalCopy);
   const toggle = async (on: boolean) => {
     if (!on) {
@@ -88,7 +87,6 @@ function LocalCopySettings({ away }: { away: boolean }) {
     }
     setKeep(on);
     await setKeepLocalCopy(on);
-    showToast(on ? "This computer now keeps a copy of your data, and its backups" : "This computer's copy and backups removed");
   };
   return (
     <>

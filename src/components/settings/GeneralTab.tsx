@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAppPick } from "../../store/appStore";
-import { SeatNameStyle } from "../../lib/types";
+import { SeatNameStyle, UserPrefs } from "../../lib/types";
 import { dateTimeInZone, deviceTimeZone, listTimeZones } from "../../lib/time";
 import RosterSheetTools from "../RosterSheetTools";
 import Segmented from "../Segmented";
+import SavedInput from "../marks/SavedInput";
 import DataSettings from "./DataSettings";
 import UpdatesPanel from "./UpdatesPanel";
 import { openShortcuts } from "../ShortcutsDialog";
@@ -204,12 +205,7 @@ function TimeZoneSettings() {
 /** The names printed at the top of parent reports. Saved when you click away. */
 function ReportSettings() {
   const { userPrefs, setUserPrefs } = useAppPick("userPrefs", "setUserPrefs");
-  const [school, setSchool] = useState(userPrefs.reportSchool);
-  const [teacher, setTeacher] = useState(userPrefs.reportTeacher);
-  const save = () => {
-    if (school.trim() === userPrefs.reportSchool && teacher.trim() === userPrefs.reportTeacher) return;
-    void setUserPrefs({ ...userPrefs, reportSchool: school.trim(), reportTeacher: teacher.trim() });
-  };
+  const save = (name: Partial<UserPrefs>) => void setUserPrefs({ ...userPrefs, ...name });
 
   return (
     <div className="panel">
@@ -219,9 +215,19 @@ function ReportSettings() {
       </p>
       <div className="form-grid report-settings">
         <label htmlFor="report-school">School name</label>
-        <input id="report-school" value={school} onChange={(e) => setSchool(e.target.value)} onBlur={save} placeholder="e.g. St Benedict's College" />
+        <SavedInput
+          id="report-school"
+          saved={userPrefs.reportSchool}
+          onLeave={(school) => save({ reportSchool: school.trim() })}
+          placeholder="e.g. St Benedict's College"
+        />
         <label htmlFor="report-teacher">Your name on reports</label>
-        <input id="report-teacher" value={teacher} onChange={(e) => setTeacher(e.target.value)} onBlur={save} placeholder="e.g. Mr K. Hilder" />
+        <SavedInput
+          id="report-teacher"
+          saved={userPrefs.reportTeacher}
+          onLeave={(teacher) => save({ reportTeacher: teacher.trim() })}
+          placeholder="e.g. Mr K. Hilder"
+        />
       </div>
     </div>
   );

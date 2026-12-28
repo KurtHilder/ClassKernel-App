@@ -13,8 +13,8 @@
 //   classes/<class>/seating_prefs.csv     type,a,b   (random-seating constraints)
 //   classes/<class>/lessons.csv           session_id,date,timestamp,student_id,desk_id,desk_label,seatmates,points,positives,negatives
 //   classes/<class>/assessments.csv       assessment_id,title,date,total_marks,category,question_count,content_area,kind,weight
-//   classes/<class>/assessment_questions.csv  assessment_id,q_number,topic,marks,cognitive_level
-//   classes/<class>/question_marks.csv    assessment_id,student_id,q_number,mark
+//   classes/<class>/assessment_questions.csv  assessment_id,q_number,topic,marks,cognitive_level,question_id
+//   classes/<class>/question_marks.csv    assessment_id,student_id,q_number,mark,question_id
 //   classes/<class>/marks.csv             assessment_id,student_id,mark,comment
 //   classes/<class>/report_comments.csv   student_id,comment,updated  (parent-report comments)
 //   classes/<class>/notes.csv             id,timestamp,student_id,kind,section,text,tags  (see notes.ts)
@@ -28,7 +28,7 @@ import { isValidTimeZone } from "./time";
 import { snapBehaviourColour } from "./behaviourColours";
 import { getFS } from "./fs";
 import { isDataFile } from "./dataFiles";
-import { parseCsv, stringifyCsv, num, numOrNull } from "./csv";
+import { CsvRecord, parseCsv, stringifyCsv, num, numOrNull } from "./csv";
 import { visitSeconds } from "./stats";
 import { DEFAULT_NOTE_SECTIONS, Note, asKind, notesToRows, renameSectionInNotes, rowsToNotes } from "./notes";
 import {
@@ -149,6 +149,9 @@ export function parseClassMd(name: string, text: string): ClassInfo {
   return info;
 }
 
+/** Whether a folder has nothing of ClassKernel's in it, as is left here once its files were removed on another computer. */
+const isLeftEmpty = async (dir: string) => !(await getFS().listDir(dir)).some((e) => !e.isDir && isDataFile(e.name));
+
 export async function listClasses(dataDir: string): Promise<ClassInfo[]> {
   const fs = getFS();
   const dir = p(dataDir, "classes");
@@ -157,14 +160,14 @@ export async function listClasses(dataDir: string): Promise<ClassInfo[]> {
   const classes = await Promise.all(
     entries
       .filter((e) => e.isDir)
-      .map(async (e): Promise<ClassInfo> => {
+      .map(async (e): Promise<ClassInfo | null> => {
         const text = await fs.readTextIfExists(p(dir, e.name, "class.md"));
-        return text !== null
-          ? parseClassMd(e.name, text)
-          : { name: e.name, year: "", subject: "", room: "", notes: "", archived: false, color: "" };
+        if (text !== null) return parseClassMd(e.name, text);
+        if (await isLeftEmpty(p(dir, e.name))) return null;
+        return { name: e.name, year: "", subject: "", room: "", notes: "", archived: false, color: "" };
       }),
   );
-  return classes.sort((a, b) => a.name.localeCompare(b.name));
+  return classes.filter((c) => c !== null).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function saveClassInfo(dataDir: string, info: ClassInfo): Promise<void> {
@@ -179,9 +182,10 @@ export async function renameClass(dataDir: string, oldName: string, newName: str
 
 // ---------- generic CSV helpers ----------
 
+const csvRows = (text: string | null) => (text === null ? [] : parseCsv(text));
+
 async function loadCsvFile(path: string): Promise<ReturnType<typeof parseCsv>> {
-  const text = await getFS().readTextIfExists(path);
-  return text === null ? [] : parseCsv(text);
+  return csvRows(await getFS().readTextIfExists(path));
 }
 
 // ---------- students ----------
@@ -189,8 +193,11 @@ async function loadCsvFile(path: string): Promise<ReturnType<typeof parseCsv>> {
 const STUDENT_COLS = ["id", "first_name", "last_name", "adam_no", "gender", "flags", "notes"];
 
 export async function loadStudents(dataDir: string, className: string): Promise<Student[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "students.csv"));
-  return rows
+  return parseStudents(await getFS().readTextIfExists(p(classDir(dataDir, className), "students.csv")));
+}
+
+export function parseStudents(text: string | null): Student[] {
+  return csvRows(text)
     .filter((r) => r.id)
     .map((r) => ({
       id: r.id,
@@ -626,11 +633,9 @@ export async function listLayoutTemplates(dataDir: string): Promise<string[]> {
   const fs = getFS();
   const dir = layoutsDir(dataDir);
   if (!(await fs.exists(dir))) return [];
-  const entries = await fs.listDir(dir);
-  return entries
-    .filter((e) => e.isDir && !e.name.startsWith("."))
-    .map((e) => e.name)
-    .sort((a, b) => a.localeCompare(b));
+  const names = (await fs.listDir(dir)).filter((e) => e.isDir && !e.name.startsWith(".")).map((e) => e.name);
+  const left = await Promise.all(names.map((name) => isLeftEmpty(p(dir, name))));
+  return names.filter((_, i) => !left[i]).sort((a, b) => a.localeCompare(b));
 }
 
 export async function saveLayoutTemplate(
@@ -713,8 +718,11 @@ export async function deleteLayoutTemplate(dataDir: string, name: string): Promi
 const ASSESSMENT_COLS = ["assessment_id", "title", "date", "total_marks", "category", "question_count", "content_area", "kind", "weight"];
 
 export async function loadAssessments(dataDir: string, className: string): Promise<Assessment[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "assessments.csv"));
-  return rows
+  return parseAssessments(await getFS().readTextIfExists(p(classDir(dataDir, className), "assessments.csv")));
+}
+
+export function parseAssessments(text: string | null): Assessment[] {
+  return csvRows(text)
     .filter((r) => r.assessment_id)
     .map((r) => ({
       id: r.assessment_id,
@@ -730,7 +738,7 @@ export async function loadAssessments(dataDir: string, className: string): Promi
     }));
 }
 
-export async function saveAssessments(dataDir: string, className: string, assessments: Assessment[]): Promise<void> {
+export function assessmentsText(assessments: Assessment[]): string {
   const rows = assessments.map((a) => ({
     assessment_id: a.id,
     title: a.title,
@@ -742,24 +750,39 @@ export async function saveAssessments(dataDir: string, className: string, assess
     kind: a.kind,
     weight: a.weight,
   }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "assessments.csv"), stringifyCsv(rows, ASSESSMENT_COLS));
+  return stringifyCsv(rows, ASSESSMENT_COLS);
+}
+
+export async function saveAssessments(dataDir: string, className: string, assessments: Assessment[]): Promise<void> {
+  await getFS().writeAtomic(p(classDir(dataDir, className), "assessments.csv"), assessmentsText(assessments));
 }
 
 // ---------- assessment questions + per-question marks (per class) ----------
 
-const QUESTION_COLS = ["assessment_id", "q_number", "topic", "marks", "cognitive_level"];
+const QUESTION_COLS = ["assessment_id", "q_number", "topic", "marks", "cognitive_level", "question_id"];
 
 export async function loadAssessmentQuestions(dataDir: string, className: string): Promise<AssessmentQuestion[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "assessment_questions.csv"));
-  return rows
+  return parseAssessmentQuestions(await getFS().readTextIfExists(p(classDir(dataDir, className), "assessment_questions.csv")));
+}
+
+export function parseAssessmentQuestions(text: string | null): AssessmentQuestion[] {
+  const seen = new Set<string>();
+  return csvRows(text)
     .filter((r) => r.assessment_id && r.q_number)
-    .map((r) => ({
-      assessmentId: r.assessment_id,
-      number: num(r.q_number),
-      topic: r.topic ?? "",
-      marks: num(r.marks),
-      cognitiveLevel: r.cognitive_level ?? "",
-    }));
+    .map((r) => {
+      // Two questions can't share an id: in a row copied by hand it doesn't count.
+      const key = `${r.assessment_id}|${r.question_id}`;
+      const id = seen.has(key) ? "" : (r.question_id ?? "");
+      seen.add(key);
+      return {
+        assessmentId: r.assessment_id,
+        id,
+        number: num(r.q_number),
+        topic: r.topic ?? "",
+        marks: num(r.marks),
+        cognitiveLevel: r.cognitive_level ?? "",
+      };
+    });
 }
 
 export async function saveAssessmentQuestions(
@@ -773,6 +796,7 @@ export async function saveAssessmentQuestions(
     topic: q.topic,
     marks: q.marks,
     cognitive_level: q.cognitiveLevel,
+    question_id: q.id,
   }));
   await getFS().writeAtomic(
     p(classDir(dataDir, className), "assessment_questions.csv"),
@@ -780,35 +804,96 @@ export async function saveAssessmentQuestions(
   );
 }
 
-const QUESTION_MARK_COLS = ["assessment_id", "student_id", "q_number", "mark"];
+// A mark's question_id says which question it is for; its q_number is where that
+// question stands in the test, for people and older versions of the app. The two
+// files can be a step apart (one still on its way from another computer), so on
+// loading the id decides. A row without one goes by its number, as does every
+// row of a test whose questions have no ids (an older version saved them last).
+
+const QUESTION_MARK_COLS = ["assessment_id", "student_id", "q_number", "mark", "question_id"];
+
+const questionMarkRows = (text: string | null) => csvRows(text).filter((r) => r.assessment_id && r.student_id && (r.q_number || r.question_id));
 
 export async function loadQuestionMarks(dataDir: string, className: string): Promise<QuestionMark[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "question_marks.csv"));
-  return rows
-    .filter((r) => r.assessment_id && r.student_id && r.q_number)
-    .map((r) => ({
-      assessmentId: r.assessment_id,
-      studentId: r.student_id,
-      number: num(r.q_number),
-      mark: numOrNull(r.mark),
-    }));
+  const text = getFS().readTextIfExists(p(classDir(dataDir, className), "question_marks.csv"));
+  return parseQuestionMarks(...(await Promise.all([text, loadAssessmentQuestions(dataDir, className)])));
 }
 
-export async function saveQuestionMarks(dataDir: string, className: string, marks: QuestionMark[]): Promise<void> {
-  const rows = marks.map((m) => ({
+/** For a row that names a question: the question's number in its test now, or null if it isn't in it. */
+export function questionNumbers(questions: AssessmentQuestion[]): (row: CsvRecord) => number | null {
+  const withIds = questions.filter((q) => q.id);
+  const testsWithIds = new Set(withIds.map((q) => q.assessmentId));
+  const numberOf = new Map(withIds.map((q) => [`${q.assessmentId}|${q.id}`, q.number]));
+  return (r) => {
+    const byId = r.question_id && (testsWithIds.has(r.assessment_id) || !r.q_number);
+    return byId ? (numberOf.get(`${r.assessment_id}|${r.question_id}`) ?? null) : num(r.q_number);
+  };
+}
+
+export function parseQuestionMarks(text: string | null, questions: AssessmentQuestion[]): QuestionMark[] {
+  const numberIn = questionNumbers(questions);
+  return questionMarkRows(text).map((r) => {
+    const number = numberIn(r);
+    const m: QuestionMark = { assessmentId: r.assessment_id, studentId: r.student_id, number, mark: numOrNull(r.mark) };
+    return number === null ? { ...m, questionId: r.question_id } : m;
+  });
+}
+
+/** Each mark's q_number and question_id in the file, given the questions as they are now. */
+function numberAndId(marks: QuestionMark[], questions: AssessmentQuestion[]): Array<{ q_number: string; question_id: string }> {
+  const idOf = new Map(questions.map((q) => [`${q.assessmentId}|${q.number}`, q.id]));
+  return marks.map((m) =>
+    m.number === null
+      ? { q_number: "", question_id: m.questionId ?? "" }
+      : { q_number: String(m.number), question_id: idOf.get(`${m.assessmentId}|${m.number}`) ?? "" },
+  );
+}
+
+function questionMarksText(marks: QuestionMark[], questions: AssessmentQuestion[]): string {
+  const numbered = numberAndId(marks, questions);
+  const rows = marks.map((m, i) => ({
     assessment_id: m.assessmentId,
     student_id: m.studentId,
-    q_number: m.number,
     mark: m.mark === null ? "" : m.mark,
+    ...numbered[i],
   }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "question_marks.csv"), stringifyCsv(rows, QUESTION_MARK_COLS));
+  return stringifyCsv(rows, QUESTION_MARK_COLS);
+}
+
+/** `questions` are the class's questions now: each mark is saved with its question's id. */
+export async function saveQuestionMarks(dataDir: string, className: string, marks: QuestionMark[], questions: AssessmentQuestion[]): Promise<void> {
+  await getFS().writeAtomic(p(classDir(dataDir, className), "question_marks.csv"), questionMarksText(marks, questions));
+}
+
+/**
+ * The file of question marks with its numbers and ids put right, if joining it
+ * with another computer's left any that aren't (merge.ts). Null if they are.
+ */
+export function renumberQuestionMarks(text: string | null, questions: AssessmentQuestion[]): string | null {
+  const marks = parseQuestionMarks(text, questions);
+  const right = numberAndId(marks, questions);
+  const same = questionMarkRows(text).every((r, i) => (r.q_number ?? "") === right[i].q_number && (r.question_id ?? "") === right[i].question_id);
+  return same ? null : questionMarksText(marks, questions);
+}
+
+/**
+ * The marks the file has no number for although their question is in the test:
+ * they came from another computer before the question did, and were joined
+ * without it.
+ */
+export function marksToNumber(text: string | null, questions: AssessmentQuestion[]): QuestionMark[] {
+  const rows = questionMarkRows(text);
+  return parseQuestionMarks(text, questions).filter((m, i) => m.number !== null && !rows[i].q_number);
 }
 
 const MARK_COLS = ["assessment_id", "student_id", "mark", "comment"];
 
 export async function loadMarks(dataDir: string, className: string): Promise<Mark[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "marks.csv"));
-  return rows
+  return parseMarks(await getFS().readTextIfExists(p(classDir(dataDir, className), "marks.csv")));
+}
+
+export function parseMarks(text: string | null): Mark[] {
+  return csvRows(text)
     .filter((r) => r.assessment_id && r.student_id)
     .map((r) => ({
       assessmentId: r.assessment_id,
@@ -818,14 +903,18 @@ export async function loadMarks(dataDir: string, className: string): Promise<Mar
     }));
 }
 
-export async function saveMarks(dataDir: string, className: string, marks: Mark[]): Promise<void> {
+export function marksText(marks: Mark[]): string {
   const rows = marks.map((m) => ({
     assessment_id: m.assessmentId,
     student_id: m.studentId,
     mark: m.mark === null ? "" : m.mark,
     comment: m.comment,
   }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "marks.csv"), stringifyCsv(rows, MARK_COLS));
+  return stringifyCsv(rows, MARK_COLS);
+}
+
+export async function saveMarks(dataDir: string, className: string, marks: Mark[]): Promise<void> {
+  await getFS().writeAtomic(p(classDir(dataDir, className), "marks.csv"), marksText(marks));
 }
 
 // ---------- assessable topic bank (app-wide, keyed by grade) ----------
@@ -1087,17 +1176,34 @@ export async function saveUserPrefs(dataDir: string, prefs: UserPrefs): Promise<
 // the data folder both changed it while Google Drive was away.
 //   keyed:   row by row; a row is identified by its key columns
 //   grouped: the rows sharing the group columns move as one unit (a seating
-//            plan, an assessment's questions), so two edits never interleave
+//            plan, a note), so two edits never interleave
 //   whole:   the file is one unit (a room layout, the ordered button list)
 //   classMd: class.md, front-matter field by field, the notes as one field
+// `numbered`: the rows name a question by its number, which changes when one
+// before it is taken out, and by its id, which doesn't but may be missing (see
+// loadQuestionMarks). A group of them is a test's questions, which are joined
+// one by one where the ids allow it.
+// `separate`: a row's values are joined each on its own, as the mark on one
+// computer and its comment on the other.
+// `noBlankRows`: a row is only there for its values, so taking them out there
+// and typing one here leaves the one typed here.
+// `each`: what a row of a group is, to say how many there are.
+
+/** The columns that name a question: the test it's in, its number there and its id. */
+export interface NumberedColumns {
+  test: string;
+  number: string;
+  id: string;
+}
 
 export type MergeRule =
-  | { kind: "keyed"; columns: string[]; key: string[]; ignore?: string[] }
-  | { kind: "grouped"; columns: string[]; group: string[] }
+  | { kind: "keyed"; columns: string[]; key: string[]; ignore?: string[]; numbered?: NumberedColumns; separate?: boolean; noBlankRows?: boolean }
+  | { kind: "grouped"; columns: string[]; group: string[]; each?: string; numbered?: NumberedColumns }
   | { kind: "whole" }
   | { kind: "classMd" };
 
 const CLASS = "classes/[^/]+/";
+const QUESTION: NumberedColumns = { test: "assessment_id", number: "q_number", id: "question_id" };
 
 export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   { pattern: /^behaviours\.csv$/, rule: { kind: "whole" } },
@@ -1123,7 +1229,7 @@ export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   },
   { pattern: new RegExp(`^${CLASS}desks\\.csv$`), rule: { kind: "whole" } },
   { pattern: new RegExp(`^${CLASS}room\\.csv$`), rule: { kind: "whole" } },
-  { pattern: new RegExp(`^${CLASS}seating\\.csv$`), rule: { kind: "grouped", columns: SEATING_COLS, group: ["plan_name"] } },
+  { pattern: new RegExp(`^${CLASS}seating\\.csv$`), rule: { kind: "grouped", columns: SEATING_COLS, group: ["plan_name"], each: "student" } },
   { pattern: new RegExp(`^${CLASS}seating_prefs\\.csv$`), rule: { kind: "whole" } },
   {
     pattern: new RegExp(`^${CLASS}lessons\\.csv$`),
@@ -1131,19 +1237,19 @@ export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   },
   {
     pattern: new RegExp(`^${CLASS}assessments\\.csv$`),
-    rule: { kind: "keyed", columns: ASSESSMENT_COLS, key: ["assessment_id"] },
+    rule: { kind: "keyed", columns: ASSESSMENT_COLS, key: ["assessment_id"], separate: true },
   },
   {
     pattern: new RegExp(`^${CLASS}assessment_questions\\.csv$`),
-    rule: { kind: "grouped", columns: QUESTION_COLS, group: ["assessment_id"] },
+    rule: { kind: "grouped", columns: QUESTION_COLS, group: ["assessment_id"], each: "question", numbered: QUESTION },
   },
   {
     pattern: new RegExp(`^${CLASS}question_marks\\.csv$`),
-    rule: { kind: "keyed", columns: QUESTION_MARK_COLS, key: ["assessment_id", "student_id", "q_number"] },
+    rule: { kind: "keyed", columns: QUESTION_MARK_COLS, key: ["assessment_id", "student_id", "q_number"], numbered: QUESTION },
   },
   {
     pattern: new RegExp(`^${CLASS}marks\\.csv$`),
-    rule: { kind: "keyed", columns: MARK_COLS, key: ["assessment_id", "student_id"] },
+    rule: { kind: "keyed", columns: MARK_COLS, key: ["assessment_id", "student_id"], separate: true, noBlankRows: true },
   },
   { pattern: new RegExp(`^${CLASS}notes\\.csv$`), rule: { kind: "grouped", columns: NOTE_COLS, group: ["id"] } },
   {

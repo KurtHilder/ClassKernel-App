@@ -4,6 +4,7 @@ import { today } from "../lib/id";
 import { AttendanceStatus, studentName, sortByName } from "../lib/types";
 import { attendanceByStudent, attendanceSummary } from "../lib/stats";
 import { longDate } from "../lib/format";
+import { markEveryonePresent } from "../lib/lessonState";
 import { isTyping, overlayUp } from "../lib/shortcuts";
 import { takeBackMarks } from "../lib/undo";
 
@@ -26,7 +27,11 @@ export default function AttendanceView() {
   );
   const [date, setDate] = useState(today());
 
-  const todayEntries = useMemo(() => attendance.filter((e) => e.date === date), [attendance, date]);
+  // The day's marks of the students in the class. One who was removed keeps theirs in the file, but isn't on this page.
+  const todayEntries = useMemo(() => {
+    const inClass = new Set(students.map((s) => s.id));
+    return attendance.filter((e) => e.date === date && inClass.has(e.studentId));
+  }, [attendance, date, students]);
   const statusOf = (studentId: string) => todayEntries.find((e) => e.studentId === studentId)?.status;
   const summary = attendanceSummary(todayEntries);
   const historical = useMemo(() => attendanceByStudent(attendance), [attendance]);
@@ -41,13 +46,11 @@ export default function AttendanceView() {
   };
 
   const markAllPresent = () => {
-    const before = attendance.filter((e) => e.date === date);
-    const rest = attendance.filter((e) => e.date !== date);
-    const marks = students.map((s) => ({ date, studentId: s.id, status: "P" as const, note: "" }));
-    void setAttendance([...rest, ...marks]);
+    const { attendance: next, made, before } = markEveryonePresent(attendance, students.map((s) => s.id), date);
+    void setAttendance(next);
     showToast("Everyone marked present — adjust the exceptions", {
       label: "Undo",
-      run: () => void setAttendance(takeBackMarks(useApp.getState().attendance, marks, before)),
+      run: () => void setAttendance(takeBackMarks(useApp.getState().attendance, made, before)),
     });
   };
 

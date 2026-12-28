@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { expect, nav, test } from "./fixtures";
+import { expect, nav, reveal, test } from "./fixtures";
 
 // When the data folder isn't there at launch (Google Drive still starting),
 // the app waits, then works from this computer's copy, and copies the changes
@@ -7,6 +7,7 @@ import { expect, nav, test } from "./fixtures";
 // folder with ?simulate=folder-missing (see src/lib/demoMissingFolder.ts).
 
 const ATTENDANCE = "classes/7B-Science/attendance.csv";
+const QUESTION_MARKS = "classes/7B-Science/question_marks.csv";
 
 async function launchWithoutFolder(page: Page, waitSeconds = 60) {
   await page.goto(`/?simulate=folder-missing&wait=${waitSeconds}`);
@@ -70,6 +71,35 @@ test("joins changes made on another computer meanwhile", async ({ page }) => {
   const joined = await page.evaluate((rel) => window.__ckDemo!.readOnDrive(rel), ATTENDANCE);
   expect(joined).toMatch(/,A,/);
   expect(joined).toContain("2001-01-01,elsewhere,L");
+});
+
+test("marking goes on while the changes are copied back: nothing covers the page, and no mark is lost", async ({ page }) => {
+  await launchWithoutFolder(page);
+  await page.getByRole("button", { name: "Open this computer's copy now" }).click();
+  await nav(page, "Marks");
+  await page.locator("tr", { hasText: "Forces & energy test" }).getByRole("button", { name: "Enter marks" }).click();
+  await reveal(page);
+  const box = page.locator(".mark-grid tbody tr.done input.grid-input").first();
+  const was = await box.inputValue();
+  const marks = ["1", "2", "3"].filter((mark) => mark !== was);
+  const onDrive = async () => (await page.evaluate((rel) => window.__ckDemo!.readOnDrive(rel), QUESTION_MARKS))!.split("\r\n");
+  const before = await onDrive();
+
+  // One mark after another is typed in the same box, until the folder is back and a little longer.
+  await box.focus();
+  await page.evaluate(() => window.__ckDemo!.folderBack());
+  const isBack = toast(page).filter({ hasText: "Your data folder is back — this computer's changes are in it" });
+  let typed = "";
+  for (let i = 0, after = 0; after < 5; i++, after += (await isBack.isVisible()) ? 1 : 0) {
+    typed = marks[i % 2];
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(typed);
+    await expect(box).toHaveValue(typed);
+  }
+  await expect(box).toBeFocused();
+  await page.getByRole("button", { name: "Done" }).click();
+  // The one line that is different there now is that mark.
+  await expect.poll(async () => (await onDrive()).filter((line) => !before.includes(line)).map((line) => line.split(",")[3])).toEqual([typed]);
 });
 
 test("in teaching mode, waits until the lesson view is left before copying back", async ({ page }) => {

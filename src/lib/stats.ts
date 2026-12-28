@@ -136,7 +136,7 @@ export interface AssessmentStats {
   stdev: number | null;
 }
 
-export function percentage(mark: Mark, assessment: Assessment): number | null {
+export function percentage(mark: Pick<Mark, "mark">, assessment: Assessment): number | null {
   if (mark.mark === null || assessment.totalMarks <= 0) return null;
   return (mark.mark / assessment.totalMarks) * 100;
 }
@@ -381,35 +381,36 @@ export function questionAverages(
   });
 }
 
-export interface Provisional {
+export interface StudentTotal {
   /** Sum of the student's entered marks. */
   total: number;
-  /** Sum of the max marks of the questions they have answered. */
-  maxSoFar: number;
-  /** total / maxSoFar as a percentage — a mark based only on questions entered. */
+  /** The total out of the whole test, as a percentage. */
   pct: number | null;
   /** How many questions the student has a mark for. */
   answered: number;
 }
 
-/** A student's running total and an entered-only provisional percentage. */
-export function studentProvisional(
+/**
+ * A student's total and percentage as their marks are typed in. A question
+ * without a mark counts as 0, so that it's the percentage the markbook and the
+ * reports give them as well. Without any marks there is none.
+ */
+export function studentTotal(
   studentId: string,
+  assessment: Assessment,
   questions: AssessmentQuestion[],
   qmarks: QuestionMark[],
   idx: Map<string, number> = markIndex(qmarks),
-): Provisional {
+): StudentTotal {
   let total = 0;
-  let maxSoFar = 0;
   let answered = 0;
   for (const q of questions) {
     const v = idx.get(`${studentId}|${q.number}`);
     if (v === undefined) continue;
     total += v;
-    maxSoFar += q.marks;
     answered += 1;
   }
-  return { total, maxSoFar, pct: maxSoFar > 0 ? (total / maxSoFar) * 100 : null, answered };
+  return { total, pct: percentage({ mark: answered > 0 ? total : null }, assessment), answered };
 }
 
 /**

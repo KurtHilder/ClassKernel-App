@@ -282,11 +282,19 @@ const slashes = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
  * instead, so a save never touches Google Drive; the sender (batchSync.ts)
  * copies the changed files across every few minutes. Backups and exports
  * still go straight to the data folder.
+ *
+ * While the app works in the data folder itself, this remembers what it found
+ * there: a sync app may not show a file for a moment, which must not be taken
+ * for a class without marks.
  */
 export class MirrorFS implements AppFS {
   private root: string | null = null;
   private mirrorTo: string | null = null;
   private workIn: string | null = null;
+  /** Each file as it was last read or saved in the data folder itself (null: it wasn't there). */
+  private found = new Map<string, string | null>();
+  /** The files that the data folder is known to hold, or to have held. */
+  private held = new Set<string>();
   /** Called after each save to the copy while working in it (so the sender knows there's something to send). */
   onWorkWrite: (() => void) | null = null;
 
@@ -297,6 +305,39 @@ export class MirrorFS implements AppFS {
     this.root = root === null ? null : slashes(root);
     this.mirrorTo = mirrorTo === null ? null : slashes(mirrorTo);
     this.workIn = workIn === null ? null : slashes(workIn);
+    this.found.clear();
+    this.held.clear();
+  }
+
+  /** What was read or saved in the data folder itself since it was opened there: each file's text (null: it wasn't there). */
+  asFound(): Map<string, string | null> {
+    return new Map(this.found);
+  }
+  /** The files that the data folder holds, as far as is known. */
+  expected(): string[] {
+    return [...this.held];
+  }
+  /** Files that it's known to hold from elsewhere (from a backup of it, say). */
+  expect(files: Iterable<string>): void {
+    for (const rel of files) this.held.add(rel);
+  }
+  /** Nothing that was in `dir` is expected there any more: something new is made under its name. */
+  startAfresh(dir: string): void {
+    for (const rel of this.heldIn(dir)) this.held.delete(rel);
+  }
+  /** The files in `dir` that the data folder held, but that weren't there when they were last read. */
+  notShown(dir: string): string[] {
+    return this.heldIn(dir).filter((rel) => this.found.get(rel) === null);
+  }
+  private heldIn(dir: string): string[] {
+    const under = `${this.rel(dir)}/`;
+    return [...this.held].filter((rel) => rel.startsWith(under));
+  }
+  private note(path: string, text: string | null): void {
+    const rel = this.workIn === null ? this.own(path) : null;
+    if (rel === null) return;
+    this.found.set(rel, text);
+    if (text !== null) this.held.add(rel);
   }
 
   /** Where a path really is: in this computer's copy while working there, except backups and exports. */
@@ -322,12 +363,16 @@ export class MirrorFS implements AppFS {
     return p.startsWith(this.root + "/") ? p.slice(this.root.length + 1) : null;
   }
 
-  private mirrorPath(path: string): string | null {
+  /** The same for the app's own files there: not backups, exports or temp files. */
+  private own(path: string): string | null {
     const rel = this.rel(path);
-    if (rel === null || this.mirrorTo === null) return null;
-    const top = rel.split("/")[0];
-    if (top === "backups" || top === "exports" || rel.endsWith(".tmp.classkernel")) return null;
-    return `${this.mirrorTo}/${rel}`;
+    const top = rel?.split("/")[0];
+    return top === "backups" || top === "exports" || rel?.endsWith(".tmp.classkernel") ? null : rel;
+  }
+
+  private mirrorPath(path: string): string | null {
+    const rel = this.own(path);
+    return rel === null || this.mirrorTo === null ? null : `${this.mirrorTo}/${rel}`;
   }
 
   async writeAtomic(path: string, contents: string, root?: string) {
@@ -339,6 +384,7 @@ export class MirrorFS implements AppFS {
     const inRoot = this.rel(path) !== null;
     const copyPath = this.mirrorPath(path);
     await this.inner.writeAtomic(path, contents, inRoot && this.root !== null ? this.root : root);
+    this.note(path, contents);
     if (copyPath) {
       try {
         await this.inner.writeAtomic(copyPath, contents);
@@ -356,6 +402,9 @@ export class MirrorFS implements AppFS {
     const copyFrom = this.mirrorPath(from);
     const copyTo = this.mirrorPath(to);
     await this.inner.rename(from, to);
+    const moved = this.heldIn(from).map((rel) => `${this.rel(to)}${rel.slice(this.rel(from)!.length)}`);
+    this.startAfresh(from);
+    this.expect(moved);
     if (copyFrom && copyTo) {
       try {
         if (await this.inner.exists(copyFrom)) await this.inner.rename(copyFrom, copyTo);
@@ -367,8 +416,13 @@ export class MirrorFS implements AppFS {
   readText(path: string) {
     return this.inner.readText(this.at(path));
   }
-  readTextIfExists(path: string) {
-    return this.inner.readTextIfExists(this.at(path));
+  async readTextIfExists(path: string): Promise<string | null> {
+    const from = this.at(path);
+    const text = await this.inner.readTextIfExists(from);
+    // Work in the copy began (or ended) meanwhile: what counts is what's there.
+    if (this.at(path) !== from) return this.readTextIfExists(path);
+    this.note(path, text);
+    return text;
   }
   writeBinary(path: string, bytes: Uint8Array) {
     return this.inner.writeBinary(this.at(path), bytes);
@@ -389,7 +443,7 @@ export class MirrorFS implements AppFS {
     return this.inner.copyFolder(src, dest, skip);
   }
   removeLocal(path: string) {
-    return this.inner.removeLocal(path);
+    return this.inner.removeLocal(this.at(path));
   }
   localDir() {
     return this.inner.localDir();
@@ -400,6 +454,13 @@ export class MirrorFS implements AppFS {
   pickSaveFile(defaultName: string, extension: string, label: string) {
     return this.inner.pickSaveFile(defaultName, extension, label);
   }
+}
+
+/** A promise, and what settles it. */
+function signal(): { given: Promise<void>; give: () => void } {
+  let give = () => {};
+  const given = new Promise<void>((resolve) => (give = resolve));
+  return { given, give };
 }
 
 /** A write waiting its turn; a newer write to the same file replaces its contents. */
@@ -419,31 +480,35 @@ interface QueuedWrite {
  *
  * Reads wait for the file's pending writes; rename, listing and snapshots wait
  * for all of them, so nothing ever reads a file older than what's in memory.
- * A backup snapshot runs in the background at launch; writes and renames made
- * meanwhile wait for it, so the copy is the folder exactly as it was opened and
- * no file is replaced mid-copy (which Windows refuses). The edit itself shows
- * at once; only its disk write waits.
+ * Writes and renames made while a backup snapshot runs wait for it (whileHeld),
+ * so the copy is the folder exactly as it was opened and no file is replaced
+ * mid-copy (which Windows refuses). The edit itself shows at once; only its
+ * disk write waits.
  */
 export class QueuedFS implements AppFS {
   private tails = new Map<string, Promise<void>>();
   private waiting = new Map<string, QueuedWrite>();
-  /** Settles when the running backup snapshot (if any) has finished. */
-  private backup: Promise<void> = Promise.resolve();
+  private asked = new Map<string, number>();
+  /** Settles when what holds writes back (whileHeld) has finished. */
+  private gate: Promise<void> = Promise.resolve();
+  /** Settles when writes are let go before that (letGo). */
+  private early = signal();
 
   constructor(readonly inner: AppFS) {}
 
   private key(path: string): string {
-    return path.replace(/\\/g, "/");
+    return path.replace(/[\\/]+/g, "/");
   }
 
   private enqueue(path: string, run: () => Promise<void>): Promise<void> {
     const key = this.key(path);
+    this.asked.set(key, (this.asked.get(key) ?? 0) + 1);
     const queued = this.waiting.get(key);
     if (queued) {
       queued.run = run;
       return queued.done;
     }
-    const prev = Promise.all([this.tails.get(key), this.backup]);
+    const prev = Promise.all([this.tails.get(key), this.gate]);
     const write = { run } as QueuedWrite;
     write.done = prev.then(() => {
       // Started: anything newer queues behind this write.
@@ -481,6 +546,26 @@ export class QueuedFS implements AppFS {
   writeBinary(path: string, bytes: Uint8Array) {
     return this.enqueue(path, () => this.inner.writeBinary(path, bytes));
   }
+  /**
+   * Put something else in a file (null: remove it), but only if it still holds
+   * `was`: a save made meanwhile stays, also one that is yet to reach the disk.
+   * Returns whether it did.
+   */
+  async replace(path: string, was: string | null, contents: string | null): Promise<boolean> {
+    if (this.waiting.has(this.key(path))) return false;
+    let replaced = false;
+    // A save asked for before this one's turn takes its place (enqueue).
+    await this.enqueue(path, async () => {
+      if ((await this.inner.readTextIfExists(path)) !== was) return;
+      await (contents === null ? this.inner.removeLocal(path) : this.inner.writeAtomic(path, contents));
+      replaced = true;
+    });
+    return replaced;
+  }
+  /** How many writes to a file have been asked for. If that's the same as before, it wasn't saved since. */
+  writes(path: string): number {
+    return this.asked.get(this.key(path)) ?? 0;
+  }
   /** Settles once every write queued so far has reached the disk (or failed). */
   async flush(): Promise<void> {
     await this.allSettled();
@@ -498,17 +583,30 @@ export class QueuedFS implements AppFS {
   }
   async rename(from: string, to: string) {
     await this.allSettled();
-    await this.backup;
+    await this.gate;
     return this.inner.rename(from, to);
   }
-  snapshot(dataDir: string, stamp: string, keep: number, copy?: CopyTarget, backupsDir?: string) {
+  /**
+   * Do something once every write so far is done, with any made meanwhile waiting until it is. It has to use the disk
+   * itself (diskFS): a write of its own in this queue would wait for it too.
+   */
+  whileHeld<T>(work: () => Promise<T>): Promise<T> {
     // The gate goes up at once, so even a write queued right after this call waits.
-    const copying = this.allSettled().then(() => this.inner.snapshot(dataDir, stamp, keep, copy, backupsDir));
-    this.backup = copying.then(
+    const done = Promise.all([this.allSettled(), this.gate]).then(work);
+    const isOver = done.then(
       () => {},
       () => {},
     );
-    return copying;
+    this.gate = Promise.race([isOver, this.early.given]);
+    return done;
+  }
+  /** The app is closing: what's held back goes to the disk now. */
+  letGo(): void {
+    this.early.give();
+    this.early = signal();
+  }
+  snapshot(dataDir: string, stamp: string, keep: number, copy?: CopyTarget, backupsDir?: string) {
+    return this.whileHeld(() => this.inner.snapshot(dataDir, stamp, keep, copy, backupsDir));
   }
   async copyFolder(src: string, dest: string, skip: string[]) {
     await this.allSettled();
@@ -555,6 +653,12 @@ export function setFS(fs: AppFS): void {
 export function setFolder(root: string | null, mirrorTo: string | null, workIn: string | null = null): void {
   getFS();
   mirror?.setFolder(root, mirrorTo, workIn);
+}
+
+/** What the app has found in the data folder itself since it was opened there (MirrorFS). */
+export function folderFinds(): Pick<MirrorFS, "asFound" | "expected" | "expect" | "notShown" | "startAfresh"> {
+  getFS();
+  return mirror!;
 }
 
 /** Be told of each save while working in this computer's copy (null: stop). */

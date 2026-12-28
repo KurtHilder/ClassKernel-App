@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { sendBeforeClosing, sendWhileHidden, useApp, useAppPick } from "./store/appStore";
+import { saveBeforeClosing, sendBeforeClosing, sendWhileHidden, useApp, useAppPick } from "./store/appStore";
 import { isTauri } from "./lib/fs";
 import { checkForUpdate, readCheckAtLaunch } from "./lib/updates";
 import Onboarding from "./components/Onboarding";
@@ -19,7 +19,7 @@ import { PageBoundary } from "./components/ErrorBoundary";
 import { ToolDeck } from "./components/PluginView";
 import ToolLauncher from "./components/ToolLauncher";
 import ShortcutsDialog from "./components/ShortcutsDialog";
-import { useAppShortcuts } from "./hooks/useAppShortcuts";
+import { leaveField, useAppShortcuts } from "./hooks/useAppShortcuts";
 import { useExplanations } from "./plugins/shared/explanations";
 import SettingsView from "./components/settings/SettingsView";
 import StudentNotesView from "./components/notes/StudentNotesView";
@@ -66,8 +66,10 @@ export default function App() {
   }, [boot]);
 
   // Changes saved on this computer but not yet sent go to the data folder when
-  // the window is hidden, and before it closes (for up to ten seconds; anything
-  // left is sent at the next launch, as nothing is lost from this computer).
+  // the window is hidden, and before it closes (anything left is sent at the
+  // next launch, as nothing is lost from this computer). The box being typed in
+  // is finished with first, and again at the very end: what's typed until then
+  // is on the disk when the app goes.
   useEffect(() => {
     const onHidden = () => {
       if (document.visibilityState === "hidden") sendWhileHidden();
@@ -79,10 +81,13 @@ export default function App() {
         const { getCurrentWindow } = await import("@tauri-apps/api/window");
         const win = getCurrentWindow();
         unlisten = await win.onCloseRequested(async (event) => {
-          if (useApp.getState().folderStatus?.kind !== "batched") return;
           event.preventDefault();
           try {
-            await Promise.race([sendBeforeClosing(), new Promise((resolve) => setTimeout(resolve, 10_000))]);
+            leaveField();
+            await sendBeforeClosing();
+            leaveField();
+            document.body.inert = true;
+            await saveBeforeClosing();
           } finally {
             await win.destroy();
           }

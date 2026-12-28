@@ -7,6 +7,7 @@
 // as it is; nothing is saved until the teacher has seen what will change.
 
 import { fmtDecimal, parseDecimal } from "./format";
+import { onlyQuestion, questionTotal, withQuestionMark } from "./questionMarks";
 import { Assessment, AssessmentQuestion, Mark, QuestionMark, Student, adamKey, byName } from "./types";
 import { SheetSpec } from "./xlsx";
 
@@ -213,8 +214,16 @@ export function planImport(
  * The marks after an import. Per question, each student's total in marks.csv
  * is recomputed from their question marks, as the marking grid does.
  */
-export function applyImport(plan: ImportPlan, a: Assessment, marks: Mark[], questionMarks: QuestionMark[]): { marks: Mark[]; questionMarks: QuestionMark[] } {
+export function applyImport(
+  plan: ImportPlan,
+  a: Assessment,
+  questions: AssessmentQuestion[],
+  marks: Mark[],
+  questionMarks: QuestionMark[],
+): { marks: Mark[]; questionMarks: QuestionMark[] } {
   if (a.questionCount <= 1) {
+    const question = onlyQuestion(a, questions);
+    let qm = questionMarks;
     let next = marks;
     for (const row of plan.rows) {
       const value = row.values.get(1);
@@ -222,18 +231,17 @@ export function applyImport(plan: ImportPlan, a: Assessment, marks: Mark[], ques
       const existing = next.find((m) => m.assessmentId === a.id && m.studentId === row.studentId);
       const rest = next.filter((m) => m !== existing);
       next = [...rest, { assessmentId: a.id, studentId: row.studentId, mark: value ?? existing?.mark ?? null, comment: row.comment ?? existing?.comment ?? "" }];
+      if (question && value !== undefined) qm = withQuestionMark(qm, a.id, row.studentId, question.number, value);
     }
-    return { marks: next, questionMarks };
+    return { marks: next, questionMarks: qm };
   }
 
   let qm = questionMarks;
   let next = marks;
   for (const row of plan.rows) {
     if (row.values.size === 0) continue;
-    qm = qm.filter((m) => !(m.assessmentId === a.id && m.studentId === row.studentId && row.values.has(m.number)));
-    for (const [number, mark] of row.values) qm.push({ assessmentId: a.id, studentId: row.studentId, number, mark });
-    const mine = qm.filter((m) => m.assessmentId === a.id && m.studentId === row.studentId && m.mark != null);
-    const total = mine.reduce((s, m) => s + (m.mark as number), 0);
+    for (const [number, mark] of row.values) qm = withQuestionMark(qm, a.id, row.studentId, number, mark);
+    const total = questionTotal(qm, a.id, row.studentId);
     const existing = next.find((m) => m.assessmentId === a.id && m.studentId === row.studentId);
     next = [...next.filter((m) => m !== existing), { assessmentId: a.id, studentId: row.studentId, mark: total, comment: existing?.comment ?? "" }];
   }

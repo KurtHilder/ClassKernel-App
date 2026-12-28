@@ -57,6 +57,22 @@ export function markUnmarkedPresent(
   return { attendance: fresh.length ? [...attendance, ...fresh] : attendance, added: fresh };
 }
 
+/**
+ * All present: each student in the class gets "P" for the day, in place of the
+ * mark they had (`before`, for Undo). A student removed from the class keeps
+ * theirs, like the rest of their history.
+ */
+export function markEveryonePresent(
+  attendance: AttendanceEntry[],
+  studentIds: string[],
+  date: string,
+): { attendance: AttendanceEntry[]; made: AttendanceEntry[]; before: AttendanceEntry[] } {
+  const inClass = new Set(studentIds);
+  const replaced = (e: AttendanceEntry) => e.date === date && inClass.has(e.studentId);
+  const made = studentIds.map((studentId) => ({ date, studentId, status: "P" as const, note: "" }));
+  return { attendance: [...attendance.filter((e) => !replaced(e)), ...made], made, before: attendance.filter(replaced) };
+}
+
 /** "Lesson started — 24 marked present", or "… — attendance already taken" when nobody needed a mark. */
 export function lessonStartedMessage(lead: string, added: number): string {
   return `${lead} — ${added ? `${added} marked present` : "attendance already taken"}`;

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { marked } from "marked";
 import { NEEDS_DATA_FOLDER, useAppPick, useWorkingFromCopy } from "../store/appStore";
 import { BEHAVIOUR_COLOURS } from "../lib/behaviourColours";
 import { safeClassName } from "../lib/classNames";
+import { ClassInfo } from "../lib/types";
 
 /** Class details + free-form markdown notes (stored as class.md). */
 export default function ClassNotesView() {
@@ -16,23 +17,17 @@ export default function ClassNotesView() {
     "promptDialog",
   );
   const info = classes.find((c) => c.name === currentClass);
-  const [notes, setNotes] = useState(info?.notes ?? "");
-  const [year, setYear] = useState(info?.year ?? "");
-  const [subject, setSubject] = useState(info?.subject ?? "");
-  const [room, setRoom] = useState(info?.room ?? "");
+  // Typed and not saved yet. Every other box shows what is saved, also when that comes in from another computer.
+  const [typed, setTyped] = useState<Partial<Pick<ClassInfo, "year" | "subject" | "room" | "notes">>>({});
   const [preview, setPreview] = useState(true);
 
-  useEffect(() => {
-    setNotes(info?.notes ?? "");
-    setYear(info?.year ?? "");
-    setSubject(info?.subject ?? "");
-    setRoom(info?.room ?? "");
-  }, [info?.name]); // eslint-disable-line react-hooks/exhaustive-deps
-
   if (!info) return null;
+  const { year, subject, room, notes } = { ...info, ...typed };
 
   const save = async () => {
-    if (await updateClassInfo({ ...info, year, subject, room, notes })) showToast("Class details saved");
+    if (!(await updateClassInfo({ ...info, ...typed }))) return;
+    setTyped((now) => (now === typed ? {} : now)); // what was typed meanwhile is still to be saved
+    showToast("Class details saved");
   };
 
   const rename = async () => {
@@ -68,11 +63,11 @@ export default function ClassNotesView() {
       <div className="panel">
         <div className="row">
           <label>Grade</label>
-          <input style={{ width: 80 }} value={year} onChange={(e) => setYear(e.target.value)} />
+          <input style={{ width: 80 }} value={year} onChange={(e) => setTyped({ ...typed, year: e.target.value })} />
           <label>Subject</label>
-          <input style={{ width: 160 }} value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <input style={{ width: 160 }} value={subject} onChange={(e) => setTyped({ ...typed, subject: e.target.value })} />
           <label>Room</label>
-          <input style={{ width: 120 }} value={room} onChange={(e) => setRoom(e.target.value)} />
+          <input style={{ width: 120 }} value={room} onChange={(e) => setTyped({ ...typed, room: e.target.value })} />
         </div>
         <div className="row class-colour-row">
           <label>Colour</label>
@@ -101,8 +96,10 @@ export default function ClassNotesView() {
           <textarea
             style={{ width: "100%", minHeight: 380, fontFamily: "Consolas, monospace", fontSize: 13 }}
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            onBlur={() => void save()}
+            onChange={(e) => setTyped({ ...typed, notes: e.target.value })}
+            onBlur={() => {
+              if (Object.keys(typed).length > 0) void save();
+            }}
             placeholder={"# Notes\n\nAnything you like — schemes of work, links, reminders. Plain markdown, stored in class.md."}
           />
         </div>

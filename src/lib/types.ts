@@ -221,6 +221,12 @@ export interface Mark {
  */
 export interface AssessmentQuestion {
   assessmentId: string;
+  /**
+   * Which question it is, whatever its number: the id never changes, so marks
+   * joined from two computers stay with their question. Empty in a test last
+   * saved before questions had ids, whose marks go by number.
+   */
+  id: string;
   number: number; // 1-based
   /** Subtopic name from the topic bank (or free text). */
   topic: string;
@@ -233,8 +239,14 @@ export interface AssessmentQuestion {
 export interface QuestionMark {
   assessmentId: string;
   studentId: string;
-  number: number; // question number
+  /** Its question's number now; null when that question isn't in the test here. */
+  number: number | null;
   mark: number | null;
+  /**
+   * With no `number`: the id of its question, taken out on another computer or
+   * not here yet. The mark stays in the file, but isn't shown or counted.
+   */
+  questionId?: string;
 }
 
 /**

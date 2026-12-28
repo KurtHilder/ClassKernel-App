@@ -3,7 +3,6 @@ import AppDialog from "./AppDialog";
 import NoteEditor from "./notes/NoteEditor";
 import TimerMini from "./TimerMini";
 import NoiseMini from "./NoiseMini";
-import { SyncOverlay } from "./FolderBanner";
 
 /** Toast + dialog + save-error UI shared by every shell (the app, teaching mode, the tools website). */
 export default function Overlays() {
@@ -43,7 +42,6 @@ export default function Overlays() {
         <NoiseMini />
         <TimerMini />
       </div>
-      <SyncOverlay />
       <NoteEditor />
       <AppDialog />
     </>

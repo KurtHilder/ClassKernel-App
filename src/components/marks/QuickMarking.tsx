@@ -1,17 +1,30 @@
 import { useMemo, useRef } from "react";
 import { useApp, useAppPick } from "../../store/appStore";
 import { Assessment, Mark, studentName, sortByName } from "../../lib/types";
+import { onlyQuestion, withQuestionMark } from "../../lib/questionMarks";
 import { fmtDecimal, parseDecimal } from "../../lib/format";
 import { positionTint } from "../../lib/listTint";
 import MarkSheetTools from "../MarkSheetTools";
 import Icon from "../Icon";
 import MarkCalculator, { CalculatorButton, useCalculatorShown } from "./MarkCalculator";
+import SavedInput from "./SavedInput";
 
 /**
  * Keyboard-first mark entry: type a mark, press Enter, the next student is
  * focused. Built for entering marks while working through a pile of papers.
  */
-export default function QuickMarking({ assessment, onDone, onImported }: { assessment: Assessment; onDone: () => void; onImported: () => void }) {
+export default function QuickMarking({
+  assessment,
+  onDone,
+  onEditQuestions,
+  onImported,
+}: {
+  assessment: Assessment;
+  onDone: () => void;
+  /** For a test cut down to one question: back to its questions, to add more. */
+  onEditQuestions?: () => void;
+  onImported: () => void;
+}) {
   const { students, marks, setMarks } = useAppPick("students", "marks", "setMarks");
   const sorted = useMemo(
     () => sortByName(students),
@@ -42,6 +55,10 @@ export default function QuickMarking({ assessment, onDone, onImported }: { asses
     const value = raw.trim() === "" ? null : parseDecimal(raw);
     if (value !== null && !Number.isFinite(value)) return;
     save(studentId, { mark: value });
+    // In a test cut down to one question it is that question's mark too: the topic results use it.
+    const { assessmentQuestions, questionMarks, setQuestionMarks } = useApp.getState();
+    const question = onlyQuestion(assessment, assessmentQuestions);
+    if (question) void setQuestionMarks(withQuestionMark(questionMarks, assessment.id, studentId, question.number, value));
   };
 
   const focusRow = (i: number) => inputs.current[i]?.focus();
@@ -57,6 +74,11 @@ export default function QuickMarking({ assessment, onDone, onImported }: { asses
         </span>
         <CalculatorButton shown={calculator} onToggle={() => setCalculator(!calculator)} />
         <MarkSheetTools assessment={assessment} onImported={onImported} />
+        {onEditQuestions && (
+          <button className="small" onClick={onEditQuestions}>
+            <Icon name="edit" size={18} /> Edit questions
+          </button>
+        )}
         <button className="primary" onClick={onDone}>
           <Icon name="check" size={18} /> Done
         </button>
@@ -73,16 +95,16 @@ export default function QuickMarking({ assessment, onDone, onImported }: { asses
                 <span className="name" style={{ background: positionTint(i, sorted.length) }}>
                   {i + 1}. {studentName(s)}
                 </span>
-                <input
-                  ref={(el) => {
+                <SavedInput
+                  inputRef={(el) => {
                     inputs.current[i] = el;
                   }}
                   className="mark-input"
                   aria-label={`Mark for ${studentName(s)}`}
                   inputMode="decimal"
                   autoFocus={i === 0}
-                  defaultValue={m?.mark != null ? fmtDecimal(m.mark) : ""}
-                  onFocus={(e) => e.currentTarget.select()}
+                  saved={m?.mark != null ? fmtDecimal(m.mark) : ""}
+                  selectAll
                   onChange={(e) => setMark(s.id, e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === "ArrowDown") {
@@ -97,10 +119,10 @@ export default function QuickMarking({ assessment, onDone, onImported }: { asses
                 <span className="muted" style={{ width: 60, color: over ? "var(--danger)" : undefined }}>
                   {over ? "> max!" : pct !== null ? `${pct}%` : ""}
                 </span>
-                <input
+                <SavedInput
                   className="grow"
                   placeholder="comment (optional)"
-                  defaultValue={m?.comment ?? ""}
+                  saved={m?.comment ?? ""}
                   onChange={(e) => save(s.id, { comment: e.target.value })}
                 />
               </div>

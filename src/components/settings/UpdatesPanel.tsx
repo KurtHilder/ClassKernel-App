@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useApp } from "../../store/appStore";
-import { getFS, isTauri } from "../../lib/fs";
+import { sendBeforeClosing } from "../../store/appStore";
+import { isTauri } from "../../lib/fs";
 import { FoundUpdate, appVersion, checkForUpdate, explainUpdateError, readCheckAtLaunch, saveCheckAtLaunch } from "../../lib/updates";
 import Icon from "../Icon";
 
@@ -44,17 +44,9 @@ export default function UpdatesPanel() {
       // The slow part first, while the app is still working normally.
       await update.download((share) => setStatus({ kind: "downloading", update, share }));
       setStatus({ kind: "installing" });
-      // The installer ends the app without the usual goodbye, so first send
-      // what's waiting to the data folder and save straight to it from here
-      // on (for up to ten seconds; if the folder can't be reached, the changes
-      // stay marked on this computer and the next launch sends them). Unlike
-      // the send made when the window closes, this leaves the app in a state
-      // it can carry on from if the installer then fails to start.
-      const settle = async () => {
-        await useApp.getState().stopBatching();
-        await getFS().flush();
-      };
-      await Promise.race([settle().catch((e) => console.warn("Couldn't send everything before updating", e)), new Promise((resolve) => setTimeout(resolve, 10_000))]);
+      // The installer ends the app without the usual goodbye, so that comes
+      // first. If it then fails to start, the app simply carries on.
+      await sendBeforeClosing();
       await update.install();
     } catch (e) {
       console.warn("Update failed", e);

@@ -1,29 +1,33 @@
-// Working from this computer's copy of the data folder when Google Drive (or
-// OneDrive) isn't there yet, and copying the changes back once it is.
+// This computer's copy of the data folder. The app works in it, from the moment
+// it opens, and the changes are sent to the folder (batchSync.ts) every few
+// minutes, or once it's there again if Google Drive (or OneDrive) isn't yet.
 //
 // On this computer, beside the app (AppFS.localDir()):
-//   local-copy/            the copy, kept current by every save (MirrorFS) and
-//                          refreshed at each normal launch; .source.json last
-//   offline-base/          the copy as it was when the data folder went
-//                          missing: what joining back compares against
-//   offline-session.json   "this computer has changes not yet copied back";
-//                          written last when going offline, removed last
-//                          after joining back
+//   local-copy/            the copy, made at the first start with the folder;
+//                          .source.json last
+//   offline-base/          each file as the data folder held it when it was
+//                          last sent or taken in: what joining compares against
+//   offline-session.json   "the app works in the copy, and offline-base/ goes
+//                          with it"; written last when that begins, removed
+//                          first when it ends. It stays when the app closes:
+//                          the next start goes on from there
 //   state.json             the data folder in use, in case WebView storage
 //                          is ever cleared while changes are waiting
 //   backups/<stamp>/       the snapshots taken at each launch, while this
 //                          computer keeps a copy (so they aren't uploaded)
 //
-// The changed files are simply those that differ between local-copy/ and
-// offline-base/, so nothing has to be tracked per save.
+// The changes made here are simply where local-copy/ and offline-base/ differ,
+// so nothing has to be tracked per save, and whatever was typed last before the
+// app closed goes at the next start.
 
-import { diskFS, getFS } from "./fs";
+import { AppFS, diskFS, getFS } from "./fs";
 import { isDataFile } from "./dataFiles";
-import { mergeFile, Clash } from "./merge";
+import { backupStamp } from "./id";
+import type { Clash } from "./merge";
 
 export { isDataFile };
 import * as repo from "./repo";
-import { Mark } from "./types";
+import type { Versions } from "./totals";
 
 export interface LocalPaths {
   root: string;
@@ -49,22 +53,21 @@ export async function localPaths(): Promise<LocalPaths> {
   };
 }
 
-/** Which data folder the copy was last refreshed from, and when. */
+/** Which data folder the copy is of, and when what was new there last came in. */
 export interface CopySource {
   realDir: string;
   refreshedAt: string;
 }
 
-/** An offline period: since when, for which data folder, and how old the copy was then. */
+/** Since when the app works in the copy, and of which data folder. */
 export interface OfflineSession {
   realDir: string;
   since: string;
-  copyRefreshedAt: string;
 }
 
 async function readJson<T>(path: string): Promise<T | null> {
   try {
-    const text = await getFS().readTextIfExists(path);
+    const text = await diskFS().readTextIfExists(path);
     return text ? (JSON.parse(text) as T) : null;
   } catch {
     return null;
@@ -77,6 +80,12 @@ export const readState = (paths: LocalPaths) => readJson<{ dataDir: string }>(pa
 
 export async function writeState(paths: LocalPaths, dataDir: string): Promise<void> {
   await getFS().writeAtomic(paths.state, JSON.stringify({ dataDir }));
+}
+
+/** The copy is complete, and everything new in the data folder was in it at that time (left out: now). */
+export async function writeSource(paths: LocalPaths, realDir: string, refreshedAt = new Date().toISOString()): Promise<void> {
+  const source: CopySource = { realDir, refreshedAt };
+  await diskFS().writeAtomic(paths.source, JSON.stringify(source));
 }
 
 const slashes = (p: string) => p.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -130,43 +139,89 @@ export function decideBoot(input: {
 /**
  * Begin (or carry on) working from the copy. The first time, the copy is
  * kept as it is now in offline-base/, and only then is the marker written,
- * so a crash in between simply starts again. An existing marker means the
- * offline period is already under way: its starting point is never retaken.
+ * so a crash in between simply starts again. An existing marker means that
+ * work in it is already under way: its starting point is never retaken.
  */
 export async function startOfflineSession(paths: LocalPaths, realDir: string): Promise<OfflineSession> {
   const existing = await readSession(paths);
   if (existing) return existing;
-  const fs = getFS();
-  await fs.copyFolder(paths.copy, paths.base, []);
-  const source = await readSource(paths);
-  const session: OfflineSession = { realDir, since: new Date().toISOString(), copyRefreshedAt: source?.refreshedAt ?? "" };
-  await fs.writeAtomic(paths.session, JSON.stringify(session));
+  // The disk itself: saves may be waiting for this (QueuedFS whileHeld).
+  const disk = diskFS();
+  await disk.copyFolder(paths.copy, paths.base, []);
+  const session: OfflineSession = { realDir, since: new Date().toISOString() };
+  await disk.writeAtomic(paths.session, JSON.stringify(session));
   return session;
 }
 
-/** ClassKernel's data files under `dir`, relative to it (see isDataFile). */
-export async function walk(dir: string, prefix = ""): Promise<string[]> {
-  const fs = getFS();
-  if (!(await fs.exists(dir))) return [];
-  const out: string[] = [];
-  for (const e of await fs.listDir(dir)) {
-    const rel = prefix ? `${prefix}/${e.name}` : e.name;
-    if (e.isDir) {
-      if (!e.name.startsWith(".")) out.push(...(await walk(`${dir}/${e.name}`, rel)));
-    } else if (isDataFile(rel)) out.push(rel);
+/** Stop working from the copy, with nothing in it left to send. The marker goes first: alone, the starting point means nothing. */
+export async function endOfflineSession(paths: LocalPaths): Promise<void> {
+  const disk = diskFS();
+  await disk.removeLocal(paths.session);
+  await disk.removeLocal(paths.base);
+}
+
+/**
+ * Have the copy and its starting point hold these files as the app found them
+ * in the data folder itself (null: not there). While the copy was being made,
+ * another computer's version of one can have come in, or one that was hidden.
+ * What the app has is the starting point: measured from anything newer, its
+ * next save would look like taking that back.
+ */
+export async function matchCopy(paths: LocalPaths, found: Array<[string, string | null]>): Promise<void> {
+  const disk = diskFS();
+  for (const [rel, text] of found) {
+    if ((await disk.readTextIfExists(`${paths.copy}/${rel}`)) === text) continue;
+    for (const dir of [paths.base, paths.copy]) await (text === null ? disk.removeLocal(`${dir}/${rel}`) : disk.writeAtomic(`${dir}/${rel}`, text));
   }
-  return out;
+}
+
+/**
+ * Put right what a power cut can do to the copy: a file that was just written
+ * may be left empty, or full of nothing. (Every save is flushed to the disk
+ * now, see fsops.rs, but not every disk really stores it when it says so.) It
+ * must never pass for a class without marks, or be sent. What the data folder
+ * last had takes its place. Without that either, the file goes, and comes in
+ * from the data folder again.
+ */
+export async function mendCopy(paths: LocalPaths): Promise<void> {
+  const fs = getFS();
+  const isDamaged = (text: string | null) => text !== null && (text === "" || text.includes("\0"));
+  const [copied, held] = await Promise.all([walk(paths.copy), walk(paths.base)]);
+  await Promise.all(
+    [...new Set([...copied, ...held])].map(async (rel) => {
+      const [copy, base] = [`${paths.copy}/${rel}`, `${paths.base}/${rel}`];
+      const [ours, last] = await Promise.all([fs.readTextIfExists(copy), fs.readTextIfExists(base)]);
+      if (ours !== null && !isDamaged(ours)) return isDamaged(last) ? fs.removeLocal(base) : undefined;
+      console.warn(`${rel} was damaged in this computer's copy`);
+      if (last !== null && !isDamaged(last)) await fs.writeAtomic(copy, last);
+      else for (const file of [base, copy]) await fs.removeLocal(file);
+    }),
+  );
+}
+
+/**
+ * ClassKernel's data files under `dir`, relative to it (see isDataFile): not
+ * its backups and exports, or anything else kept there. The folders in it are
+ * listed all at once, as Google Drive can take a while over each.
+ */
+export async function walk(dir: string, prefix = "", fs: AppFS = getFS()): Promise<string[]> {
+  if (!(await fs.exists(dir))) return [];
+  const parts = (await fs.listDir(dir)).map(async (e) => {
+    const rel = prefix ? `${prefix}/${e.name}` : e.name;
+    if (!e.isDir) return isDataFile(rel) ? [rel] : [];
+    return e.name.startsWith(".") || rel === "backups" || rel === "exports" ? [] : walk(`${dir}/${e.name}`, rel, fs);
+  });
+  return (await Promise.all(parts)).flat();
 }
 
 /**
  * Files that differ between the copy and its starting point: added or
- * changed while offline. One that can't be read just now counts as changed,
+ * changed here since. One that can't be read just now counts as changed,
  * so whoever sends it finds out why (and the others still go).
  */
-export async function changedFiles(paths: LocalPaths): Promise<string[]> {
-  const fs = getFS();
+export async function changedFiles(paths: LocalPaths, fs: AppFS = getFS()): Promise<string[]> {
   const changed: string[] = [];
-  for (const rel of (await walk(paths.copy)).sort()) {
+  for (const rel of (await walk(paths.copy, "", fs)).sort()) {
     try {
       const [ours, base] = await Promise.all([fs.readTextIfExists(`${paths.copy}/${rel}`), fs.readTextIfExists(`${paths.base}/${rel}`)]);
       if (ours !== base) changed.push(rel);
@@ -177,9 +232,21 @@ export async function changedFiles(paths: LocalPaths): Promise<string[]> {
   return changed;
 }
 
+/**
+ * The files that the data folder held, as far as its backups tell: the last
+ * one from before today, and today's newest (at this morning's start, a file
+ * may not have been shown either).
+ */
+export async function filesInBackups(paths: LocalPaths, dataDir: string): Promise<string[]> {
+  const isToday = (stamp: string) => stamp.startsWith(backupStamp().slice(0, 10));
+  const backups = (await repo.listBackups(dataDir, paths.backups)).filter(({ stamp }) => /^\d/.test(stamp)).sort((a, b) => b.stamp.localeCompare(a.stamp));
+  const newest = [backups.find(({ stamp }) => isToday(stamp)), backups.find(({ stamp }) => !isToday(stamp))];
+  return (await Promise.all(newest.map((b) => (b ? walk(`${b.dir}/${b.stamp}`) : [])))).flat();
+}
+
 export interface SyncReport {
-  /** The banner's heading, when it isn't the copy-back's. */
-  heading?: string;
+  /** The banner's heading. */
+  heading: string;
   /** Files copied across as they were (only this computer had changed them). */
   copied: string[];
   /** Files joined with changes made elsewhere. */
@@ -193,96 +260,6 @@ export interface SyncReport {
   failed: Array<{ file: string; error: string }>;
   /** Where the originals were saved (inside the data folder). */
   backupDir: string;
-}
-
-/**
- * Copy this computer's changes into the data folder. For each changed file:
- * - new here and not in the data folder: written as it is;
- * - gone from the data folder although it existed when the copy was taken
- *   (a class renamed or removed on another computer): not re-created, but
- *   kept aside and reported;
- * - unchanged in the data folder since then: this computer's version is written;
- * - changed on both sides: joined row by row (merge.ts).
- * Both originals of every file it touches are saved first, under
- * backups/.sync/<stamp>/ (hidden from the Restore list). Mark totals are then
- * worked out again from the joined question marks. The offline marker is
- * removed only once every file is done; if anything fails, it stays and the
- * next attempt (idempotent) carries on.
- */
-export async function syncBack(paths: LocalPaths, realDir: string, stamp: string): Promise<SyncReport> {
-  const fs = getFS();
-  const dir = slashes(realDir);
-  const backupDir = `${dir}/backups/.sync/${stamp}`;
-  const report: SyncReport = { copied: [], joined: [], clashes: [], keptAside: [], notes: [], failed: [], backupDir };
-  const write = (rel: string, text: string) => fs.writeAtomic(`${dir}/${rel}`, text, dir);
-  const keep = async (side: "drive" | "this-computer", rel: string, text: string | null) => {
-    if (text !== null) await fs.writeAtomic(`${backupDir}/${side}/${rel}`, text, dir);
-  };
-  const touchedClasses = new Set<string>();
-
-  const copyBackFile = async (rel: string) => {
-    const [ours, base, theirs] = await Promise.all([
-      fs.readTextIfExists(`${paths.copy}/${rel}`),
-      fs.readTextIfExists(`${paths.base}/${rel}`),
-      fs.readTextIfExists(`${dir}/${rel}`),
-    ]);
-    if (ours === null) return;
-    const cls = rel.match(/^classes\/([^/]+)\//)?.[1];
-    if (base !== null && theirs === null) {
-      await keep("this-computer", rel, ours);
-      report.keptAside.push({ file: rel, reason: cls ? `the class "${cls}" was renamed or removed on another computer` : "it was removed on another computer" });
-      return;
-    }
-    if (theirs === null) {
-      await write(rel, ours);
-      report.copied.push(rel);
-    } else if (theirs === base || theirs === ours) {
-      await keep("drive", rel, theirs);
-      await write(rel, ours);
-      report.copied.push(rel);
-    } else {
-      const result = mergeFile(rel, base, ours, theirs);
-      await keep("drive", rel, theirs);
-      await keep("this-computer", rel, ours);
-      if (result.status === "refused") {
-        report.keptAside.push({ file: rel, reason: result.reason });
-        return;
-      }
-      await write(rel, result.text);
-      report.joined.push(rel);
-      for (const clash of result.clashes) report.clashes.push({ file: rel, clash });
-    }
-    if (cls) touchedClasses.add(cls);
-    await noteConflictCopies(dir, rel, report);
-  };
-
-  // One file that can't be read or written just now (open in Excel, say)
-  // doesn't hold up the rest; it is tried again next time.
-  for (const rel of await changedFiles(paths)) {
-    try {
-      await copyBackFile(rel);
-    } catch (e) {
-      report.failed.push({ file: rel, error: describeError(e) });
-    }
-  }
-
-  for (const cls of touchedClasses) {
-    await recalculateTotals(dir, cls);
-    await noteLikelyDuplicates(dir, cls, report);
-  }
-
-  // Not done until every file is: the marker stays, and the next attempt carries on.
-  if (report.failed.length > 0) throw new CopyBackIncomplete(report);
-  await fs.removeLocal(paths.session);
-  await fs.removeLocal(paths.base);
-  return report;
-}
-
-/** A copy-back that couldn't take every file across: what it did, and which files are left. */
-export class CopyBackIncomplete extends Error {
-  constructor(readonly report: SyncReport) {
-    super(`Couldn't copy ${report.failed.map((f) => `${f.file} (${f.error})`).join(", ")}`);
-  }
 }
 
 /** An error as a short line for the teacher (the Rust side sends plain strings). */
@@ -312,65 +289,33 @@ export async function noteConflictCopies(dir: string, rel: string, report: SyncR
   }
 }
 
-/** A multi-question test's total is the sum of its question marks; join the two and they could disagree. */
-export async function recalculateTotals(dir: string, cls: string): Promise<void> {
-  const [questions, qmarks, marks] = await Promise.all([
-    repo.loadAssessmentQuestions(dir, cls),
-    repo.loadQuestionMarks(dir, cls),
-    repo.loadMarks(dir, cls),
-  ]);
-  const perQuestion = new Set(questions.map((q) => q.assessmentId));
-  const totals = new Map<string, number>();
-  for (const m of qmarks) {
-    if (!perQuestion.has(m.assessmentId) || m.mark === null) continue;
-    const k = `${m.assessmentId}|${m.studentId}`;
-    totals.set(k, (totals.get(k) ?? 0) + m.mark);
-  }
-  let changed = false;
-  const next: Mark[] = marks.map((m) => {
-    const total = totals.get(`${m.assessmentId}|${m.studentId}`);
-    if (total === undefined || (m.mark !== null && Math.abs(m.mark - total) < 1e-9)) return m;
-    changed = true;
-    return { ...m, mark: total };
-  });
-  for (const [k, total] of totals) {
-    const [assessmentId, studentId] = k.split("|");
-    if (!marks.some((m) => m.assessmentId === assessmentId && m.studentId === studentId)) {
-      next.push({ assessmentId, studentId, mark: total, comment: "" });
-      changed = true;
+/** A student or test added on both computers is there twice once the two are joined, under two ids: say so. */
+export function noteLikelyDuplicates(rel: string, { ours, theirs }: Versions, joined: string | null, report: SyncReport): void {
+  const [, cls, list] = rel.match(/^classes\/([^/]+)\/(students|assessments)\.csv$/) ?? [];
+  /** The ones that only this computer had, and those that only the other one had. */
+  const bySide = <T extends { id: string }>(parse: (text: string | null) => T[]) =>
+    [theirs, ours].map((text) => {
+      const other = new Set(parse(text).map((x) => x.id));
+      return parse(joined).filter((x) => !other.has(x.id));
+    });
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  if (list === "students") {
+    const [here, there] = bySide(repo.parseStudents);
+    for (const s of here) {
+      const twice = there.some((o) => (same(s.firstName, o.firstName) && same(s.lastName, o.lastName)) || (s.adamNo.trim() !== "" && same(s.adamNo, o.adamNo)));
+      if (twice) report.notes.push(`${cls}: ${s.firstName} ${s.lastName} appears twice in the class list — remove one in Settings → Students.`);
     }
-  }
-  if (changed) await repo.saveMarks(dir, cls, next);
-}
-
-/** A student or test added on both computers ends up twice, under two ids; say so. */
-async function noteLikelyDuplicates(dir: string, cls: string, report: SyncReport): Promise<void> {
-  const [students, assessments] = await Promise.all([repo.loadStudents(dir, cls), repo.loadAssessments(dir, cls)]);
-  const seen = new Map<string, string>();
-  for (const s of students) {
-    const keys = [`name:${s.firstName.trim().toLowerCase()} ${s.lastName.trim().toLowerCase()}`];
-    if (s.adamNo.trim()) keys.push(`adam:${s.adamNo.trim()}`);
-    for (const k of keys) {
-      const other = seen.get(k);
-      if (other && other !== s.id) {
-        report.notes.push(`${cls}: ${s.firstName} ${s.lastName} appears twice in the class list — remove one in Settings → Students.`);
-        break;
-      }
-      seen.set(k, s.id);
+  } else if (list === "assessments") {
+    const [here, there] = bySide(repo.parseAssessments);
+    for (const a of here) {
+      if (there.some((o) => same(a.title, o.title) && a.date === o.date)) report.notes.push(`${cls}: "${a.title}" (${a.date}) appears twice on the Marks page.`);
     }
-  }
-  const tests = new Map<string, string>();
-  for (const a of assessments) {
-    const k = `${a.title.trim().toLowerCase()}|${a.date}`;
-    const other = tests.get(k);
-    if (other && other !== a.id) report.notes.push(`${cls}: "${a.title}" (${a.date}) appears twice on the Marks page.`);
-    tests.set(k, a.id);
   }
 }
 
 /**
  * Two polls at least `settleMs` apart must both find the folder ready before
- * joining back: a cloud drive shows what it had cached first and catches up
+ * going back to it: a cloud drive shows what it had cached first and catches up
  * on changes from other computers over the next minute or so.
  */
 export class SettleTracker {

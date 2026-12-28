@@ -1,5 +1,5 @@
 import { Locator } from "@playwright/test";
-import { expect, nav, reveal, test } from "./fixtures";
+import { cutToOneQuestion, expect, nav, reveal, test } from "./fixtures";
 
 // Marks: creating an assessment, entering marks, and the row highlighting —
 // yellow for the student being marked, grey once all their marks are in.
@@ -62,6 +62,24 @@ test("one mark per student: yellow while typing, grey once entered", async ({ pa
   await expect(page.locator(".view-header")).toContainText(`${await rows.count()}/${await rows.count()} entered`);
 });
 
+test("a mark box shows what is saved once you leave it", async ({ page }) => {
+  await nav(page, "Marks");
+  await page.locator("tr", { hasText: "Cells test" }).getByRole("button", { name: "Enter marks" }).click();
+  await reveal(page);
+  const mark = page.locator("input.mark-input").first();
+  await mark.fill("7,50");
+  await expect(mark).toHaveValue("7,50");
+  await mark.press("Enter");
+  await expect(mark).toHaveValue("7,5");
+  // Letters aren't a mark: the one before them still stands.
+  await mark.fill("abs");
+  await mark.press("Enter");
+  await expect(mark).toHaveValue("7,5");
+  await mark.fill("");
+  await mark.press("Enter");
+  await expect(mark).toHaveValue("");
+});
+
 test("marks per question: yellow while typing, grey once every question has a mark", async ({ page }) => {
   await nav(page, "Marks");
   await page.locator("tr", { hasText: "Forces & energy test" }).getByRole("button", { name: "Enter marks" }).click();
@@ -82,6 +100,40 @@ test("marks per question: yellow while typing, grey once every question has a ma
   await expect(row).toHaveClass(/\bdone\b/);
   await page.locator("h1").first().click(); // leave the row
   expect(await background(row.locator("td").nth(2))).toBe(GREY);
+});
+
+test("a question left blank counts as 0: the same percentage and level as in the markbook", async ({ page }) => {
+  const listed = page.locator("tr", { hasText: "Forces & energy test" });
+  await nav(page, "Marks");
+  await listed.getByRole("button", { name: "Enter marks" }).click();
+  await reveal(page);
+  const student = page.locator(".mark-grid tbody tr.done").first();
+  const surname = await student.locator("td.col-name").first().innerText();
+  const row = page.locator(".mark-grid tbody tr", { hasText: surname });
+  // Question 4, the biggest, is left blank for the first few students with marks.
+  for (let i = 0; i < 4; i++) await page.locator(".mark-grid tbody tr.done").first().locator("input.grid-input").nth(3).fill("");
+  const marks = await row.locator("input.grid-input").evaluateAll((els) => els.map((e) => Number((e as HTMLInputElement).value)));
+  const total = marks.reduce((a, b) => a + b, 0);
+  const percent = Math.round((total / 50) * 100);
+  const level = Math.min(Math.max(Math.floor(percent / 10) - 1, 1), 7);
+  const results = row.locator("td.col-total"); // total, %, level, rank
+  await expect(results.nth(0)).toHaveText(`${total}`);
+  await expect(results.nth(1)).toHaveText(`${percent}`);
+  await expect(results.nth(2)).toHaveText(`${level}`);
+  const classMean = await page.locator(".stat-tile", { hasText: "class mean" }).locator(".value").innerText();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(listed.getByRole("cell", { name: classMean, exact: true })).toBeVisible();
+
+  await listed.getByRole("button", { name: "View" }).click();
+  await reveal(page);
+  await expect(results.nth(1)).toHaveText(`${percent}`);
+  await expect(results.nth(2)).toHaveText(`${level}`);
+
+  await page.locator(".top-bar").getByRole("button", { name: "Back" }).click();
+  await page.getByRole("button", { name: "Markbook" }).click();
+  await reveal(page);
+  const tests = await page.locator(".markbook th.col-test .test-title").allInnerTexts();
+  await expect(row.locator("td.col-test").nth(tests.indexOf("Forces & energy test"))).toHaveText(`${percent}`);
 });
 
 test("only the students scroll: the headings and average rows stay put", async ({ page }) => {
@@ -225,4 +277,39 @@ test("taking out a question asks first, and every mark stays with its question",
   const added = page.getByRole("textbox", { name: `Q${n} for ` });
   await expect(added.first()).toBeVisible();
   for (const cell of await added.all()) await expect(cell).toHaveValue("");
+});
+
+test("a test cut down to one question can have more again, and keeps the marks typed for it", async ({ page }) => {
+  const editQuestions = page.getByRole("button", { name: "Edit questions" });
+  const cutDown = page.locator("tr", { hasText: "Forces & energy test" });
+  await nav(page, "Marks");
+  await cutDown.getByRole("button", { name: "Enter marks" }).click();
+  await reveal(page);
+  await cutToOneQuestion(page);
+  await page.locator(".mark-input").first().fill("1,5");
+
+  // Back to its questions while marking, or from the number in the list.
+  await editQuestions.click();
+  const questions = page.locator("table.data tbody tr");
+  await expect(questions).toHaveCount(1);
+  await page.locator(".top-bar").getByRole("button", { name: "Back" }).click();
+  await cutDown.getByTitle("Set up the questions").click();
+  await page.getByRole("button", { name: "Add question" }).click();
+  await questions.last().locator('input[type="number"]').fill("5");
+  await page.getByRole("button", { name: "Start marking" }).click();
+  const cell = (q: number) => page.getByRole("textbox", { name: `Q${q} for ` }).first();
+  await expect(cell(1)).toHaveValue("1,5");
+  await expect(cell(2)).toHaveValue("");
+  await cell(2).fill("3");
+  await expect(page.locator(".mark-grid tbody tr").first().locator("td.col-total").first()).toHaveText("4,5");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(cutDown.getByTitle("Set up the questions")).toContainText("2");
+
+  // A test made with one mark per student never had questions, so it has none to go back to.
+  const single = page.locator("tr", { hasText: "Energy project" });
+  await expect(single).toBeVisible();
+  await expect(single.getByTitle("Set up the questions")).toHaveCount(0);
+  await single.getByRole("button", { name: "Enter marks" }).click();
+  await expect(page.locator(".mark-input").first()).toBeVisible();
+  await expect(editQuestions).toHaveCount(0);
 });

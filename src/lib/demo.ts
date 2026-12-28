@@ -260,12 +260,12 @@ export async function seedDemoData(): Promise<string> {
   // per-question stats and ranking are all demoable.
   const forcesId = newId("a");
   const forcesQuestions: AssessmentQuestion[] = [
-    { assessmentId: forcesId, number: 1, topic: "Forces", marks: 6, cognitiveLevel: "L1" },
-    { assessmentId: forcesId, number: 2, topic: "Forces", marks: 10, cognitiveLevel: "L2" },
-    { assessmentId: forcesId, number: 3, topic: "Energy", marks: 8, cognitiveLevel: "L2" },
-    { assessmentId: forcesId, number: 4, topic: "Energy", marks: 12, cognitiveLevel: "L3" },
-    { assessmentId: forcesId, number: 5, topic: "Electricity", marks: 4, cognitiveLevel: "L1" },
-    { assessmentId: forcesId, number: 6, topic: "Electricity", marks: 10, cognitiveLevel: "L4" },
+    { assessmentId: forcesId, id: "1", number: 1, topic: "Forces", marks: 6, cognitiveLevel: "L1" },
+    { assessmentId: forcesId, id: "2", number: 2, topic: "Forces", marks: 10, cognitiveLevel: "L2" },
+    { assessmentId: forcesId, id: "3", number: 3, topic: "Energy", marks: 8, cognitiveLevel: "L2" },
+    { assessmentId: forcesId, id: "4", number: 4, topic: "Energy", marks: 12, cognitiveLevel: "L3" },
+    { assessmentId: forcesId, id: "5", number: 5, topic: "Electricity", marks: 4, cognitiveLevel: "L1" },
+    { assessmentId: forcesId, id: "6", number: 6, topic: "Electricity", marks: 10, cognitiveLevel: "L4" },
   ];
   const forcesTotal = forcesQuestions.reduce((s, q) => s + q.marks, 0);
   const forces: Assessment = {
@@ -315,7 +315,7 @@ export async function seedDemoData(): Promise<string> {
     marks.push({ assessmentId: forcesId, studentId: s.id, mark: total, comment: "" });
   });
 
-  await repo.saveQuestionMarks(dataDir, className, questionMarks);
+  await repo.saveQuestionMarks(dataDir, className, questionMarks, forcesQuestions);
 
   // Cold-call answers from Pick a student, more often right for the stronger
   // students. A few students are never picked, so "Rarely asked" has names.

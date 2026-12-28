@@ -6,23 +6,31 @@ import Icon, { IconName } from "./Icon";
 const when = (iso: string) => (iso ? dateTimeInZone(iso) : "");
 
 /**
- * Above every page after a copy-back or send that needs a look: changes made
- * in both places, files kept aside. Stays until dismissed. (Working from this
+ * Above every page after a send that needs a look: changes made in both
+ * places, files kept aside. Stays until dismissed. (Working from this
  * computer's copy, or the folder being out of reach, is only the small chip
- * in the top bar: see SendStatus.)
+ * in the top bar: see SendStatus.) With privacy mode on, students' names and
+ * marks are covered here as on the pages (PrivacyGate).
  */
 export function FolderBanner() {
-  const { syncReport, dismissSyncReport } = useAppPick("syncReport", "dismissSyncReport");
+  const { syncReport, dismissSyncReport, userPrefs, sensitiveRevealed, revealSensitive } = useAppPick(
+    "syncReport",
+    "dismissSyncReport",
+    "userPrefs",
+    "sensitiveRevealed",
+    "revealSensitive",
+  );
 
   if (!syncReport) return null;
-  const { copied, joined, clashes, keptAside, notes, backupDir } = syncReport;
+  const { heading, copied, joined, clashes, keptAside, notes, backupDir } = syncReport;
   const changed = copied.length + joined.length;
   const needsALook = clashes.length > 0 || keptAside.length > 0 || notes.length > 0;
+  const covered = userPrefs.privacyMode && !sensitiveRevealed && clashes.some(({ clash }) => clash.student);
   return (
     <div className={`folder-banner ${needsALook ? "attention" : "done"}`} role="status">
       <Icon name={needsALook ? "info" : "check"} size={20} />
       <div className="grow">
-        <b>{syncReport.heading ?? "This computer's changes are back in your data folder"}</b>
+        <b>{heading}</b>
         {changed > 0 && (
           <>
             {" "}
@@ -32,13 +40,25 @@ export function FolderBanner() {
         )}
         {needsALook && (
           <ul className="sync-notes">
-            {clashes.slice(0, 6).map(({ file, clash }, i) => (
-              <li key={`c${i}`}>
-                Changed in both places — <b>{clash.what}</b> in {file}: kept this computer's “{clash.ours}”, not “
-                {clash.theirs}”.
+            {covered ? (
+              <li>
+                Changed in both places — <b>{plural(clashes.length, "record")}</b>: kept this computer's version.{" "}
+                <button className="small" onClick={revealSensitive}>
+                  Show student details
+                </button>
               </li>
-            ))}
-            {clashes.length > 6 && <li>…and {clashes.length - 6} more changed in both places.</li>}
+            ) : (
+              clashes.slice(0, 6).map(({ file, clash: { what, ours, theirs, keptTheirs } }, i) => {
+                const [kept, other] = keptTheirs ? [theirs, ours] : [ours, theirs];
+                return (
+                  <li key={`c${i}`}>
+                    Changed in both places — <b>{what || file}</b>
+                    {what && ` in ${file}`}: kept {keptTheirs ? "the other" : "this"} computer's {kept || other ? `“${kept}”, not “${other}”` : "version"}.
+                  </li>
+                );
+              })
+            )}
+            {!covered && clashes.length > 6 && <li>…and {clashes.length - 6} more changed in both places.</li>}
             {keptAside.map(({ file, reason }) => (
               <li key={file}>
                 Not copied: {file}, because {reason}.
@@ -56,20 +76,6 @@ export function FolderBanner() {
       <button className="small" onClick={dismissSyncReport}>
         Dismiss
       </button>
-    </div>
-  );
-}
-
-/** Blocks the screen for the few seconds the copy-back takes, so nothing is changed halfway through. */
-export function SyncOverlay() {
-  const { folderStatus } = useAppPick("folderStatus");
-  if (folderStatus?.kind !== "syncing") return null;
-  return (
-    <div className="sync-overlay" role="alertdialog" aria-live="assertive" aria-label="Copying your changes">
-      <div className="panel">
-        <Icon name="cloud_sync" size={32} />
-        <p>Copying this computer's changes to your data folder…</p>
-      </div>
     </div>
   );
 }
@@ -140,15 +146,13 @@ export function SendStatus() {
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 function chipLook(st: FolderStatus | null, now: number): ChipLook | null {
-  if (st?.kind === "syncing") return { icon: "cloud_sync", text: "Copying back…", tone: "", title: "Copying this computer's changes to your data folder", busy: true };
   if (st?.kind === "copy") {
-    const problem = st.lastError ? `\n\nLast try: ${st.lastError}` : "";
     return st.back
       ? {
           icon: "cloud_sync",
           text: "Folder back · Copy back now",
           tone: "waiting",
-          title: `Your data folder is back. This computer's changes are copied into it by themselves in a moment (never during teaching mode) — or press to do it now.${problem}`,
+          title: "Your data folder is back. This computer's changes are copied into it by themselves in a moment (never during teaching mode) — or press to do it now.",
         }
       : {
           icon: "cloud_off",
@@ -157,12 +161,17 @@ function chipLook(st: FolderStatus | null, now: number): ChipLook | null {
           title:
             `Your data folder (${st.realDir}) can't be reached, so you're working from this computer's copy` +
             (st.copyRefreshedAt ? `, last updated from the folder ${when(st.copyRefreshedAt)}` : "") +
-            `. Changes made on other computers since then aren't shown. Everything you do is copied back by itself once the folder is there.${problem}`,
+            `. Changes made on other computers since then aren't shown. Everything you do is copied back by itself once the folder is there.`,
         };
   }
   if (st?.kind !== "batched") return null;
   const { sending, driveAway, pending, lastSent, failed, lastError } = st;
-  if (sending) return { icon: "cloud_sync", text: "Sending…", tone: "", title: "Sending this computer's changes to your data folder", busy: true };
+  if (sending) {
+    const [text, title] = pending
+      ? ["Sending…", "Sending this computer's changes to your data folder"]
+      : ["Checking…", "Looking in your data folder for changes from other computers"];
+    return { icon: "cloud_sync", text, tone: "", title, busy: true };
+  }
   if (driveAway) {
     return {
       icon: "cloud_off",
@@ -175,7 +184,7 @@ function chipLook(st: FolderStatus | null, now: number): ChipLook | null {
   }
   if (pending) {
     const left = failed.length
-      ? `\n\n${plural(failed.length, "file")} couldn't be sent last time — is it open in another program (Excel, say)? It's tried again with the next send.\n` +
+      ? `\n\n${plural(failed.length, "file")} couldn't be sent last time. That's tried again with the next send; if it goes on, check that nothing else has it open (Excel, say).\n` +
         failed
           .slice(0, 5)
           .map((f) => `• ${f.file}: ${f.error}`)

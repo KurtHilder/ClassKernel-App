@@ -11,8 +11,8 @@ const students = [student("s1", "Amelia", "Adams"), student("s2", "Harry", "Bake
 const single: Assessment = { id: "a1", title: "Cells test", date: "2026-08-28", totalMarks: 40, category: "Test", questionCount: 1, contentArea: "", kind: "informal", weight: 1 };
 const perQ: Assessment = { ...single, id: "a2", title: "Forces test", totalMarks: 20, questionCount: 2 };
 const questions: AssessmentQuestion[] = [
-  { assessmentId: "a2", number: 1, topic: "Forces", marks: 7.5, cognitiveLevel: "L1" },
-  { assessmentId: "a2", number: 2, topic: "Energy", marks: 12.5, cognitiveLevel: "L2" },
+  { assessmentId: "a2", id: "1", number: 1, topic: "Forces", marks: 7.5, cognitiveLevel: "L1" },
+  { assessmentId: "a2", id: "2", number: 2, topic: "Energy", marks: 12.5, cognitiveLevel: "L2" },
 ];
 
 /** Re-zip a stored workbook with every entry deflated, as Excel saves it. */
@@ -92,7 +92,7 @@ describe("planImport / applyImport", () => {
     const plan = planImport(rows, null, single, [], students, marks, []);
     expect(plan.problems).toEqual([]);
     expect([plan.added, plan.changed, plan.same]).toEqual([1, 1, 1]);
-    const next = applyImport(plan, single, marks, []).marks;
+    const next = applyImport(plan, single, [], marks, []).marks;
     const of = (id: string) => next.find((m) => m.studentId === id);
     expect(of("s2")).toMatchObject({ mark: 32.5, comment: "keep" });
     expect(of("s3")).toMatchObject({ mark: 18, comment: "well done" });
@@ -116,7 +116,7 @@ describe("planImport / applyImport", () => {
       "Row 7 (Clark, Olivia): Olivia Clark is listed more than once; this later row was used.",
       'Row 7 (Clark, Olivia): "abc" isn\'t a number, so it was skipped.',
     ]);
-    expect(applyImport(plan, single, marks, []).marks).toEqual(marks);
+    expect(applyImport(plan, single, [], marks, []).marks).toEqual(marks);
   });
 
   it("imports question marks and recomputes each student's total", () => {
@@ -128,9 +128,22 @@ describe("planImport / applyImport", () => {
     const existing: QuestionMark[] = [{ assessmentId: "a2", studentId: "s2", number: 2, mark: 9 }];
     const plan = planImport(rows, null, perQ, questions, students, [], existing);
     expect(plan.problems).toEqual(['Column "Q3 (/5)" isn\'t a question of this test, so it was ignored.']);
-    const next = applyImport(plan, perQ, [], existing);
+    const next = applyImport(plan, perQ, questions, [], existing);
     expect(next.marks.find((m) => m.studentId === "s1")?.mark).toBe(18);
     expect(next.marks.find((m) => m.studentId === "s2")?.mark).toBe(12); // 3 imported + the 9 already there
+  });
+
+  it("imports the mark for a test cut down to one question as that question's mark too", () => {
+    const cut: Assessment = { ...perQ, questionCount: 1 };
+    const left = [questions[0]];
+    const existing: QuestionMark[] = [
+      { assessmentId: "a2", studentId: "s1", number: 1, mark: 3 },
+      { assessmentId: "a2", studentId: "s3", number: 1, mark: 4 },
+    ];
+    const rows = [header, ["1", "Adams", "Amelia", "6", "", "s1"], ["2", "Baker", "Harry", "5", "", "s2"], ["3", "Clark", "Olivia", "", "see me", "s3"]];
+    const next = applyImport(planImport(rows, null, cut, left, students, [], existing), cut, left, [], existing);
+    expect(next.marks.map((m) => [m.studentId, m.mark])).toEqual([["s1", 6], ["s2", 5], ["s3", null]]);
+    expect(new Map(next.questionMarks.map((m) => [m.studentId, m.mark]))).toEqual(new Map([["s1", 6], ["s2", 5], ["s3", 4]]));
   });
 
   it("recognises a student by Adam number when the Student ID is gone", () => {

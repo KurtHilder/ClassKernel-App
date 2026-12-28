@@ -46,6 +46,19 @@ export async function settingsTab(page: Page, label: string) {
   await page.locator(".md-tabs .md-tab", { hasText: label }).click();
 }
 
+/** While a test is being marked per question: take out every question but the first. Its one-mark list opens. */
+export async function cutToOneQuestion(page: Page) {
+  await page.getByRole("button", { name: "Edit questions" }).click();
+  const questions = page.locator("table.data tbody tr");
+  for (let n = await questions.count(); n > 1; n--) {
+    await questions.last().getByTitle("Remove question").click();
+    await page.locator(".modal").getByRole("button", { name: "Remove" }).click();
+    await expect(questions).toHaveCount(n - 1);
+  }
+  await page.getByRole("button", { name: "Start marking" }).click();
+  await expect(page.locator(".mark-input").first()).toBeVisible();
+}
+
 /** Switch tools on in Settings → Tools, by their ids in src/plugins/registry.ts. */
 export async function enableTools(page: Page, ids: string[]) {
   await settingsTab(page, "Tools");

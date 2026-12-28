@@ -54,9 +54,9 @@ export default function MarkSheetTools({ assessment, onImported }: { assessment:
     if (!pending) return;
     // Apply to the store as it is now, not as it was when the file was chosen.
     const store = useApp.getState();
-    const next = applyImport(pending.plan, assessment, store.marks, store.questionMarks);
+    const next = applyImport(pending.plan, assessment, store.assessmentQuestions, store.marks, store.questionMarks);
     void store.setMarks(next.marks);
-    if (assessment.questionCount > 1) void store.setQuestionMarks(next.questionMarks);
+    if (next.questionMarks !== store.questionMarks) void store.setQuestionMarks(next.questionMarks);
     const n = pending.plan.added + pending.plan.changed;
     showToast(n ? `Imported ${n} mark${n === 1 ? "" : "s"}` : "Import done: no marks changed");
     setPending(null);

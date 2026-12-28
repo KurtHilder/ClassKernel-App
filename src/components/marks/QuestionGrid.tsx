@@ -1,6 +1,7 @@
 import { type KeyboardEvent as ReactKeyboardEvent, useMemo, useRef, useState } from "react";
 import { useApp, useAppPick } from "../../store/appStore";
-import { Assessment, Mark, QuestionMark, studentName, sortByName } from "../../lib/types";
+import { Assessment, Mark, studentName, sortByName } from "../../lib/types";
+import { questionTotal, withQuestionMark } from "../../lib/questionMarks";
 import {
   GRADE_SCALES,
   gradeForPct,
@@ -8,7 +9,7 @@ import {
   markIndex,
   questionAverages,
   rankStudents,
-  studentProvisional,
+  studentTotal,
 } from "../../lib/stats";
 import { fmtDecimal, parseDecimal } from "../../lib/format";
 import { shortLabel } from "../../lib/topics";
@@ -18,6 +19,7 @@ import Icon from "../Icon";
 import StatTile from "../StatTile";
 import MarkCalculator, { CalculatorButton, useCalculatorShown } from "./MarkCalculator";
 import MarkCommentDialog from "./MarkCommentDialog";
+import SavedInput from "./SavedInput";
 
 /**
  * Clamp a typed grid cell to [0, max], mirroring the reference app: over-max or
@@ -101,22 +103,17 @@ export default function QuestionGrid({
     const value = raw.trim() === "" ? null : parseDecimal(raw);
     if (value !== null && !Number.isFinite(value)) return;
     const store = useApp.getState();
-    const restQM = store.questionMarks.filter(
-      (m) => !(m.assessmentId === assessment.id && m.studentId === studentId && m.number === number),
-    );
-    const nextQM: QuestionMark[] =
-      value === null ? restQM : [...restQM, { assessmentId: assessment.id, studentId, number, mark: value }];
+    const nextQM = withQuestionMark(store.questionMarks, assessment.id, studentId, number, value);
     void store.setQuestionMarks(nextQM);
 
     // Recompute this student's assessment total from their entered questions.
-    const mine = nextQM.filter((m) => m.assessmentId === assessment.id && m.studentId === studentId && m.mark != null);
-    const total = mine.reduce((s, m) => s + (m.mark as number), 0);
+    const total = questionTotal(nextQM, assessment.id, studentId);
     const existing = store.marks.find((m) => m.assessmentId === assessment.id && m.studentId === studentId);
     const restMarks = store.marks.filter((m) => !(m.assessmentId === assessment.id && m.studentId === studentId));
     const comment = existing?.comment ?? "";
     // No marks left: the row goes, unless it still holds a comment.
     const nextMarks: Mark[] =
-      mine.length === 0
+      total === null
         ? comment
           ? [...restMarks, { assessmentId: assessment.id, studentId, mark: null, comment }]
           : restMarks
@@ -178,17 +175,17 @@ export default function QuestionGrid({
   const rankTint = rankTints(ranks);
   const qAvg = questionAverages(questions, qm, qIdx);
   const completion = gridCompletion(studentIds, questions, qm, qIdx);
-  const provisionals = new Map(sorted.map((s) => [s.id, studentProvisional(s.id, questions, qm, qIdx)]));
+  const totals = new Map(sorted.map((s) => [s.id, studentTotal(s.id, assessment, questions, qm, qIdx)]));
   const classMean = (() => {
-    const pcts = [...provisionals.values()].filter((p) => p.answered > 0 && p.pct !== null).map((p) => p.pct as number);
+    const pcts = [...totals.values()].map((t) => t.pct).filter((p): p is number => p !== null);
     return pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : null;
   })();
   const topStudent = (() => {
     let best: { name: string; pct: number } | null = null;
     for (const s of sorted) {
       if (ranks.get(s.id) === 1) {
-        const p = provisionals.get(s.id);
-        if (p?.pct != null) best = { name: studentName(s), pct: Math.round(p.pct) };
+        const t = totals.get(s.id);
+        if (t?.pct != null) best = { name: studentName(s), pct: Math.round(t.pct) };
       }
     }
     return best;
@@ -280,7 +277,7 @@ export default function QuestionGrid({
             </thead>
             <tbody>
               {sorted.map((s, r) => {
-                const p = provisionals.get(s.id)!;
+                const t = totals.get(s.id)!;
                 const rank = ranks.get(s.id);
                 // Every question has a mark: the row greys out while marking (the one being typed in is yellow, see styles.css).
                 const done = !readOnly && questions.length > 0 && questions.every((q) => markOf(s.id, q.number) != null);
@@ -302,18 +299,19 @@ export default function QuestionGrid({
                           </td>
                         );
                       }
+                      // By its id: the box stays with its question if one before it is taken out on another computer.
                       return (
-                        <td key={q.number} className="col-q">
-                          <input
-                            ref={(el) => {
+                        <td key={q.id || q.number} className="col-q">
+                          <SavedInput
+                            inputRef={(el) => {
                               (cells.current[r] ??= [])[c] = el;
                             }}
                             className={`grid-input ${over ? "over" : ""}`}
                             aria-label={`Q${q.number} for ${studentName(s)}`}
                             inputMode="decimal"
                             autoFocus={r === 0 && c === 0}
-                            defaultValue={v != null ? fmtDecimal(v) : ""}
-                            onFocus={(e) => e.currentTarget.select()}
+                            saved={v != null ? fmtDecimal(v) : ""}
+                            selectAll
                             onChange={(e) => {
                               const fixed = clampCell(e.target.value, q.marks);
                               if (fixed !== e.target.value) e.target.value = fixed;
@@ -324,9 +322,9 @@ export default function QuestionGrid({
                         </td>
                       );
                     })}
-                    <td className="col-total sticky-right fourth">{p.answered ? fmtDecimal(p.total) : ""}</td>
-                    <td className="col-total sticky-right third">{p.pct !== null ? `${Math.round(p.pct)}` : ""}</td>
-                    <td className="col-total sticky-right second">{p.answered ? gradeForPct(p.pct, scale) : ""}</td>
+                    <td className="col-total sticky-right fourth">{t.answered ? fmtDecimal(t.total) : ""}</td>
+                    <td className="col-total sticky-right third">{t.pct !== null ? `${Math.round(t.pct)}` : ""}</td>
+                    <td className="col-total sticky-right second">{gradeForPct(t.pct, scale)}</td>
                     {/* Tinted by rank: green for the top student to red for the lowest. */}
                     <td className="col-total sticky-right" style={rank != null ? { background: rankTint.get(s.id) } : undefined}>
                       {rank ?? ""}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isLessonRunning, isSeatingLocked, lessonStartedMessage, localDate, markUnmarkedPresent } from "./lessonState";
+import { isLessonRunning, isSeatingLocked, lessonStartedMessage, localDate, markEveryonePresent, markUnmarkedPresent } from "./lessonState";
+import { takeBackMarks } from "./undo";
 
 // Build ISO strings from local times so the tests hold in any time zone.
 const at = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, mo - 1, d, h, mi).toISOString();
@@ -74,6 +75,24 @@ describe("markUnmarkedPresent", () => {
     const attendance = [{ date, studentId: "a", status: "L" as const, note: "" }];
     const result = markUnmarkedPresent(attendance, ["a"], date);
     expect(result).toEqual({ attendance, added: [] });
+  });
+});
+
+describe("markEveryonePresent", () => {
+  const date = "2026-10-05";
+  const mark = (studentId: string, status: "P" | "A" | "L", on = date) => ({ date: on, studentId, status, note: "" });
+
+  it("marks the whole class present, whatever their marks were", () => {
+    const { attendance, made, before } = markEveryonePresent([mark("a", "A"), mark("b", "A", "2026-10-02")], ["a", "b"], date);
+    expect(attendance).toEqual([mark("b", "A", "2026-10-02"), mark("a", "P"), mark("b", "P")]);
+    expect(made).toEqual([mark("a", "P"), mark("b", "P")]);
+    expect(before).toEqual([mark("a", "A")]);
+  });
+
+  it("keeps the mark of a student who has been removed from the class, and so does Undo", () => {
+    const { attendance, made, before } = markEveryonePresent([mark("gone", "A"), mark("a", "L")], ["a"], date);
+    expect(attendance).toEqual([mark("gone", "A"), mark("a", "P")]);
+    expect(takeBackMarks(attendance, made, before)).toEqual([mark("gone", "A"), mark("a", "L")]);
   });
 });
 

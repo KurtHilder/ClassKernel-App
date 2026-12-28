@@ -61,6 +61,9 @@ You can remove a question after you've started marking. If it has marks, the app
 **Start marking**, that question's marks are deleted, every other mark stays with its own question (the questions
 after it move up a number), and the totals are worked out again. **Back** instead leaves everything as it was.
 
+A test cut down to one question is marked with one mark per student. You can go back to its questions in the same
+two ways and add more: the marks you've typed stay, as the first question's.
+
 The topic and level tags are what let the dashboards and parent reports show strengths by topic and by cognitive
 level.
 
@@ -73,7 +76,8 @@ Built for working through a pile of scripts:
 - Type a mark and press **Enter** (or **↓**) to jump to the next student. **↑** goes back. Half marks can be typed
   with a decimal comma or point (`12,5` or `12.5`).
 - The percentage appears beside each mark. A mark over the total shows **> max!**.
-- Leave a box blank for a student who was absent or didn't write.
+- Leave a box blank for a student who was absent or didn't write. Only a number is saved: anything else (*abs*, say)
+  goes when you leave the box, and the mark from before stands.
 - An optional **comment** per student shows on their dashboard.
 - **The student you're typing in is highlighted yellow**; a student turns **grey** once their mark is in. The count
   at the top right (*23/24 entered*) shows how many are done.
@@ -105,12 +109,15 @@ question's maximum (e.g. */6*) and topic short label under its number.
 
 - Marks can be typed with a decimal comma or point. A mark above the question's maximum is corrected to the
   maximum; a negative one to 0.
-- Leave a cell blank for a question not answered.
+- Leave a cell blank for a question not answered. It counts as 0 in the student's total and percentage, here and in
+  the markbook and reports. The question's averages and the results by topic and cognitive level leave it out: type
+  **0** to count it there as well.
 - The row you're typing in is **yellow**; a row turns **grey** once every question has a mark. The surname column
   carries the same blue-to-red position tint.
-- **Total**, **%**, **level or symbol** and **rank** fill in on the right as you type. The **Rank** column is tinted
-  green for the top student through yellow and orange to red for the lowest. Tied students share the better place:
-  two tied for first are both 1, and the next is 3.
+- **Total**, **%**, **level or symbol** and **rank** fill in on the right as you type. The percentage is out of the
+  whole test, so it goes up as you fill in the row. The **Rank** column is tinted green for the top student through
+  yellow and orange to red for the lowest. Tied students share the better place: two tied for first are both 1, and
+  the next is 3.
 - The line above the students shows the share still **left to enter**, the **class mean** so far and the **top**
   student.
 - The **Average (mark)** and **Average (%)** rows at the bottom show how each question went.

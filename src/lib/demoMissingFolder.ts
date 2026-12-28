@@ -7,8 +7,8 @@
 // a file in it meanwhile, as another computer would.
 
 import { diskFS, getFS, isTauri } from "./fs";
-import { backupStamp, nowIso } from "./id";
-import { localPaths, startOfflineSession, writeState } from "./offline";
+import { backupStamp } from "./id";
+import { localPaths, startOfflineSession, writeSource, writeState } from "./offline";
 import { folderTiming, sendTiming, setSimulateDrive, setSimulateMissingFolder, useApp } from "../store/appStore";
 
 export interface DemoFolderControls {
@@ -40,7 +40,7 @@ export function installMissingFolderDemo(): void {
     const fs = getFS();
     const paths = await localPaths();
     await fs.snapshot(dataDir, backupStamp(), 14, { to: paths.copy, guard: paths.session });
-    await fs.writeAtomic(paths.source, JSON.stringify({ realDir: dataDir, refreshedAt: nowIso() }));
+    await writeSource(paths, dataDir);
     await writeState(paths, dataDir);
     const away = `${dataDir}-not-yet-synced`;
     await fs.rename(dataDir, away);
@@ -49,7 +49,7 @@ export function installMissingFolderDemo(): void {
       folderBack: async () => {
         if (back) return;
         back = true;
-        await fs.rename(away, dataDir);
+        await diskFS().rename(away, dataDir);
       },
       // The folder itself, never this computer's copy of it.
       editOnDrive: (rel, text) => diskFS().writeAtomic(`${back ? dataDir : away}/${rel}`, text),
@@ -78,7 +78,7 @@ function installDriveDemo(params: URLSearchParams): void {
       const fs = getFS();
       const paths = await localPaths();
       await fs.snapshot(dir, backupStamp(), 14, { to: paths.copy, guard: paths.session });
-      await fs.writeAtomic(paths.source, JSON.stringify({ realDir: dir, refreshedAt: nowIso() }));
+      await writeSource(paths, dir);
       await writeState(paths, dir);
       await startOfflineSession(paths, dir);
       const rel = `${paths.copy}/classes/7B-Science/attendance.csv`;

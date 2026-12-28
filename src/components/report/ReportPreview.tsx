@@ -117,8 +117,10 @@ export default function ReportPreview({
   const classInfo = classes.find((c) => c.name === currentClass);
   const commentOf = (id: string) => drafts[id] ?? reportComments[id] ?? "";
   const saveComment = (id: string) => {
-    if (drafts[id] === undefined || drafts[id] === (reportComments[id] ?? "")) return;
-    void setReportComment(id, drafts[id]);
+    const { [id]: typed, ...others } = drafts;
+    if (typed === undefined) return;
+    if (typed !== (reportComments[id] ?? "")) void setReportComment(id, typed);
+    setDrafts(others); // the box shows what is saved again, also when that comes in from another computer
   };
 
   return createPortal(

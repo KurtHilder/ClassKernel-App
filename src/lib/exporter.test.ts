@@ -60,16 +60,22 @@ beforeEach(async () => {
     { assessmentId: "a1", studentId: "s2", mark: 10, comment: "" },
     { assessmentId: "a2", studentId: "s1", mark: 25, comment: "" },
   ]);
-  await repo.saveAssessmentQuestions(DIR, CLS, [
-    { assessmentId: "a1", number: 1, topic: "Acids & Bases", marks: 10, cognitiveLevel: "L1" },
-    { assessmentId: "a1", number: 2, topic: "Particles", marks: 10, cognitiveLevel: "L3" },
-  ]);
-  await repo.saveQuestionMarks(DIR, CLS, [
-    { assessmentId: "a1", studentId: "s1", number: 1, mark: 9 },
-    { assessmentId: "a1", studentId: "s1", number: 2, mark: 9 },
-    { assessmentId: "a1", studentId: "s2", number: 1, mark: 6 },
-    { assessmentId: "a1", studentId: "s2", number: 2, mark: null },
-  ]);
+  const questions = [
+    { assessmentId: "a1", id: "1", number: 1, topic: "Acids & Bases", marks: 10, cognitiveLevel: "L1" },
+    { assessmentId: "a1", id: "2", number: 2, topic: "Particles", marks: 10, cognitiveLevel: "L3" },
+  ];
+  await repo.saveAssessmentQuestions(DIR, CLS, questions);
+  await repo.saveQuestionMarks(
+    DIR,
+    CLS,
+    [
+      { assessmentId: "a1", studentId: "s1", number: 1, mark: 9 },
+      { assessmentId: "a1", studentId: "s1", number: 2, mark: 9 },
+      { assessmentId: "a1", studentId: "s2", number: 1, mark: 10 },
+      { assessmentId: "a1", studentId: "s2", number: 2, mark: null },
+    ],
+    questions,
+  );
   await repo.saveDesks(DIR, CLS, [
     { id: "d1", label: "Front left", shape: "double", x: 0, y: 0, w: 160, h: 60, rotation: 0, color: "", textColor: "", stripColor: "" },
   ]);
@@ -94,6 +100,13 @@ describe("loadExportData", () => {
     expect(b.assessments).toHaveLength(2);
     expect(b.lessons).toHaveLength(2);
     expect(data.behaviourCodes.length).toBeGreaterThan(0);
+  });
+
+  it("adds a per-question test's totals up from its question marks, as the app does on screen", async () => {
+    // marks.csv from before another computer changed Ben's mark; the second test has one mark each.
+    await repo.saveMarks(DIR, CLS, data.bundles[0].marks.map((m) => (m.studentId === "s2" ? { ...m, mark: 4 } : m)));
+    const { marks } = (await loadExportData(DIR, [CLS])).bundles[0];
+    expect(marks.map((m) => [m.assessmentId, m.studentId, m.mark])).toEqual([["a1", "s1", 18], ["a1", "s2", 10], ["a2", "s1", 25]]);
   });
 
   it("does not fall over on a class with no files yet", async () => {
