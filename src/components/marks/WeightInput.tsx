@@ -1,4 +1,5 @@
 import { fmtDecimal, parseDecimal } from "../../lib/format";
+import SavedInput from "./SavedInput";
 
 /**
  * An assessment's weight, typed with a decimal comma or point. Saved as you
@@ -7,16 +8,15 @@ import { fmtDecimal, parseDecimal } from "../../lib/format";
  */
 export default function WeightInput({ value, onChange }: { value: number; onChange: (weight: number) => void }) {
   return (
-    <input
+    <SavedInput
       className="weight-input"
       inputMode="decimal"
       aria-label="Weight"
-      defaultValue={fmtDecimal(value)}
+      saved={fmtDecimal(value)}
       onChange={(e) => {
         const w = parseDecimal(e.target.value);
         if (w >= 0) onChange(w);
       }}
-      onBlur={(e) => (e.target.value = fmtDecimal(value))}
     />
   );
 }

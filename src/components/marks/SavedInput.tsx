@@ -1,9 +1,9 @@
 import { type ComponentPropsWithoutRef, useLayoutEffect, useRef, useState } from "react";
 
 /**
- * A box that saves as you type. It shows what is saved, so a mark that comes in
- * from another computer shows at once. Only while you type in it does it show
- * what you type ("8," on the way to "8,5"), until you leave it.
+ * A box that saves as you type. It shows what is saved, so a mark or a weight
+ * that comes in from another computer shows at once. Only while you type in it
+ * does it show what you type ("8," on the way to "8,5"), until you leave it.
  */
 export default function SavedInput({
   saved,

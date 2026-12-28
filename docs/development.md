@@ -74,9 +74,9 @@ Design points worth keeping:
   can come from another computer before the others do. So the totals are added up when a class is read
   (`withQuestionTotals`), and joining files leaves a total alone that is ahead of its marks (`totals.ts`). What a test is
   out of is in a fourth file, and goes with its questions in the same way (`withQuestionCounts`).
-- **A box shows what is saved.** Marks can change while a marking page is open, when another computer's come in. So its
-  boxes are `SavedInput`s, not inputs filled once with `defaultValue`: only the box being typed in shows what is typed,
-  until it is left.
+- **A box shows what is saved.** Marks and weights can change while their page is open, when another computer's come in.
+  So those boxes are `SavedInput`s, not inputs filled once with `defaultValue`: only the box being typed in shows what
+  is typed, until it is left.
 - **A fault stays where it is.** Each page and each tool sits in an `ErrorBoundary`, so one that breaks shows a
   message in its place and the rest of the app carries on.
 - **Privacy first.** Screens with individual data sit behind `PrivacyGate`, which re-arms on every navigation. So does

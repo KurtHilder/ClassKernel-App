@@ -436,6 +436,30 @@ test("a mark being typed is left alone when others come in, until you leave its 
   expect(await marks()).toEqual(now);
 });
 
+test("a weight from another computer shows in its box in the list of tests, and leaves one being typed alone", async ({ page }) => {
+  await launch(page, 60);
+  await nav(page, "Marks");
+  const weight = (title: string) => page.locator("main table.data tbody tr", { hasText: title }).getByLabel("Weight");
+  const [cells, forces] = [weight("Cells test"), weight("Forces & energy test")];
+  const change = (title: string, value: string) => changeOnDrive(page, TESTS, 8, value, (c) => c[1] === title);
+  await expect(cells).toHaveValue("1");
+  await change("Cells test", "2.5");
+  await chip(page).click();
+  await expect(cells).toHaveValue("2,5");
+
+  // On the way to 1,5.
+  await cells.fill("1,");
+  await change("Forces & energy test", "3");
+  await chip(page).dispatchEvent("click"); // the focus stays in the box, as when a send already on its way finishes
+  await expect(forces).toHaveValue("3");
+  await expect(cells).toHaveValue("1,");
+  await page.keyboard.type("5");
+  await chip(page).click();
+  await expect.poll(async () => (await cellsOnDrive(page, TESTS)).find((c) => c[1] === "Cells test")![8]).toBe("1.5");
+  await expect(cells).toHaveValue("1,5");
+  await expect(page.locator(".folder-banner")).toHaveCount(0);
+});
+
 test("a total that comes from another computer before its marks isn't put back to the old one", async ({ page }) => {
   await launch(page, 60);
   await enterMarks(page);
