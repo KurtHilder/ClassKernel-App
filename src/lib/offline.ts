@@ -177,9 +177,11 @@ export async function matchCopy(paths: LocalPaths, found: Array<[string, string 
 
 /**
  * Put right what a power cut can do to the copy: a file that was just written
- * may be left empty, or full of nothing. It must never pass for a class
- * without marks, or be sent. What the data folder last had takes its place.
- * Without that either, the file goes, and comes in from the data folder again.
+ * may be left empty, or full of nothing. (Every save is flushed to the disk
+ * now, see fsops.rs, but not every disk really stores it when it says so.) It
+ * must never pass for a class without marks, or be sent. What the data folder
+ * last had takes its place. Without that either, the file goes, and comes in
+ * from the data folder again.
  */
 export async function mendCopy(paths: LocalPaths): Promise<void> {
   const fs = getFS();

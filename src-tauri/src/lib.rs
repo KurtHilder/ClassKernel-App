@@ -1,7 +1,8 @@
 // File-system commands for the frontend. Everything the app writes goes
 // through write_atomic so a cloud-sync client (OneDrive/Google Drive) never
-// observes a half-written file, and snapshot_backup keeps rolling copies of
-// the whole data folder (and, optionally, this computer's own copy of it).
+// observes a half-written file and a power cut doesn't leave a damaged one, and
+// snapshot_backup keeps rolling copies of the whole data folder (and,
+// optionally, this computer's own copy of it).
 //
 // Every command is async and does its file work on Tauri's blocking pool, so
 // a slow disk or a cloud drive that hangs never freezes the window or holds up
@@ -100,8 +101,10 @@ async fn rename_path(from: String, to: String) -> Result<(), String> {
 ///
 /// The backups go in `backups_dir` when given: a folder on this computer,
 /// inside the app's own local folder (so a synced data folder isn't
-/// re-uploaded in full at every launch). Otherwise they go in the data
-/// folder's own backups/, as they always did.
+/// re-uploaded in full at every launch), and each file is flushed to the disk.
+/// Otherwise they go in the data folder's own backups/, as they always did.
+/// Nothing is flushed there: on a cloud or network drive that could take long,
+/// and saves wait for that backup.
 ///
 /// With `copy_to`, the same pass also refreshes this computer's copy of the
 /// data folder (without exports/), file by file, then removes what the folder
@@ -123,6 +126,7 @@ async fn snapshot_backup(
         if !root.is_dir() {
             return Err(format!("Not a folder: {data_dir}"));
         }
+        let flush = backups_dir.is_some();
         // Old snapshots are deleted from here, so it must be the app's own.
         let backups = match backups_dir {
             Some(dir) => {
@@ -140,10 +144,10 @@ async fn snapshot_backup(
         const COPY_SKIP: &[&str] = &["exports"];
         match &copy {
             Some(copy) => {
-                copy_tree(&root, &[(&dest, &[]), (copy, COPY_SKIP)], &["backups"])?;
+                copy_tree(&root, &[(&dest, &[]), (copy, COPY_SKIP)], &["backups"], flush)?;
                 prune_extra(&root, copy, &["backups", "exports"], &[".source.json"])?;
             }
-            None => copy_tree(&root, &[(&dest, &[])], &["backups"])?,
+            None => copy_tree(&root, &[(&dest, &[])], &["backups"], flush)?,
         }
 
         let stamps: Vec<String> = fs::read_dir(&backups)
@@ -176,7 +180,7 @@ async fn copy_folder(app: tauri::AppHandle, src: String, dest: String, skip: Vec
             fs::remove_dir_all(&dest).map_err(err)?;
         }
         let skip: Vec<&str> = skip.iter().map(String::as_str).collect();
-        copy_tree(Path::new(&src), &[(&dest, &[])], &skip)
+        copy_tree(Path::new(&src), &[(&dest, &[])], &skip, true)
     })
     .await
 }

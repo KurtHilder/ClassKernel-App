@@ -1,7 +1,8 @@
 // The file operations behind the Tauri commands, kept free of Tauri so their
 // tests run with a plain `rustc --test src-tauri/src/fsops.rs`.
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -15,15 +16,14 @@ pub const TEMP_SUFFIX: &str = ".tmp.classkernel";
 
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-/// Rename, retrying a few times: a virus scanner or sync client briefly
-/// holding the file makes Windows refuse, and a moment later it succeeds.
-/// (fs::rename already replaces an existing target on Windows.)
-fn rename_with_retry(from: &Path, to: &Path) -> std::io::Result<()> {
+/// Do something with a file, trying a few times: a virus scanner or sync client
+/// briefly holding it makes Windows refuse, and a moment later it succeeds.
+fn with_retry<T>(mut work: impl FnMut() -> io::Result<T>) -> io::Result<T> {
     let mut delay = 20;
     let mut attempt = 0;
     loop {
-        match fs::rename(from, to) {
-            Ok(()) => return Ok(()),
+        match work() {
+            Ok(done) => return Ok(done),
             Err(e) if attempt >= 4 => return Err(e),
             Err(_) => {
                 std::thread::sleep(Duration::from_millis(delay));
@@ -34,10 +34,62 @@ fn rename_with_retry(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Whether the disk didn't take what was written: it is full, failing or gone.
+/// Any other error on a flush only says that this drive can't be asked for one
+/// (some network drives can't), and saves there have to go on working.
+fn is_refused(e: &io::Error) -> bool {
+    // The codes of Windows, or else ENOSPC and EDQUOT, and EIO.
+    const FULL: &[i32] = if cfg!(windows) { &[39, 112, 1295] } else { &[28, 69, 122] };
+    const FAILING: &[i32] = if cfg!(windows) { &[23, 27, 29, 88, 483, 596, 1117, 1127, 1392, 1393] } else { &[5] };
+    // A stick pulled out, or a network folder that went away (it can say so in many ways).
+    const GONE: &[i32] = if cfg!(windows) { &[21, 55, 59, 64, 121, 433, 788, 789, 1006, 1110, 1167, 1617] } else { &[] };
+    e.raw_os_error().is_some_and(|code| [FULL, FAILING, GONE].iter().any(|codes| codes.contains(&code)))
+}
+
+/// Put `bytes` in `target`: written to a temp file beside it, which `flush`
+/// has the disk itself store, and only then renamed over it. Without that
+/// flush the rename can reach the disk seconds before the contents do, and a
+/// power cut in between leaves a file that is empty or full of nothing.
+///
+/// Each temp name is unique, so even overlapping writes never share one. If
+/// the rename keeps failing, the target is left as it was and the temp (the
+/// new contents) stays on disk.
+fn replace_file(target: &Path, bytes: &[u8], flush: impl Fn(&File) -> io::Result<()>) -> Result<(), String> {
+    let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let tmp = target.with_file_name(format!("{name}.{}-{n}{TEMP_SUFFIX}", std::process::id()));
+    let written = File::create(&tmp).and_then(|mut file| {
+        file.write_all(bytes)?;
+        flush(&file).or_else(|e| if is_refused(&e) { Err(e) } else { Ok(()) })
+    });
+    if let Err(e) = written {
+        let _ = fs::remove_file(&tmp);
+        return Err(err(e));
+    }
+    // (fs::rename already replaces an existing target on Windows.)
+    with_retry(|| fs::rename(&tmp, target)).map_err(|e| format!("{}: {e}", target.display()))
+}
+
+/// Have the disk store the rename too, so a save that is done is still there
+/// after a power cut. That's extra: the save has been made, so nothing here
+/// fails it.
+fn flush_rename(target: &Path) {
+    // On Windows that comes with a flush of the renamed file, elsewhere with one of its folder.
+    let renamed = with_retry(|| {
+        if cfg!(windows) {
+            File::options().write(true).open(target)
+        } else {
+            File::open(target.parent().unwrap_or(target))
+        }
+    });
+    let _ = renamed.and_then(|file| file.sync_all());
+}
+
 /// Write via a temp file beside the target, then rename over it, so a sync
-/// client never sees half a file. Each temp name is unique, so even
-/// overlapping writes never share one. If the rename keeps failing, the
-/// target is left as it was and the temp (the new contents) stays on disk.
+/// client never sees half a file, and a power cut leaves the new contents or
+/// the old instead of a damaged file. Once this returns, it's the new ones.
+/// (On a drive that can't flush, or only says it did, saves are as safe as
+/// that drive makes them.)
 ///
 /// With a `root`, the write is refused when that folder is missing, rather
 /// than re-creating it: a cloud drive that has gone away must not come back
@@ -52,22 +104,22 @@ pub fn write_via_temp(path: &str, bytes: &[u8], root: Option<&str>) -> Result<()
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent).map_err(err)?;
     }
-    let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
-    let tmp = target.with_file_name(format!("{name}.{}-{n}{TEMP_SUFFIX}", std::process::id()));
-    fs::write(&tmp, bytes).map_err(err)?;
-    rename_with_retry(&tmp, &target).map_err(|e| format!("{path}: {e}"))
+    replace_file(&target, bytes, File::sync_all)?;
+    flush_rename(&target);
+    Ok(())
 }
 
 /// Copy every file under `src` into each of `dests`, reading each file once.
 /// Folders named in `skip` (at any depth) and temp files are left out, and
 /// each dest can leave out more folder names of its own (the local copy has
-/// no use for exports/). Files are written atomically, so a crash never
-/// leaves a half-written copy.
-pub fn copy_tree(src: &Path, dests: &[(&Path, &[&str])], skip: &[&str]) -> Result<(), String> {
+/// no use for exports/). A crash never leaves a half-written copy. With `flush`
+/// a power cut doesn't either: each file is on the disk before it gets its name,
+/// and all of them are there once this returns.
+pub fn copy_tree(src: &Path, dests: &[(&Path, &[&str])], skip: &[&str], flush: bool) -> Result<(), String> {
     for (dest, _) in dests {
         fs::create_dir_all(dest).map_err(err)?;
     }
+    let mut last = None;
     for entry in fs::read_dir(src).map_err(|e| format!("{}: {e}", src.display()))? {
         let entry = entry.map_err(err)?;
         let name = entry.file_name();
@@ -87,16 +139,22 @@ pub fn copy_tree(src: &Path, dests: &[(&Path, &[&str])], skip: &[&str]) -> Resul
                 continue;
             }
             let sub_refs: Vec<(&Path, &[&str])> = sub.iter().map(|(d, e)| (d.as_path(), *e)).collect();
-            copy_tree(&src_path, &sub_refs, skip)?;
+            copy_tree(&src_path, &sub_refs, skip, flush)?;
         } else if file_type.is_file() {
             if name_str.ends_with(TEMP_SUFFIX) {
                 continue;
             }
             let bytes = fs::read(&src_path).map_err(|e| format!("{}: {e}", src_path.display()))?;
             for (dest, _) in dests {
-                let to = dest.join(&name);
-                write_via_temp(&to.to_string_lossy(), &bytes, None)?;
+                replace_file(&dest.join(&name), &bytes, |file| if flush { file.sync_all() } else { Ok(()) })?;
             }
+            last = Some(name);
+        }
+    }
+    // The renames before it in this folder come with the last one.
+    if let Some(name) = last.filter(|_| flush) {
+        for (dest, _) in dests {
+            flush_rename(&dest.join(&name));
         }
     }
     Ok(())
@@ -144,6 +202,7 @@ pub fn is_within(base: &Path, path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
 
     fn scratch(name: &str) -> PathBuf {
         let n = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
@@ -170,6 +229,64 @@ mod tests {
     }
 
     #[test]
+    fn has_the_new_contents_on_the_disk_before_they_replace_the_old() {
+        let d = scratch("flush");
+        let f = d.join("marks.csv");
+        put(&f, "old");
+        let flushes = Cell::new(0);
+        replace_file(&f, b"new marks", |file| {
+            flushes.set(flushes.get() + 1);
+            assert_eq!(file.metadata()?.len(), 9);
+            assert_eq!(fs::read_to_string(&f)?, "old");
+            file.sync_all()
+        })
+        .unwrap();
+        assert_eq!(flushes.get(), 1);
+        assert_eq!(fs::read_to_string(&f).unwrap(), "new marks");
+    }
+
+    #[test]
+    fn keeps_the_old_file_when_the_disk_is_full_failing_or_gone() {
+        let d = scratch("refused");
+        let f = d.join("marks.csv");
+        put(&f, "old");
+        let codes: &[i32] = if cfg!(windows) { &[112, 1117, 1167] } else { &[28, 5] };
+        for &code in codes {
+            assert!(replace_file(&f, b"new", |_| Err(io::Error::from_raw_os_error(code))).is_err());
+            assert_eq!(fs::read_to_string(&f).unwrap(), "old");
+            // The temp file isn't whole, so it goes.
+            assert_eq!(fs::read_dir(&d).unwrap().count(), 1);
+        }
+    }
+
+    #[test]
+    fn tries_again_when_a_file_is_held_for_a_moment() {
+        let tries = Cell::new(0);
+        let held = |until: i32| {
+            tries.set(0);
+            with_retry(|| {
+                tries.set(tries.get() + 1);
+                if tries.get() < until { Err(io::Error::from_raw_os_error(32)) } else { Ok("done") }
+            })
+        };
+        assert_eq!(held(3).unwrap(), "done");
+        assert_eq!(tries.get(), 3);
+        assert!(held(9).is_err());
+        assert_eq!(tries.get(), 5);
+    }
+
+    #[test]
+    fn still_saves_on_a_drive_that_cannot_flush() {
+        let d = scratch("no-flush");
+        let f = d.join("marks.csv");
+        put(&f, "old");
+        // What such a drive answers: ERROR_INVALID_FUNCTION on Windows, EINVAL elsewhere.
+        let cannot = if cfg!(windows) { 1 } else { 22 };
+        replace_file(&f, b"new", |_| Err(io::Error::from_raw_os_error(cannot))).unwrap();
+        assert_eq!(fs::read_to_string(&f).unwrap(), "new");
+    }
+
+    #[test]
     fn refuses_to_recreate_a_missing_root() {
         let d = scratch("root");
         let root = d.join("ClassKernel");
@@ -193,7 +310,7 @@ mod tests {
         put(&src.join(format!("classes/10A/marks.csv.1-1{TEMP_SUFFIX}")), "half");
         let backup = src.join("backups").join("2026-02-02_080000");
         let copy = d.join("local-copy");
-        copy_tree(&src, &[(&backup, &[]), (&copy, &["exports"])], &["backups"]).unwrap();
+        copy_tree(&src, &[(&backup, &[]), (&copy, &["exports"])], &["backups"], true).unwrap();
         assert_eq!(fs::read_to_string(backup.join("classes/10A/marks.csv")).unwrap(), "m");
         assert!(backup.join("exports/report.xlsx").exists());
         assert!(!backup.join("backups").exists());

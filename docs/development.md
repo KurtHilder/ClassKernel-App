@@ -53,9 +53,12 @@ another computer would (`src/lib/demoMissingFolder.ts`, used by `e2e/offline.e2e
 
 Design points worth keeping:
 
-- **Plain files, written atomically.** Every write goes to a temporary file and is renamed over the original, so a
-  sync client never sees half a file. `snapshot_backup` copies the data folder into `backups/` at each launch and
-  keeps the newest 14.
+- **Plain files, written atomically.** Every write goes to a temporary file, is flushed to the disk, and is then renamed
+  over the original, so a sync client never sees half a file and a power cut doesn't leave a damaged one. (Without the
+  flush, the rename can reach the disk seconds before the contents do.) A save flushes the rename too, so what's saved
+  stays saved. A drive that can't flush, as some network drives can't, works as if it hadn't been asked.
+  `snapshot_backup` copies the data folder into `backups/` at each launch and keeps the newest 14. It flushes each file
+  only when the backups are on this computer: on a cloud or network drive that could take long, and saves wait for it.
 - **UTC on disk, the chosen zone on screen.** Timestamps are stored as ISO 8601 UTC; `time.ts` shows them in the
   zone from Settings.
 - **One class at a time.** The store's setters write to the class that is open, so nothing begun in one class may

@@ -30,8 +30,9 @@ by column.
 
 - **Dates and times** are saved in UTC, so the files mean the same on any computer. The app shows them in the time
   zone chosen under Settings → General.
-- **Every save is safe**: the app writes a complete new copy of the file and then swaps it in, so a sync client
-  copying the folder mid-save never sees a half-written file.
+- **Every save is safe**: the app writes a complete new copy of the file, has the disk store it, and only then swaps it
+  in. So a sync client copying the folder mid-save never sees a half-written file, and a power cut leaves the new
+  version or the one just before it instead of a damaged file.
 
 ## Backup and syncing
 
@@ -71,7 +72,8 @@ message says your changes are in it.
 
 - **Nothing is lost if the computer crashes, the power goes or the app is closed before a send**: the changes are on
   this computer, and they're sent the next time ClassKernel starts. When you close the window, that includes a box you're
-  still typing in, such as the class notes.
+  still typing in, such as the class notes. If the power goes, what you typed there since you clicked in it is lost, as
+  such a box is saved when you leave it. A mark is saved as you type it.
 - **ClassKernel opens from this computer's copy.** It first looks in the data folder, for up to five seconds, for what
   another computer changed in the class it opens. The rest comes in just after that, while the chip says **Checking…**.
 - **Only ClassKernel's own files are sent**: the `.csv` and `.md` files it keeps. Anything else you keep in the data
