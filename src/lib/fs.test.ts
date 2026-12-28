@@ -114,6 +114,48 @@ describe("QueuedFS", () => {
     expect(disk.written).toEqual(["ok"]);
   });
 
+  it("does one thing after another while writes are held, and lets those through after the last", async () => {
+    const disk = new SlowFS();
+    const fs = new QueuedFS(disk);
+    const steps: string[] = [];
+    const before = fs.writeAtomic("d/a.csv", "before").then(() => steps.push("before"));
+    const first = deferred();
+    const works = [
+      fs.whileHeld(async () => {
+        steps.push("first");
+        await first.promise;
+        throw new Error("no space");
+      }),
+      fs.whileHeld(async () => steps.push(`second, with ${disk.written.join(" and ")}`)),
+    ];
+    const during = fs.writeAtomic("d/b.csv", "during").then(() => steps.push("during"));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(steps).toEqual(["before", "first"]);
+    first.resolve();
+    await expect(works[0]).rejects.toThrow("no space");
+    await Promise.all([before, works[1], during]);
+    expect(steps).toEqual(["before", "first", "second, with before", "during"]);
+  });
+
+  it("lets held writes go at once when the app closes, but not those held after that", async () => {
+    const disk = new SlowFS();
+    const fs = new QueuedFS(disk);
+    void fs.whileHeld(() => new Promise(() => {}));
+    void fs.writeAtomic("d/a.csv", "typed");
+    fs.letGo();
+    void fs.writeAtomic("d/b.csv", "typed last");
+    await fs.flush();
+    expect(disk.written).toEqual(["typed", "typed last"]);
+    const work = deferred();
+    const later = fs.whileHeld(() => work.promise);
+    const save = fs.writeAtomic("d/a.csv", "again");
+    await new Promise((r) => setTimeout(r, 20));
+    expect(disk.written).toHaveLength(2);
+    work.resolve();
+    await Promise.all([later, save]);
+    expect(disk.written).toHaveLength(3);
+  });
+
   it("returns null for a missing file", async () => {
     const fs = new QueuedFS(new MemFS());
     expect(await fs.readTextIfExists("nowhere.csv")).toBeNull();
@@ -209,6 +251,85 @@ describe("MirrorFS", () => {
     await fs.removeLocal("G:/Drive/CK/a.csv");
     expect(await disk.readTextIfExists(`${copy}/a.csv`)).toBeNull();
     expect(await disk.readText("G:/Drive/CK/a.csv")).toBe("x");
+  });
+});
+
+describe("what the app finds in the data folder itself", () => {
+  const CK = "G:/Drive/CK";
+  const COPY = "/this-computer/local-copy";
+  const MARKS = "classes/10A/marks.csv";
+  const setup = async () => {
+    const disk = new MemFS();
+    for (const [rel, text] of [[MARKS, "m"], ["classes/10A/class.md", "c"], ["classes/11B/marks.csv", "n"]]) await disk.writeAtomic(`${CK}/${rel}`, text);
+    const mirror = new MirrorFS(disk);
+    mirror.setFolder("G:\\Drive\\CK", null);
+    return { disk, fs: new QueuedFS(mirror), mirror };
+  };
+
+  it("is each file as it was last read or saved there", async () => {
+    const { fs, mirror } = await setup();
+    await fs.readTextIfExists(`G:\\Drive\\CK/${MARKS}`);
+    await fs.readTextIfExists(`${CK}/classes/10A/notes.csv`);
+    await fs.writeAtomic(`${CK}/classes/10A/notes.csv`, "new");
+    for (const other of ["backups/x/a.csv", "exports/a.csv", "a.csv.tmp.classkernel"]) await fs.writeAtomic(`${CK}/${other}`, "o");
+    await fs.readTextIfExists("C:/elsewhere/a.csv");
+    expect(mirror.asFound()).toEqual(new Map([[MARKS, "m"], ["classes/10A/notes.csv", "new"]]));
+    expect(mirror.expected()).toEqual([MARKS, "classes/10A/notes.csv"]);
+  });
+
+  it("says which files of a class were there and aren't shown now", async () => {
+    const { disk, fs, mirror } = await setup();
+    const notShown = () => mirror.notShown(`${CK}/classes/10A`);
+    await fs.readTextIfExists(`${CK}/${MARKS}`);
+    disk.files.delete(`${CK}/${MARKS}`);
+    expect(notShown()).toEqual([]); // not looked for since
+    await fs.readTextIfExists(`${CK}/${MARKS}`);
+    expect(notShown()).toEqual([MARKS]);
+    expect(mirror.notShown(`${CK}/classes/10`)).toEqual([]);
+    await disk.writeAtomic(`${CK}/${MARKS}`, "m");
+    await fs.readTextIfExists(`${CK}/${MARKS}`);
+    expect(notShown()).toEqual([]);
+    // One that was never there isn't missing, unless it's known to have been.
+    await fs.readTextIfExists(`${CK}/classes/10A/notes.csv`);
+    expect(notShown()).toEqual([]);
+    mirror.expect(["classes/10A/notes.csv", "classes/10A/lessons.csv"]);
+    expect(notShown()).toEqual(["classes/10A/notes.csv"]);
+    // Something new is made under that name.
+    mirror.startAfresh(`${CK}/classes/10A`);
+    expect(notShown()).toEqual([]);
+  });
+
+  it("goes with a class when it's renamed", async () => {
+    const { disk, fs, mirror } = await setup();
+    mirror.expect([MARKS]);
+    await fs.rename(`${CK}/classes/10A`, `${CK}/classes/10A Physics`);
+    expect(mirror.expected()).toEqual(["classes/10A Physics/marks.csv"]);
+    disk.files.delete(`${CK}/classes/10A Physics/marks.csv`);
+    await fs.readTextIfExists(`${CK}/classes/10A Physics/marks.csv`);
+    expect(mirror.notShown(`${CK}/classes/10A Physics`)).toEqual(["classes/10A Physics/marks.csv"]);
+  });
+
+  it("isn't kept for this computer's copy, or for another folder", async () => {
+    const { disk, fs, mirror } = await setup();
+    await disk.writeAtomic(`${COPY}/${MARKS}`, "here");
+    await fs.readTextIfExists(`${CK}/${MARKS}`);
+    mirror.setFolder(CK, null, COPY);
+    expect(await fs.readTextIfExists(`${CK}/${MARKS}`)).toBe("here");
+    await fs.writeAtomic(`${CK}/${MARKS}`, "typed");
+    expect([mirror.asFound().size, mirror.expected()]).toEqual([0, []]);
+  });
+
+  it("is read again from the copy if work moves there meanwhile", async () => {
+    const { disk, fs, mirror } = await setup();
+    await disk.writeAtomic(`${COPY}/${MARKS}`, "here");
+    const { readTextIfExists } = disk;
+    disk.readTextIfExists = async (path) => {
+      const text = await readTextIfExists.call(disk, path);
+      if (path.startsWith(CK)) mirror.setFolder(CK, null, COPY);
+      return text;
+    };
+    expect(await fs.readTextIfExists(`${CK}/${MARKS}`)).toBe("here");
+    expect(mirror.asFound().size).toBe(0);
   });
 });
 

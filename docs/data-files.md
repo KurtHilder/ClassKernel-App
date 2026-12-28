@@ -303,9 +303,9 @@ Kept in the app's own folder on each computer (`%LOCALAPPDATA%\com.classkernel.a
 
 | Path | |
 | --- | --- |
-| `local-copy/` | The data folder without `backups/` and `exports/`, refreshed at each launch and updated by every save. `.source.json` records which folder and when. |
+| `local-copy/` | The data folder without `backups/` and `exports/`, made at the first launch with that folder. The app opens from it and saves in it; what's new in the folder comes in at launch and at pauses. `.source.json` records which folder, and when it was last looked through. |
 | `offline-base/` | Each file as this computer last had it in common with the data folder. What has changed since, here and there, is found by comparing with it. |
-| `offline-session.json` | Present while this computer may have changes that aren't in the data folder yet. The next launch then carries on from the copy and sends them. |
+| `offline-session.json` | Present while the app works in the copy, also when it's closed: `offline-base/` goes with the copy, and what differs is still to be sent. |
 | `backups/<YYYY-MM-DD_hhmmss>/` | The launch snapshots, as described under Backups above, while this computer keeps a copy. Removed with it when **Keep a copy on this computer** is switched off. |
 | `state.json` | The data folder in use. |
 

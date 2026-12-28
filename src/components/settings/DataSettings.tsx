@@ -73,7 +73,7 @@ export default function DataSettings() {
  * student information, so a shared computer can switch it off.
  */
 function LocalCopySettings({ away }: { away: boolean }) {
-  const { setKeepLocalCopy, confirmDialog, showToast } = useAppPick("setKeepLocalCopy", "confirmDialog", "showToast");
+  const { setKeepLocalCopy, confirmDialog } = useAppPick("setKeepLocalCopy", "confirmDialog");
   const [keep, setKeep] = useState(keepLocalCopy);
   const toggle = async (on: boolean) => {
     if (!on) {
@@ -87,7 +87,6 @@ function LocalCopySettings({ away }: { away: boolean }) {
     }
     setKeep(on);
     await setKeepLocalCopy(on);
-    showToast(on ? "This computer now keeps a copy of your data, and its backups" : "This computer's copy and backups removed");
   };
   return (
     <>

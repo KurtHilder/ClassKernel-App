@@ -94,7 +94,7 @@ export function useAppShortcuts(): void {
  * finish it: its change is kept, and the focus doesn't stay behind in a page
  * that is no longer on the screen.
  */
-function leaveField() {
+export function leaveField() {
   const at = document.activeElement;
   if (at instanceof HTMLElement && at !== document.body) at.blur();
 }

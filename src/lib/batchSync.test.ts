@@ -3,7 +3,7 @@ import { MemFS, getFS, onWorkWrite, setFS, setFolder } from "./fs";
 import { parseCsv, stringifyCsv } from "./csv";
 import * as repo from "./repo";
 import { LocalPaths, changedFiles, localPaths, startOfflineSession } from "./offline";
-import { FolderAway, sendChanges } from "./batchSync";
+import { FolderAway, Missing, countAsRemoved, sendChanges, takeInFirst } from "./batchSync";
 
 // Sending changes to the data folder in batches: saves land in this
 // computer's copy only; sendChanges copies them across, joining changes made
@@ -350,7 +350,7 @@ describe("what the data folder doesn't show", () => {
   const INFO = `classes/${CLS}/class.md`;
   const FILE = `classes/${CLS}/attendance.csv`;
   const LIST = `${REAL}/classes/${CLS}/students.csv`;
-  const missing = new Map<string, number>();
+  const missing: Missing = new Map();
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     missing.clear();
@@ -481,19 +481,60 @@ describe("what the data folder doesn't show", () => {
     expect(await getFS().readTextIfExists(LIST)).not.toBeNull();
   });
 
-  it("never takes much of the folder as removed: a cloud drive can take long to list it all", async () => {
+  const isHere = async (cls: string) => (await getFS().readTextIfExists(`${REAL}/classes/${cls}/students.csv`)) !== null;
+
+  it.each([
+    ["most classes", (rel: string) => /^classes\/1[012]/.test(rel), [CLS, "11B", "12C", "12D"]],
+    ["a class and the behaviour buttons", (rel: string) => rel === "behaviours.csv" || ofClass(rel), [CLS]],
+  ])("takes an hour to take much of the folder as removed: a cloud drive can take long to list it all (%s)", async (_, much, classes) => {
     await getFS().writeAtomic(ATT, register("A"));
-    for (const hidden of [(rel: string) => /^classes\/1[012]/.test(rel), (rel: string) => rel === "behaviours.csv" || ofClass(rel)]) {
-      const show = hide(hidden);
-      await pause();
-      await pause(30);
-      show();
-    }
-    // Now that the rest of the folder is there, the time starts for the one class that isn't.
+    hide(much);
+    for (const later of [0, 10, 49]) expect(await pause(later)).toMatchObject({ keptAside: [], pulled: [], missing: { classes, isLot: true } });
+    for (const cls of classes) expect(await isHere(cls)).toBe(true);
+    expect(await pause(1)).toMatchObject({ keptAside: [{ file: FILE }], missing: { classes: [], isLot: false } });
+    for (const cls of classes) expect(await isHere(cls)).toBe(false);
+  });
+
+  it("gives the last class ten more minutes when a cloud drive has the rest again", async () => {
+    await getFS().writeAtomic(ATT, register("A"));
+    const show = hide((rel) => /^classes\/1[012]/.test(rel));
+    await pause();
+    await pause(30);
+    show();
     hide(ofClass);
-    expect(await pause(30)).toMatchObject({ keptAside: [], pulled: [] });
-    for (const cls of [CLS, "11B", "12C", "12D"]) expect(await getFS().readTextIfExists(`${REAL}/classes/${cls}/students.csv`)).not.toBeNull();
-    expect((await pause(10)).keptAside.map((k) => k.file)).toEqual([FILE]);
+    for (const later of [0, 9]) expect(await pause(later)).toMatchObject({ keptAside: [], missing: { classes: [CLS], isLot: false } });
+    expect((await pause(1)).keptAside.map((k) => k.file)).toEqual([FILE]);
+  });
+
+  it("starts the ten minutes again once much of the rest has been missing too", async () => {
+    await getFS().writeAtomic(ATT, register("A"));
+    hide(ofClass);
+    await pause();
+    const show = hide((rel) => /^classes\/1[12]/.test(rel));
+    await pause(9);
+    show();
+    for (const later of [2, 9]) expect(await pause(later)).toMatchObject({ keptAside: [], missing: { classes: [CLS], isLot: false } });
+    expect((await pause(1)).keptAside.map((k) => k.file)).toEqual([FILE]);
+  });
+
+  it("takes classes as removed at once if the teacher says that they were", async () => {
+    await getFS().writeAtomic(ATT, register("A"));
+    hide((rel) => /^classes\/1[012]/.test(rel));
+    const { classes } = (await pause()).missing;
+    countAsRemoved(missing, classes.slice(0, 2));
+    expect(await pause()).toMatchObject({ keptAside: [{ file: FILE }], missing: { classes: ["12C", "12D"], isLot: true } });
+    expect(await Promise.all([CLS, "11B", "12C", "12D"].map(isHere))).toEqual([false, false, true, true]);
+    // One made under the name of a removed one is new.
+    await disk.writeAtomic(LIST, "id,first_name\r\n10A-9,Amy\r\n");
+    await pause();
+    hide(ofClass);
+    expect((await pause()).missing.classes.sort()).toEqual([CLS, "12C", "12D"]);
+    expect(await isHere(CLS)).toBe(true);
+  });
+
+  it("names the missing classes, but not a class with only a file missing", async () => {
+    hide((rel) => rel === FILE || rel.startsWith("classes/12C/") || rel === "topics.csv");
+    expect((await pause()).missing.classes).toEqual(["12C"]);
   });
 
   it("takes classes removed one by one as removed, down to the last", async () => {
@@ -553,6 +594,87 @@ describe("what the data folder doesn't show", () => {
     hide(ofClass);
     await disk.writeAtomic(LIST.replace(CLS, "10A Chemistry"), newList);
     expect((await pause()).keptAside).toEqual([]);
+  });
+});
+
+describe("what the app waits for before it reads this computer's copy", () => {
+  const FILE = `classes/${CLS}/attendance.csv`;
+  const TOPICS = "topics.csv";
+  const soon = () => Date.now() + 5000;
+  /** A file as this computer has it now, and as the data folder last had it: the same, once it's taken in. */
+  const here = async (rel: string) => [await getFS().readTextIfExists(`${REAL}/${rel}`), await disk.readTextIfExists(`${paths.base}/${rel}`)];
+  const theirs = att(["2026-03-09", "s1", "L"]);
+
+  it("is what's newer in the data folder: a class's files, or those of no class and each class's details", async () => {
+    const details = `classes/${CLS}/class.md`;
+    for (const rel of [FILE, TOPICS, details, "classes/11B/class.md"]) await disk.writeAtomic(`${REAL}/${rel}`, `new ${rel}`);
+    const was = await here(FILE);
+    await takeInFirst(paths, REAL, null, soon());
+    for (const rel of [TOPICS, details, "classes/11B/class.md"]) expect(await here(rel)).toEqual([`new ${rel}`, `new ${rel}`]);
+    expect(await here(FILE)).toEqual(was);
+    const another = "classes/11B/attendance.csv";
+    await disk.writeAtomic(`${REAL}/${another}`, "new");
+    await takeInFirst(paths, REAL, CLS, soon());
+    expect(await here(FILE)).toEqual([`new ${FILE}`, `new ${FILE}`]);
+    expect(await here(another)).toEqual([null, null]); // there's time for that later
+    expect(await changedFiles(paths)).toEqual([]);
+  });
+
+  it("isn't what was changed here too, or isn't shown just now: that is for the first send", async () => {
+    const [ours, base] = [att(["2026-03-09", "s1", "A"]), await onDrive(ATT)];
+    await getFS().writeAtomic(ATT, ours);
+    await disk.writeAtomic(ATT, theirs);
+    await takeInFirst(paths, REAL, CLS, soon());
+    expect(await here(FILE)).toEqual([ours, base]);
+    disk.files.delete(ATT);
+    await takeInFirst(paths, REAL, CLS, soon());
+    expect(await here(FILE)).toEqual([ours, base]);
+  });
+
+  it("takes a class's test files in together, or none of them", async () => {
+    await save(getFS(), saved(["1,1", "2,2"], ["1,4,1", "2,3,2"], 7));
+    await sendChanges(paths, REAL, "s1", true);
+    await save(disk, saved(["1,1", "2,2"], ["1,5,1", "2,5,2"], 10));
+    const marks = disk.files.get(MARKS)!;
+    disk.files.delete(MARKS);
+    await takeInFirst(paths, REAL, CLS, soon());
+    for (const [path, text] of saved(["1,1", "2,2"], ["1,4,1", "2,3,2"], 7)) expect(await getFS().readText(path)).toBe(text);
+    disk.files.set(MARKS, marks);
+    // With one of them changed here, it takes a send to join them.
+    const questionMarks = await getFS().readText(QUESTION_MARKS);
+    await getFS().writeAtomic(QUESTION_MARKS, questionMarks.replace("1,4", "1,3"));
+    await takeInFirst(paths, REAL, CLS, soon());
+    for (const [path, text] of saved(["1,1", "2,2"], ["1,3,1", "2,3,2"], 7)) expect(await getFS().readText(path)).toBe(text);
+    await getFS().writeAtomic(QUESTION_MARKS, questionMarks);
+    await takeInFirst(paths, REAL, CLS, soon());
+    await everywhere(saved(["1,1", "2,2"], ["1,5,1", "2,5,2"], 10));
+  });
+
+  it("ends in time if the data folder is slow to answer, and changes nothing after that", async () => {
+    await disk.writeAtomic(ATT, theirs);
+    const was = await here(FILE);
+    const { readTextIfExists } = disk;
+    let answer = () => {};
+    disk.readTextIfExists = async (path) => {
+      if (path === ATT) await new Promise<void>((resolve) => (answer = resolve));
+      return readTextIfExists.call(disk, path);
+    };
+    const began = Date.now();
+    await takeInFirst(paths, REAL, CLS, began + 30);
+    expect(Date.now() - began).toBeLessThan(1000);
+    answer();
+    disk.readTextIfExists = readTextIfExists;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await here(FILE)).toEqual(was);
+    // Nor does it begin once the time is up.
+    await takeInFirst(paths, REAL, CLS, Date.now());
+    expect(await here(FILE)).toEqual(was);
+  });
+
+  it("goes without it if the data folder can't be read", async () => {
+    disk.listDir = () => Promise.reject(new Error("The cloud file provider is not running"));
+    await takeInFirst(paths, REAL, CLS, soon());
+    expect((await here(FILE))[0]).not.toBeNull();
   });
 });
 

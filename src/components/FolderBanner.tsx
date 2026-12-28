@@ -166,7 +166,12 @@ function chipLook(st: FolderStatus | null, now: number): ChipLook | null {
   }
   if (st?.kind !== "batched") return null;
   const { sending, driveAway, pending, lastSent, failed, lastError } = st;
-  if (sending) return { icon: "cloud_sync", text: "Sending…", tone: "", title: "Sending this computer's changes to your data folder", busy: true };
+  if (sending) {
+    const [text, title] = pending
+      ? ["Sending…", "Sending this computer's changes to your data folder"]
+      : ["Checking…", "Looking in your data folder for changes from other computers"];
+    return { icon: "cloud_sync", text, tone: "", title, busy: true };
+  }
   if (driveAway) {
     return {
       icon: "cloud_off",

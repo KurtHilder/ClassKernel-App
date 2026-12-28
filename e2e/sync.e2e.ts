@@ -588,14 +588,32 @@ test("End lesson is a natural pause: what it saved is sent at once", async ({ pa
   await expect(chip(page)).toContainText("Sent");
 });
 
-test("With every save, changes go to the data folder straight away", async ({ page }) => {
+test("With every save, each change goes to the data folder by itself a moment later", async ({ page }) => {
   await launch(page, 60);
   await settingsTab(page, "General");
   await page.getByRole("group", { name: "Send changes to your data folder" }).getByRole("button", { name: "With every save" }).click();
-  await expect(chip(page)).toHaveCount(0);
   const before = await onDrive(page, ATTENDANCE);
   await markFirstAbsent(page);
-  await expect.poll(() => onDrive(page, ATTENDANCE), { timeout: 2_000 }).not.toBe(before);
+  await expect(chip(page)).toHaveText("Sending…");
+  await expect.poll(() => onDrive(page, ATTENDANCE), { timeout: 4_000 }).not.toBe(before);
+  await expect(chip(page)).toHaveText("Sent just now");
+});
+
+test("a copy that isn't to be kept goes as soon as its changes are in the data folder", async ({ page }) => {
+  await launch(page, 1);
+  await page.evaluate(() => window.__ckDemo!.driveAway!());
+  await markFirstAbsent(page);
+  await settingsTab(page, "General");
+  await page.getByRole("checkbox", { name: /Keep a copy on this computer/ }).click();
+  await page.locator(".modal").getByRole("button", { name: "Remove" }).click();
+  const toast = page.locator(".toast");
+  await expect(toast).toContainText("its copy and backups are removed as soon as they have");
+  await expect(chip(page)).toBeVisible();
+
+  await page.evaluate(() => window.__ckDemo!.driveBack!());
+  await expect(toast).toHaveText("This computer's copy and backups removed", { timeout: 8_000 });
+  await expect(chip(page)).toHaveCount(0);
+  expect(await onDrive(page, ATTENDANCE)).toContain(",A,");
 });
 
 test("changes left unsent last time are sent at launch, without working from this computer's copy", async ({ page }) => {

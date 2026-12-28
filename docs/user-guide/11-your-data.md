@@ -39,7 +39,8 @@ by column.
 other computers. ClassKernel itself never touches the network.
 
 To use the same data on another computer, point ClassKernel there at the same synced folder (on first launch, or
-under **Settings → General → Data → Change data folder…**). Sync clients copy whole files, so it's safest not to
+under **Settings → General → Data → Change data folder…**). The first time, wait until the sync client has finished:
+ClassKernel can't know there that a file is still on its way. Sync clients copy whole files, so it's safest not to
 have the app open on two computers at the same time.
 
 ## Sending changes to Google Drive
@@ -59,6 +60,7 @@ The chip at the top of the screen says where things stand:
 | **Sent 3 min ago** | Everything is in the data folder. |
 | **Changes waiting · Send now** | Saved on this computer, not yet sent. |
 | **Sending…** | On its way. |
+| **Checking…** | Looking in the data folder for changes from your other computers, as at every start. |
 | A small grey cloud, crossed out | The folder can't be reached just now (Google Drive signed out, say). Your changes are safe on this computer and go as soon as it's back. |
 
 Press the chip to send at once. That also takes in anything changed on another computer meanwhile.
@@ -68,8 +70,10 @@ at it for the details), and the app keeps trying by itself every few minutes. Wh
 message says your changes are in it.
 
 - **Nothing is lost if the computer crashes, the power goes or the app is closed before a send**: the changes are on
-  this computer, and they're sent the next time ClassKernel starts. It opens your data folder as usual and sends them
-  straight away.
+  this computer, and they're sent the next time ClassKernel starts. When you close the window, that includes a box you're
+  still typing in, such as the class notes.
+- **ClassKernel opens from this computer's copy.** It first looks in the data folder, for up to five seconds, for what
+  another computer changed in the class it opens. The rest comes in just after that, while the chip says **Checking…**.
 - **Only ClassKernel's own files are sent**: the `.csv` and `.md` files it keeps. Anything else you keep in the data
   folder (a PDF, a spreadsheet, Windows' `desktop.ini`) is left alone.
 - **A file open in another program** (a CSV open in Excel, say) can't be read until it's closed. That one file waits
@@ -85,17 +89,18 @@ message says your changes are in it.
 - **A class's tests and their marks go together.** If another computer changed any of them, yours wait for the next
   natural pause too, and are joined then. Until then the chip says **Changes waiting**.
 - **Files that Google Drive doesn't show for a moment** (while it's catching up, say) don't count as removed. Your
-  changes to them stay on the screen and on this computer, the chip says **Changes waiting**, and they go once the files
-  are back.
+  classes open with all their marks, your changes stay on the screen and on this computer, the chip says **Changes
+  waiting**, and they go once the files are back.
 - **A class renamed on another computer** is renamed here at the next natural pause. A class (or a file) deleted from
-  the data folder is taken away here once it has been missing for ten minutes. If that class was open, another one opens
-  and a message says so. Any change you made to it that hadn't been sent is kept in `backups/.sync/`, and the message at
-  the top of the screen names the file.
+  the data folder is taken away here once it has been missing for ten minutes, or for an hour if a lot is missing at once.
+  A message names the class first; if you deleted it yourself, press **Remove now**. If that class was open, another one
+  opens and a message says so. Any change you made to it that hadn't been sent is kept in `backups/.sync/`, and the
+  message at the top of the screen names the file.
 - **Renaming a class**, **deleting a room template** and **restoring a backup** change the data folder itself, so
   they send what's waiting first. They need the folder to be reachable.
 - **How often** is set under **Settings → General → Data → Send changes to your data folder**: every 2, 5 or 10
-  minutes, at pauses only, or **with every save** (the old way). It's chosen on each computer, and it needs **Keep a
-  copy on this computer** to be on.
+  minutes, at pauses only, or **with every save** (each change by itself, about a second later). It's chosen on each
+  computer, and it needs **Keep a copy on this computer** to be on.
 
 ## Automatic backups
 
@@ -110,7 +115,8 @@ backups of the folder as it was when the app opened there.
 
 - On a computer where **Keep a copy on this computer** is switched off (one other people sign in to), the backups
   hold the same student information, so they're made in the data folder's `backups/` instead, as they used to be.
-  Switching that setting off also removes this computer's backups.
+  Switching that setting off removes this computer's copy and its backups. If your latest changes haven't reached the
+  data folder yet, a message says so, and they're removed as soon as they have.
 - Backups made before this change are still in the data folder's `backups/`. They're listed under Restore (marked
   *in the data folder*), and nothing new is added there. Once you're happy, you can delete them in File Explorer.
 
@@ -132,7 +138,7 @@ never asks you to choose it again. Instead it waits:
 
 - If the folder appears within **30 seconds**, it opens as normal.
 - Otherwise ClassKernel opens **this computer's copy** of your data (press **Open this computer's copy now** to skip
-  the wait). Every save on this computer also updates that copy, so it's as recent as the last time you used the
+  the wait). Every save on this computer goes into that copy first, so it's as recent as the last time you used the
   app here. A short message says so once; after that, a small **This computer's copy** chip in the top bar is the
   only reminder (point at it to see how old the copy is):
 
@@ -170,7 +176,9 @@ when it's done:
 
 The copy lives in `%LOCALAPPDATA%\com.classkernel.app\local-copy`. It holds the same student information as the
 data folder, so on a computer other people sign in to, switch it off under **Settings → General → Data → Keep a
-copy on this computer**.
+copy on this computer**. The app then works in the data folder itself, and every save goes straight there. While Google
+Drive isn't showing all of a class's files, that class isn't opened, so that nothing is saved over marks you can't see.
+A message says so: press **Try again** in a moment.
 
 > **Tip:** Google Drive for desktop's **Mirror files** setting keeps My Drive in an ordinary folder that is there
 > before Drive starts, which avoids the wait altogether (if your Drive fits on the computer).

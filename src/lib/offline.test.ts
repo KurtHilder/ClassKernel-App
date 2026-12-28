@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemFS, setFS, setFolder } from "./fs";
 import { stringifyCsv, parseCsv } from "./csv";
 import * as repo from "./repo";
@@ -8,11 +8,18 @@ import {
   SettleTracker,
   changedFiles,
   decideBoot,
+  endOfflineSession,
+  filesInBackups,
   isReady,
   localPaths,
+  matchCopy,
+  mendCopy,
   readSession,
+  readSource,
   startOfflineSession,
   isDataFile,
+  walk,
+  writeSource,
 } from "./offline";
 
 const REAL = "G:/My Drive/ClassKernel";
@@ -45,7 +52,7 @@ beforeEach(async () => {
 describe("decideBoot", () => {
   const source = { realDir: REAL, refreshedAt: "t" };
   it("with changes waiting, opens their folder if it's there, and otherwise waits with the copy on offer", () => {
-    const session = { realDir: REAL, since: "", copyRefreshedAt: "" };
+    const session = { realDir: REAL, since: "" };
     expect(decideBoot({ savedDir: "D:/Other", session, ready: true, source: null })).toEqual({ kind: "open", dir: REAL });
     expect(decideBoot({ savedDir: REAL, session, ready: false, source: null })).toEqual({ kind: "wait", realDir: REAL, copyAvailable: true });
   });
@@ -90,6 +97,79 @@ describe("an offline period", () => {
     await disk.snapshot(REAL, "2026-03-11_070000", 14, { to: paths.copy, guard: paths.session });
     expect(await disk.readText(`${paths.copy}/classes/${CLS}/attendance.csv`)).toBe("offline work");
   });
+});
+
+describe("this computer's copy", () => {
+  const [ATT, TOPICS] = [`classes/${CLS}/attendance.csv`, "topics.csv"];
+  /** A file in the copy, and at its starting point. */
+  const here = (rel: string) => Promise.all([paths.copy, paths.base].map((dir) => disk.readTextIfExists(`${dir}/${rel}`)));
+  const put = async (rel: string, copy: string | null, base: string | null) => {
+    for (const [dir, text] of [[paths.copy, copy], [paths.base, base]] as const) {
+      if (text === null) disk.files.delete(`${dir}/${rel}`);
+      else await disk.writeAtomic(`${dir}/${rel}`, text);
+    }
+  };
+  beforeEach(() => startOfflineSession(paths, REAL));
+
+  it("is made to match what the app found in the data folder, with that as its starting point", async () => {
+    await put(TOPICS, "came in since", "came in since");
+    await matchCopy(paths, [[ATT, "as opened"], [TOPICS, null], [`classes/${CLS}/class.md`, (await here(`classes/${CLS}/class.md`))[0]]]);
+    expect(await here(ATT)).toEqual(["as opened", "as opened"]);
+    expect(await here(TOPICS)).toEqual([null, null]);
+    expect(await changedFiles(paths)).toEqual([]);
+  });
+
+  it.each([
+    ["empty", ""],
+    ["full of nothing", "\0\0\0"],
+  ])("is put right after a power cut left files %s", async (_, damaged) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const was = (await here(ATT))[1];
+    await put(ATT, damaged, was);
+    await put(TOPICS, damaged, damaged);
+    await put("settings.csv", "a change", damaged);
+    await put("lessons.csv", damaged, null);
+    await put("note_sections.csv", null, "missing");
+    await put("timer_presets.csv", "a change", "before");
+    await mendCopy(paths);
+    expect(await here(ATT)).toEqual([was, was]);
+    // With nothing left of it here, it comes in from the data folder again.
+    for (const rel of [TOPICS, "lessons.csv"]) expect(await here(rel)).toEqual([null, null]);
+    expect(await here("settings.csv")).toEqual(["a change", null]);
+    expect(await here("note_sections.csv")).toEqual(["missing", "missing"]);
+    expect(await here("timer_presets.csv")).toEqual(["a change", "before"]);
+    expect(warn).toHaveBeenCalledTimes(4);
+    warn.mockRestore();
+  });
+
+  it("ends with its marker first: alone, the starting point means nothing", async () => {
+    const removed = vi.spyOn(disk, "removeLocal");
+    await endOfflineSession(paths);
+    expect(removed.mock.calls).toEqual([[paths.session], [paths.base]]);
+    expect(await here(ATT)).toEqual([att(["2026-03-09", "s1", "P"]), null]);
+  });
+
+  it("says which folder it's of, and when what was new there last came in", async () => {
+    await writeSource(paths, REAL, "2026-03-09T07:00:00.000Z");
+    expect(await readSource(paths)).toEqual({ realDir: REAL, refreshedAt: "2026-03-09T07:00:00.000Z" });
+    await writeSource(paths, REAL);
+    expect(Date.now() - Date.parse((await readSource(paths))!.refreshedAt)).toBeLessThan(5000);
+  });
+});
+
+it("knows what the data folder held from today's newest backup and the last one before today", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 2, 12, 9, 0, 0));
+  const backup = (dir: string, stamp: string, rel: string) => disk.writeAtomic(`${dir}/${stamp}/${rel}`, "x");
+  await backup(paths.backups, "2026-03-10_070000", "classes/9C/marks.csv");
+  await backup(paths.backups, "2026-03-11_070000", "classes/10A/marks.csv");
+  await backup(`${REAL}/backups`, "2026-03-11_120000", "classes/11B/marks.csv");
+  await backup(paths.backups, "2026-03-12_070000", "classes/12C/marks.csv");
+  await backup(paths.backups, "2026-03-12_080000", "classes/12D/marks.csv");
+  await backup(paths.backups, "2026-03-12_080000", "exports/a.pdf");
+  await backup(paths.backups, "pre-restore-2026-03-12_083000", "classes/8A/marks.csv");
+  expect((await filesInBackups(paths, REAL)).sort()).toEqual(["classes/11B/marks.csv", "classes/12D/marks.csv"]);
+  vi.useRealTimers();
 });
 
 describe("once the folder is back, this computer's changes", () => {
@@ -346,6 +426,28 @@ describe("SettleTracker", () => {
     expect(t.poll(false, 20_000)).toBe(false);
     expect(t.poll(true, 25_000)).toBe(false);
     expect(t.poll(true, 55_000)).toBe(true);
+  });
+});
+
+describe("walk", () => {
+  it("finds ClassKernel's own files, with all the folders listed at the same time", async () => {
+    const disk = new MemFS();
+    const files = ["behaviours.csv", "classes/10A/class.md", "classes/10A/marks.csv", "classes/11B/class.md", "layouts/Lab/desks.csv"];
+    for (const rel of [...files, "backups/2026-03-02_080000/behaviours.csv", "exports/marks.csv", "layouts/.trash-Lab-1/desks.csv", "classes/10A/photo.jpg"]) {
+      await disk.writeAtomic(`G:/Data/${rel}`, "x");
+    }
+    const { listDir } = disk;
+    let [listing, most] = [0, 0];
+    disk.listDir = async (path) => {
+      most = Math.max(most, ++listing);
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      listing--;
+      return listDir.call(disk, path);
+    };
+    expect((await walk("G:/Data", "", disk)).sort()).toEqual(files);
+    expect(most).toBe(3); // the two classes and the template
+    expect(await walk("G:/Data/classes/10A", "classes/10A", disk)).toEqual(files.slice(1, 3));
+    expect(await walk("G:/Gone", "", disk)).toEqual([]);
   });
 });
 
