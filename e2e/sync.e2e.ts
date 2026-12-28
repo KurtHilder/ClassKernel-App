@@ -24,7 +24,7 @@ const onDrive = (page: Page, rel: string) => page.evaluate((r) => window.__ckDem
 const cellsOnDrive = async (page: Page, rel: string) => (await onDrive(page, rel))!.split("\r\n").map((line) => line.split(","));
 
 /** Another computer changes a value in the first row that fits. */
-async function changeOnDrive(page: Page, rel: string, column: number, value: number, fits: (cells: string[]) => boolean) {
+async function changeOnDrive(page: Page, rel: string, column: number, value: number | string, fits: (cells: string[]) => boolean) {
   const rows = await cellsOnDrive(page, rel);
   rows.find(fits)![column] = String(value);
   await writeOnDrive(page, rel, rows);
@@ -349,6 +349,91 @@ test("a question taken out on another computer goes from the marking and questio
   await expect.poll(async () => (await questions()).map((c) => `${c[1]} ${c[2]}`)).toContain("3 Circuits");
   expect(await questions()).toHaveLength(3);
   await expect(page.locator(".folder-banner")).toHaveCount(0);
+});
+
+test("marks and comments from another computer show in the boxes of an open marking page", async ({ page }) => {
+  await launch(page, 60);
+  await nav(page, "Marks");
+  await page.locator("tr", { hasText: "Cells test" }).getByRole("button", { name: "Enter marks" }).click();
+  await reveal(page);
+  const test = (await cellsOnDrive(page, TESTS)).find((c) => c[1] === "Cells test")![0];
+  const students = await cellsOnDrive(page, `classes/${CLASS}/students.csv`);
+  const [first, second] = [0, 1].map((i) => {
+    const row = page.locator(".quick-mark-row").nth(i);
+    return { row, mark: row.locator("input.mark-input"), comment: row.getByPlaceholder("comment (optional)") };
+  });
+  const change = async ({ row }: { row: Locator }, column: number, value: string) => {
+    const name = (await row.locator(".name").innerText()).replace(/^\d+\.\s*/, "");
+    const [id] = students.find((c) => `${c[1]} ${c[2]}` === name)!;
+    await changeOnDrive(page, MARKS, column, value, (c) => c[0] === test && c[1] === id);
+  };
+  await second.comment.fill("Good");
+  await chip(page).click();
+  await expect.poll(() => onDrive(page, MARKS)).toContain(",Good");
+
+  await first.mark.focus();
+  await change(first, 2, "31.5");
+  await change(second, 2, "24");
+  await change(second, 3, "Handed in late");
+  await chip(page).dispatchEvent("click"); // the focus stays in the box, as when a send already on its way finishes
+  await expect(first.mark).toHaveValue("31,5");
+  await expect(second.mark).toHaveValue("24");
+  await expect(second.row).toContainText("60%");
+  await expect(second.comment).toHaveValue("Handed in late");
+
+  // Typing replaces the mark that came in, as in any box you go to; a comment goes on from the one that came in.
+  await page.keyboard.type("19");
+  await expect(first.mark).toHaveValue("19");
+  await second.comment.press("End");
+  await page.keyboard.type(" but good");
+  await chip(page).click();
+  await expect.poll(() => onDrive(page, MARKS)).toContain(",24,Handed in late but good");
+  await expect(page.locator(".folder-banner")).toHaveCount(0);
+});
+
+test("a mark being typed is left alone when others come in, until you leave its box", async ({ page }) => {
+  await launch(page, 60);
+  await enterMarks(page);
+  const test = (await cellsOnDrive(page, QUESTIONS))[1][0];
+  // A student with a mark for every question.
+  const { id, name } = await studentIn(page, page.locator(".mark-grid tbody tr.done").first());
+  const row = page.locator(".mark-grid tbody tr", { hasText: name.split(" ")[1] });
+  const boxes = row.locator("input.grid-input");
+  const marks = () => boxes.evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
+  const saved = async (list: string[]) => {
+    const sum = list.reduce((a, b) => a + Number(b.replace(",", ".")), 0);
+    await expect(row.locator("td.col-total").first()).toHaveText(String(sum).replace(".", ","));
+  };
+  const of = (question: number) => (c: string[]) => c[0] === test && c[1] === id && c[2] === String(question);
+  const another = (mark: string) => (mark === "1" ? "2" : "1");
+  const now = await marks();
+
+  // A comma, on the way to 0,5, isn't a mark yet. Meanwhile questions 1 and 2 change on another computer, and 3 becomes blank.
+  await boxes.nth(0).focus();
+  await page.keyboard.type(",");
+  await changeOnDrive(page, QUESTION_MARKS, 3, another(now[0]), of(1));
+  await changeOnDrive(page, QUESTION_MARKS, 3, another(now[1]), of(2));
+  await writeOnDrive(page, QUESTION_MARKS, (await cellsOnDrive(page, QUESTION_MARKS)).filter((c) => !of(3)(c)));
+  await chip(page).dispatchEvent("click");
+  now.splice(0, 3, another(now[0]), another(now[1]), "");
+  await saved(now);
+  expect(await marks()).toEqual([",", ...now.slice(1)]);
+  await page.keyboard.type("5");
+  await page.keyboard.press("Enter");
+  now[0] = "0,5";
+  await saved(now);
+  expect(await marks()).toEqual(now);
+
+  // Left without a mark in it, a box shows the one that came in.
+  await boxes.nth(3).focus();
+  await page.keyboard.type(",");
+  await changeOnDrive(page, QUESTION_MARKS, 3, another(now[3]), of(4));
+  await chip(page).dispatchEvent("click");
+  now[3] = another(now[3]);
+  await saved(now);
+  await expect(boxes.nth(3)).toHaveValue(",");
+  await page.keyboard.press("Enter");
+  expect(await marks()).toEqual(now);
 });
 
 test("a total that comes from another computer before its marks isn't put back to the old one", async ({ page }) => {

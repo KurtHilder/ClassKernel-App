@@ -76,7 +76,8 @@ Built for working through a pile of scripts:
 - Type a mark and press **Enter** (or **↓**) to jump to the next student. **↑** goes back. Half marks can be typed
   with a decimal comma or point (`12,5` or `12.5`).
 - The percentage appears beside each mark. A mark over the total shows **> max!**.
-- Leave a box blank for a student who was absent or didn't write.
+- Leave a box blank for a student who was absent or didn't write. Only a number is saved: anything else (*abs*, say)
+  goes when you leave the box, and the mark from before stands.
 - An optional **comment** per student shows on their dashboard.
 - **The student you're typing in is highlighted yellow**; a student turns **grey** once their mark is in. The count
   at the top right (*23/24 entered*) shows how many are done.

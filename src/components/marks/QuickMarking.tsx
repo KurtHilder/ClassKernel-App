@@ -7,6 +7,7 @@ import { positionTint } from "../../lib/listTint";
 import MarkSheetTools from "../MarkSheetTools";
 import Icon from "../Icon";
 import MarkCalculator, { CalculatorButton, useCalculatorShown } from "./MarkCalculator";
+import SavedInput from "./SavedInput";
 
 /**
  * Keyboard-first mark entry: type a mark, press Enter, the next student is
@@ -94,16 +95,16 @@ export default function QuickMarking({
                 <span className="name" style={{ background: positionTint(i, sorted.length) }}>
                   {i + 1}. {studentName(s)}
                 </span>
-                <input
-                  ref={(el) => {
+                <SavedInput
+                  inputRef={(el) => {
                     inputs.current[i] = el;
                   }}
                   className="mark-input"
                   aria-label={`Mark for ${studentName(s)}`}
                   inputMode="decimal"
                   autoFocus={i === 0}
-                  defaultValue={m?.mark != null ? fmtDecimal(m.mark) : ""}
-                  onFocus={(e) => e.currentTarget.select()}
+                  saved={m?.mark != null ? fmtDecimal(m.mark) : ""}
+                  selectAll
                   onChange={(e) => setMark(s.id, e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === "ArrowDown") {
@@ -118,10 +119,10 @@ export default function QuickMarking({
                 <span className="muted" style={{ width: 60, color: over ? "var(--danger)" : undefined }}>
                   {over ? "> max!" : pct !== null ? `${pct}%` : ""}
                 </span>
-                <input
+                <SavedInput
                   className="grow"
                   placeholder="comment (optional)"
-                  defaultValue={m?.comment ?? ""}
+                  saved={m?.comment ?? ""}
                   onChange={(e) => save(s.id, { comment: e.target.value })}
                 />
               </div>

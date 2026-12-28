@@ -19,6 +19,7 @@ import Icon from "../Icon";
 import StatTile from "../StatTile";
 import MarkCalculator, { CalculatorButton, useCalculatorShown } from "./MarkCalculator";
 import MarkCommentDialog from "./MarkCommentDialog";
+import SavedInput from "./SavedInput";
 
 /**
  * Clamp a typed grid cell to [0, max], mirroring the reference app: over-max or
@@ -301,16 +302,16 @@ export default function QuestionGrid({
                       // By its id: the box stays with its question if one before it is taken out on another computer.
                       return (
                         <td key={q.id || q.number} className="col-q">
-                          <input
-                            ref={(el) => {
+                          <SavedInput
+                            inputRef={(el) => {
                               (cells.current[r] ??= [])[c] = el;
                             }}
                             className={`grid-input ${over ? "over" : ""}`}
                             aria-label={`Q${q.number} for ${studentName(s)}`}
                             inputMode="decimal"
                             autoFocus={r === 0 && c === 0}
-                            defaultValue={v != null ? fmtDecimal(v) : ""}
-                            onFocus={(e) => e.currentTarget.select()}
+                            saved={v != null ? fmtDecimal(v) : ""}
+                            selectAll
                             onChange={(e) => {
                               const fixed = clampCell(e.target.value, q.marks);
                               if (fixed !== e.target.value) e.target.value = fixed;

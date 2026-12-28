@@ -77,9 +77,10 @@ message says your changes are in it.
 - **If it keeps saying it can't reach the folder** while the folder opens fine in File Explorer,
   **Settings → General → Data** shows the last problem in ClassKernel's own words. Close whatever has the file open,
   or pass that line on.
-- **Changes made on another computer** are taken in at the next natural pause, or when you press the chip. If the
-  same file changed on both computers, the two are joined row by row. Both originals are kept in
-  `backups/.sync/`, and a message says what happened if anything needs a look.
+- **Changes made on another computer** are taken in at the next natural pause, or when you press the chip. Marks and
+  comments show at once on an open marking page; the box you're typing in waits until you leave it. If the same file
+  changed on both computers, the two are joined row by row. Both originals are kept in `backups/.sync/`, and a message
+  says what happened if anything needs a look.
 - **Renaming a class**, **deleting a room template** and **restoring a backup** change the data folder itself, so
   they send what's waiting first. They need the folder to be reachable.
 - **How often** is set under **Settings → General → Data → Send changes to your data folder**: every 2, 5 or 10

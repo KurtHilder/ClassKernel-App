@@ -62,6 +62,24 @@ test("one mark per student: yellow while typing, grey once entered", async ({ pa
   await expect(page.locator(".view-header")).toContainText(`${await rows.count()}/${await rows.count()} entered`);
 });
 
+test("a mark box shows what is saved once you leave it", async ({ page }) => {
+  await nav(page, "Marks");
+  await page.locator("tr", { hasText: "Cells test" }).getByRole("button", { name: "Enter marks" }).click();
+  await reveal(page);
+  const mark = page.locator("input.mark-input").first();
+  await mark.fill("7,50");
+  await expect(mark).toHaveValue("7,50");
+  await mark.press("Enter");
+  await expect(mark).toHaveValue("7,5");
+  // Letters aren't a mark: the one before them still stands.
+  await mark.fill("abs");
+  await mark.press("Enter");
+  await expect(mark).toHaveValue("7,5");
+  await mark.fill("");
+  await mark.press("Enter");
+  await expect(mark).toHaveValue("");
+});
+
 test("marks per question: yellow while typing, grey once every question has a mark", async ({ page }) => {
   await nav(page, "Marks");
   await page.locator("tr", { hasText: "Forces & energy test" }).getByRole("button", { name: "Enter marks" }).click();

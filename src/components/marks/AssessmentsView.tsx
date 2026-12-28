@@ -50,7 +50,7 @@ export default function AssessmentsView() {
   const [setupId, setSetupId] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [showMarkbook, setShowMarkbook] = useState(false);
-  // Bumped by an import so the marking screens re-read their (uncontrolled) inputs.
+  // Bumped by an import, so the marking screens start afresh with the marks that came in.
   const [sheetVersion, setSheetVersion] = useState(0);
   const imported = () => setSheetVersion((v) => v + 1);
   // And they start afresh for each class: one whose folder was copied from another has tests with the same ids.
