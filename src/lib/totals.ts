@@ -110,6 +110,9 @@ function settleTotals(cls: string, joinedFiles: ClassFiles<string | null>, befor
     if (late.has(k)) return false;
     // Marks changed on both computers give a total that neither has, even if theirs happened to be the same.
     if (!isNew(MARKS)) return [ours, theirs].some((side) => sameMark(side.sum(k), joined.sum(k)));
+    // Marks changed here, with the total they add up to. That can be the old one again: an earlier change to the marks can
+    // have been sent without its total (marks.csv was open in Excel, say) and been changed back since.
+    if (ours.addedUp(k) && !sameMark(ours.sum(k), base.sum(k))) return false;
     const [changedHere, changedThere] = [ours, theirs].map((side) => !sameMark(side.total(k), base.total(k)));
     // Changed, but not to the sum of the marks with it: typed, or ahead of them. Here it's never ahead: if it wasn't typed,
     // it was saved just before the app had read newer marks from the other computer.

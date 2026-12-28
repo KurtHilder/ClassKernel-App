@@ -71,7 +71,7 @@ Design points worth keeping:
   that either took out isn't brought back, even if the other changed it: its marks went with it, so it would come back
   blank, and a blank counts as 0. The questions page joins in the same way what comes in while it is open.
 - **A total goes with the marks it was added up from.** A test's questions, marks and totals are three files, and each
-  can come from another computer before the others do. So the totals are added up when a class is read
+  can come from another computer, or be sent, before the others. So the totals are added up when a class is read
   (`withQuestionTotals`), and joining files leaves a total alone that is ahead of its marks (`totals.ts`). What a test is
   out of is in a fourth file, and goes with its questions in the same way (`withQuestionCounts`).
 - **What is typed during a send stays.** The app saves a file as a whole, from what it has in memory. So a send
