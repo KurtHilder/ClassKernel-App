@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ANODE_MASS,
   CHLORIDE_CONCENTRATED,
+  COUPLES,
   F,
   MOLAR_MASS,
   PRESETS,
@@ -60,7 +61,7 @@ describe("what forms at each electrode", () => {
     water: { cathode: "2H⁺(aq) + 2e⁻ → H₂(g)", anode: "2H₂O(l) → O₂(g) + 4H⁺(aq) + 4e⁻", net: "2H₂O(l) → 2H₂(g) + O₂(g)", volts: 1.23 },
     ki: { cathode: "2H₂O(l) + 2e⁻ → H₂(g) + 2OH⁻(aq)", anode: "2I⁻(aq) → I₂(aq) + 2e⁻", net: "2H₂O(l) + 2I⁻(aq) → H₂(g) + 2OH⁻(aq) + I₂(aq)", volts: 1.37 },
     "nacl-molten": { cathode: "Na⁺ + e⁻ → Na(l)", anode: "2Cl⁻ → Cl₂(g) + 2e⁻", net: "2Na⁺ + 2Cl⁻ → 2Na(l) + Cl₂(g)", volts: 4.07 },
-    "pbbr2-molten": { cathode: "Pb²⁺ + 2e⁻ → Pb(l)", anode: "2Br⁻ → Br₂(g) + 2e⁻", net: "Pb²⁺ + 2Br⁻ → Pb(l) + Br₂(g)", volts: 1.2 },
+    "pbbr2-molten": { cathode: "Pb²⁺ + 2e⁻ → Pb(l)", anode: "2Br⁻ → Br₂(g) + 2e⁻", net: "Pb²⁺ + 2Br⁻ → Pb(l) + Br₂(g)", volts: 1.22 },
     "zncl2-molten": { cathode: "Zn²⁺ + 2e⁻ → Zn(s)", anode: "2Cl⁻ → Cl₂(g) + 2e⁻", net: "Zn²⁺ + 2Cl⁻ → Zn(s) + Cl₂(g)", volts: 2.12 },
     "brine-indicator": { cathode: "2H₂O(l) + 2e⁻ → H₂(g) + 2OH⁻(aq)", anode: "2Cl⁻(aq) → Cl₂(g) + 2e⁻", net: "2H₂O(l) + 2Cl⁻(aq) → H₂(g) + 2OH⁻(aq) + Cl₂(g)", volts: 2.19 },
   };
@@ -105,6 +106,28 @@ describe("what forms at each electrode", () => {
     expect(atStart({ ...presetSetup("cucl2"), anode: "pt" }).anode.agent).toBe("Cl⁻");
     // Silver (+0,80 V) is a weaker reducing agent than iodide (+0,54 V).
     expect(atStart({ ...presetSetup("ki"), anode: "ag" }).anode.agent).toBe("I⁻");
+  });
+});
+
+describe("the numbers as on the IEB data sheet", () => {
+  it("holds the sheet's E° for every couple", () => {
+    const sheet = { K: -2.93, Na: -2.71, "H2O-red": -0.83, Zn: -0.76, Fe: -0.44, Ni: -0.25, Pb: -0.13, H: 0, Cu: 0.34, I2: 0.54, Ag: 0.8, Br2: 1.09, "H2O-ox": 1.23, Cl2: 1.36, Au: 1.42 };
+    expect(Object.fromEntries(Object.values(COUPLES).map((c) => [c.id, c.E0]))).toEqual(sheet);
+  });
+
+  it("holds the sheet's relative atomic masses", () => {
+    expect(MOLAR_MASS).toEqual({ Cu: 63.5, Ag: 108, Ni: 59, Zn: 65.4, Fe: 56, Au: 197, Pb: 207, Na: 23, K: 39, "H₂": 2, "O₂": 32, "Cl₂": 71, "Br₂": 160, "I₂": 254 });
+  });
+});
+
+describe("an active anode that would dissolve by itself", () => {
+  const setup: Setup = { ...presetSetup("plate-cu"), anode: "spoon", cathode: "c" };
+
+  it("is called spontaneous in the points, with E°cell positive", () => {
+    const text = talkingPoints(setup, freshProgress(setup), atStart(setup)).join(" ");
+    expect(text).toContain("The reaction is spontaneous: it would run by itself, and the supply only makes it faster. E°cell = E°cathode − E°anode = +0,78 V is positive.");
+    expect(text).not.toContain("not spontaneous");
+    expect(text).not.toContain("opposite directions");
   });
 });
 
@@ -166,6 +189,11 @@ describe("Faraday's law", () => {
     expect(Object.keys(done.plated)).toEqual(["Cu"]);
     // Some of the charge went to Zn and Fe, so a little more Cu²⁺ is used than made.
     expect(done.moles["Cu²⁺"]).toBeLessThan(freshProgress(setup).moles["Cu²⁺"]);
+    // The working says so too; with a pure copper anode it says that [Cu²⁺] stays the same.
+    const says = (id: string) => talkingPoints(presetSetup(id), run(presetSetup(id), 2, 3600), analyse(presetSetup(id), run(presetSetup(id), 2, 3600))).join(" ");
+    expect(says("refining")).toContain("[Cu²⁺] decreases slowly");
+    expect(says("refining")).not.toContain("[Cu²⁺] doesn't change");
+    expect(says("cuso4-cu")).toContain("[Cu²⁺] doesn't change");
     // Every electron is accounted for.
     expect(done.plated.Cu / MOLAR_MASS.Cu * 2).toBeCloseTo(3600 * 2 / F, 9);
   });
@@ -297,6 +325,22 @@ describe("universal indicator (EL-03)", () => {
     expect(r.anode).toBeLessThan(4);
     expect(r.bleach).toBe(0);
     expect(r.cathode).toBeGreaterThan(10);
+  });
+
+  it("an acid is used up round the cathode, but its H⁺ alone can't make the solution there basic", () => {
+    const acid: Setup = { ...presetSetup("nacl-dilute"), electrolyte: "h2so4", concentration: 0.5, anode: "pt", cathode: "pt", indicator: true };
+    for (const seconds of [60, 600, 2400, 7200]) {
+      const r = indicatorReading(acid, run(acid, 5, seconds));
+      expect(r.cathode).toBeLessThanOrEqual(7.01);
+      expect(r.cathode).toBeGreaterThan(indicatorReading(acid, freshProgress(acid)).cathode);
+    }
+  });
+
+  it("bromine from the melt is given by its mass: it is a liquid at STP", () => {
+    const melt = presetSetup("pbbr2-molten");
+    const br = productsOf(melt, run(melt, 5, 600)).find((x) => x.formula === "Br₂")!;
+    expect(br.volume).toBeNull();
+    expect(br.grams).toBeCloseTo(br.moles * 160, 6);
   });
 
   it("pH from an excess of acid or base, with water's own ions", () => {

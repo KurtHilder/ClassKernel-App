@@ -1,15 +1,16 @@
-// The chemistry of a galvanic cell, as the IEB / CAPS Physical Sciences
-// curriculum asks it: two half-cells from the standard electrode potentials
-// table, which one is the cathode, the half-reactions and the net equation,
-// E°cell, the cell notation, and the EMF at other concentrations and
-// temperatures from the Nernst equation. The view only draws what this works
-// out, so the maths is tested here without a browser.
+// The chemistry of a galvanic cell, for the IEB's Paper II: two half-cells
+// from the standard electrode potentials table, which one is the cathode, the
+// half-reactions and the net equation, E°cell and the cell notation. The EMF
+// at other concentrations and temperatures, from the Nernst equation, goes
+// further than the paper does. The view only draws what this works out, so the
+// maths is tested here without a browser.
 //
-// Conventions follow the South African data sheet: E° values are standard
-// reduction potentials at 298 K and 1 mol·dm⁻³ (gases at 101,3 kPa), with
-// R = 8,31 J·K⁻¹·mol⁻¹ and F = 96 500 C·mol⁻¹.
+// Conventions follow the IEB's data sheet: E° values are standard reduction
+// potentials at 298 K and 1 mol·dm⁻³ (gases at 101,3 kPa), with
+// F = 96 500 C·mol⁻¹. R = 8,31 J·K⁻¹·mol⁻¹ isn't on the sheet.
 
 import { formatFixed, formatSigFigs, superscript } from "../numbers";
+import { sameShape } from "../shared/useKept";
 
 export const R = 8.31;
 export const F = 96500;
@@ -48,16 +49,16 @@ const aq = (formula: string, coef = 1): Term => ({ formula, coef, phase: "aq" })
 const g = (formula: string, coef = 1): Term => ({ formula, coef, phase: "g" });
 
 /**
- * The half-cells a teacher can put in a beaker, from Table 4A of the data
+ * The half-cells a teacher can put in a beaker, from Table 4 of the IEB data
  * sheet. Metal / metal-ion couples, the standard hydrogen electrode and one
  * ion / ion couple on platinum, so the usual exam cells can all be built.
  */
 export const HALF_CELLS: HalfCell[] = [
-  { id: "mg", label: "Mg²⁺ / Mg", ox: [aq("Mg²⁺")], red: [s("Mg")], n: 2, E0: -2.36, electrode: "Mg", inert: false },
+  { id: "mg", label: "Mg²⁺ / Mg", ox: [aq("Mg²⁺")], red: [s("Mg")], n: 2, E0: -2.37, electrode: "Mg", inert: false },
   { id: "al", label: "Al³⁺ / Al", ox: [aq("Al³⁺")], red: [s("Al")], n: 3, E0: -1.66, electrode: "Al", inert: false },
   { id: "zn", label: "Zn²⁺ / Zn", ox: [aq("Zn²⁺")], red: [s("Zn")], n: 2, E0: -0.76, electrode: "Zn", inert: false },
   { id: "fe", label: "Fe²⁺ / Fe", ox: [aq("Fe²⁺")], red: [s("Fe")], n: 2, E0: -0.44, electrode: "Fe", inert: false },
-  { id: "ni", label: "Ni²⁺ / Ni", ox: [aq("Ni²⁺")], red: [s("Ni")], n: 2, E0: -0.27, electrode: "Ni", inert: false },
+  { id: "ni", label: "Ni²⁺ / Ni", ox: [aq("Ni²⁺")], red: [s("Ni")], n: 2, E0: -0.25, electrode: "Ni", inert: false },
   { id: "sn", label: "Sn²⁺ / Sn", ox: [aq("Sn²⁺")], red: [s("Sn")], n: 2, E0: -0.14, electrode: "Sn", inert: false },
   { id: "pb", label: "Pb²⁺ / Pb", ox: [aq("Pb²⁺")], red: [s("Pb")], n: 2, E0: -0.13, electrode: "Pb", inert: false },
   { id: "h", label: "H⁺ / H₂ (Pt)", ox: [aq("H⁺", 2)], red: [g("H₂")], n: 2, E0: 0, electrode: "Pt", inert: true },
@@ -117,6 +118,8 @@ export interface CellState {
   load: boolean;
   /** The resistor, Ω. */
   loadOhms: number;
+  /** Hydrogen as the reference: with one hydrogen electrode it is always the anode, as the IEB defines E°, so the reading can be negative. */
+  reference: boolean;
 }
 
 export type Area = "strip" | "foil" | "mesh";
@@ -161,7 +164,14 @@ export const DEFAULT_STATE: CellState = {
   area: "strip",
   load: false,
   loadOhms: 10,
+  reference: false,
 };
+
+/** Can this version show the cell that the browser tab kept (shared/useKept.ts)? It throws at a half-cell it doesn't know. */
+export function fitsCell(kept: unknown): boolean {
+  const { left, right } = kept as CellState;
+  return sameShape(kept, { ...DEFAULT_STATE, left: sideFor(left.cell), right: sideFor(right.cell) });
+}
 
 /**
  * Below this a concentration is treated as zero. It is far below anything a
@@ -238,11 +248,21 @@ export interface Analysis {
   running: boolean;
   /** E has fallen to (nearly) zero: the reaction has reached equilibrium. */
   flat: boolean;
+  /** Hydrogen is the reference: the anode, whatever stands beside it. */
+  reference: boolean;
+  /** The reaction as written isn't spontaneous (the EMF is negative): a measurement, with nothing flowing. */
+  measuredOnly: boolean;
   /** Current flowing on a complete circuit, as a fraction of 1,1 V. */
   flow: number;
 }
 
 const FLAT_BELOW = 0.0005;
+
+/** Where the hydrogen electrode stands when it is the reference: only with a different half-cell beside it. */
+export function hydrogenSide(state: Pick<CellState, "left" | "right">): Side | null {
+  if ((state.left.cell === "h") === (state.right.cell === "h")) return null;
+  return state.left.cell === "h" ? "left" : "right";
+}
 
 /** Work the whole cell out from its state. */
 export function analyse(state: CellState): Analysis {
@@ -254,10 +274,12 @@ export function analyse(state: CellState): Analysis {
   const concentrationCell = left.id === right.id;
 
   // The half-cell with the higher potential is reduced: it is the cathode.
-  const cathodeSide: Side = rightPotential >= leftPotential ? "right" : "left";
+  // With hydrogen as the reference, hydrogen is the anode whatever the potentials are.
+  const referenceSide = state.reference ? hydrogenSide(state) : null;
+  const cathodeSide: Side = referenceSide ? (referenceSide === "left" ? "right" : "left") : rightPotential >= leftPotential ? "right" : "left";
   const anodeSide: Side = cathodeSide === "right" ? "left" : "right";
   const standardCathodeSide: Side =
-    right.E0 > left.E0 ? "right" : left.E0 > right.E0 ? "left" : cathodeSide;
+    referenceSide ? cathodeSide : right.E0 > left.E0 ? "right" : left.E0 > right.E0 ? "left" : cathodeSide;
   const cathode = cathodeSide === "right" ? right : left;
   const anode = cathodeSide === "right" ? left : right;
   const cathodeAmounts = state[cathodeSide].amounts;
@@ -281,8 +303,10 @@ export function analyse(state: CellState): Analysis {
   const correction = ((R * T) / (n * F)) * lnQ;
   const E = E0cell - correction;
 
-  const flat = E < FLAT_BELOW;
-  const running = state.saltBridge && !flat;
+  // Written with hydrogen as the anode the reaction may not be spontaneous: the EMF is negative, and is only measured.
+  const measuredOnly = referenceSide !== null && E <= -FLAT_BELOW;
+  const flat = !measuredOnly && E < FLAT_BELOW;
+  const running = state.saltBridge && !flat && !measuredOnly;
   const internalR = internalResistance(state);
   const emf = Math.max(0, E);
   const current = state.load && state.saltBridge ? emf / (Math.max(0, state.loadOhms) + internalR) : 0;
@@ -306,12 +330,14 @@ export function analyse(state: CellState): Analysis {
     E,
     leftPotential,
     rightPotential,
-    reading: !state.saltBridge ? 0 : state.load ? terminal : emf,
+    reading: !state.saltBridge ? 0 : measuredOnly ? E : state.load ? terminal : emf,
     internalR,
     current,
     terminal,
     running,
     flat,
+    reference: referenceSide !== null,
+    measuredOnly,
     flow: running ? Math.min(1, Math.max(0.15, E / 1.1)) : 0,
   };
 }
@@ -438,12 +464,37 @@ export function amountText(term: Term, amounts: Amounts): string {
  */
 export function overallText(a: Analysis, state: CellState): string {
   if (a.concentrationCell) {
-    const ion = a.cathode.ox[0];
-    const from = amountText(ion, state[a.cathodeSide].amounts);
-    const to = amountText(ion, state[a.anodeSide].amounts);
-    return `${ion.formula}(aq, ${from}) → ${ion.formula}(aq, ${to})`;
+    const at = state[a.cathodeSide].amounts;
+    const an = state[a.anodeSide].amounts;
+    if (a.cathode.red[0].phase === "s") {
+      const ion = a.cathode.ox[0];
+      return `${ion.formula}(aq, ${amountText(ion, at)}) → ${ion.formula}(aq, ${amountText(ion, an)})`;
+    }
+    // H₂ and Fe³⁺ / Fe²⁺: the oxidised form goes from the cathode's beaker to the anode's and the reduced form the other
+    // way. Whatever is the same in both cancels.
+    const ox = a.cathode.ox.map((t) => ({ t, from: at, to: an }));
+    const red = a.cathode.red.map((t) => ({ t, from: an, to: at }));
+    const differ = [...ox, ...red].filter((p) => amountText(p.t, p.from) !== amountText(p.t, p.to));
+    const side = (end: "from" | "to") =>
+      (differ.length ? differ : ox).map((p) => `${p.t.coef > 1 ? p.t.coef : ""}${p.t.formula}(${p.t.phase}, ${amountText(p.t, p[end])})`).join(" + ");
+    return `${side("from")} → ${side("to")}`;
   }
   return `${joinTerms(a.reactants)} → ${joinTerms(a.products)}`;
+}
+
+/** Why a concentration cell without a metal (H₂, or Fe³⁺ / Fe²⁺) has an EMF; null for every other cell. */
+export function concentrationReason(a: Analysis, state: CellState): string | null {
+  if (!a.concentrationCell || a.cathode.red[0].phase === "s") return null;
+  const differs = (t: Term) => amountText(t, state.left.amounts) !== amountText(t, state.right.amounts);
+  // With both forms different they need not end up equal: the cell stops at Q = 1.
+  const stops = a.cathode.ox.some(differs) && a.cathode.red.some(differs) ? "until Q = 1" : "the way that makes them equal";
+  return `The EMF comes only from the different concentrations (or pressures) in the two beakers: the cell runs ${stops}.`;
+}
+
+/** What changes the EMF of this cell. */
+export function emfChangers(a: Analysis): string {
+  const gas = [a.cathode, a.anode].some((c) => [...c.ox, ...c.red].some((t) => t.phase === "g"));
+  return gas ? "the concentrations, the pressure of the gas and the temperature" : "the concentrations and the temperature";
 }
 
 /** "[Zn²⁺] / [Cu²⁺]", "[Al³⁺]² / [Cu²⁺]³", "[H⁺]² / (p(H₂)/p°)". */
@@ -508,6 +559,13 @@ export function logCoefficient(temperature: number, n: number): number {
   return (Math.LN10 * R * temperature) / (n * F);
 }
 
+/** What to say when the reading against hydrogen is negative. */
+const REFERENCE_POINTS = (a: Analysis): string[] => [
+  "The standard hydrogen electrode is the reference: its E° is defined as 0 V. To find another half-cell's E°, hydrogen is taken as the anode.",
+  `The reading is negative, so the reaction as it is written isn't spontaneous: ${a.cathode.red.map((t) => t.formula).join(" / ")} is a stronger reducing agent than H₂.`,
+  `Left to itself the cell runs the other way: ${a.cathode.electrode} would be the anode and the hydrogen electrode the cathode. Switch the setting off to see it.`,
+];
+
 /**
  * What a learner is expected to say about this cell, as short points for the
  * memo under the picture.
@@ -519,7 +577,17 @@ export function talkingPoints(a: Analysis, state: CellState): string[] {
   const points: string[] = [];
   if (a.concentrationCell) {
     points.push(
-      `Both half-cells are ${a.cathode.label}, so E°cell = 0 V. The EMF comes only from the difference in concentration: the more concentrated solution is the cathode and the dilute one the anode, until the two concentrations are equal.`,
+      `Both half-cells are ${a.cathode.label}, so E°cell = 0 V. ${
+        concentrationReason(a, state) ??
+        "The EMF comes only from the difference in concentration: the more concentrated solution is the cathode and the dilute one the anode, until the two concentrations are equal."
+      }`,
+    );
+  } else if (a.measuredOnly) {
+    points.push(...REFERENCE_POINTS(a));
+    return points;
+  } else if (a.polarityReversed) {
+    points.push(
+      `${cathodeIon} is reduced at the ${a.cathode.electrode} electrode: it is the cathode (+). ${anodeRed} is oxidised at the ${a.anode.electrode} electrode: the anode (−). The concentrations decide this, not E° alone.`,
     );
   } else {
     points.push(
@@ -553,7 +621,7 @@ export function talkingPoints(a: Analysis, state: CellState): string[] {
       : `As the cell runs, the reactant concentration falls and the product concentration rises, so Q grows and the EMF drops, until the reaction reaches equilibrium (Q = K) and E = 0 V: a flat cell.`,
   );
   points.push(
-    `Only the concentrations and the temperature change the EMF. Bigger electrodes or more solution leave it as it is; they only let the cell deliver more current, for longer.`,
+    `Only ${emfChangers(a)} change the EMF. Bigger electrodes or more solution leave it as it is; they only let the cell deliver more current, for longer.`,
   );
   if (state.load && state.saltBridge && !a.flat) {
     points.push(

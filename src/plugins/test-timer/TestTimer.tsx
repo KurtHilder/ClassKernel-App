@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppPick } from "../../store/appStore";
 import { TimerDisplay, TimerPreset } from "../../lib/types";
+import { canFullscreen, toggleFullscreen } from "../../lib/fullscreen";
 import { currentTimeZone } from "../../lib/time";
+import { formatNumber } from "../numbers";
+import DecimalInput from "../shared/DecimalInput";
 import { FlipDisplay } from "../shared/FlipDigits";
 import { COLOR_STOPS, TimerPhase, phaseColor } from "./timer";
 import { useTimer } from "./timerStore";
@@ -158,13 +161,6 @@ export default function TestTimer() {
     startTimer(list, display, chimeOn);
   };
 
-  const toggleFullscreen = () => {
-    const el = rootRef.current;
-    if (!el) return;
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void el.requestFullscreen?.();
-  };
-
   const applyPreset = (name: string) => {
     const p = timerPresets.find((x) => x.name === name);
     if (!p) return;
@@ -175,7 +171,7 @@ export default function TestTimer() {
   };
 
   const savePreset = async () => {
-    const name = await promptDialog({ title: "Save timer preset", initial: `${readingMin} read · ${writingMin} write` });
+    const name = await promptDialog({ title: "Save timer preset", initial: `${formatNumber(readingMin)} read · ${formatNumber(writingMin)} write` });
     if (!name) return;
     const preset: TimerPreset = {
       name: name.trim(),
@@ -202,21 +198,11 @@ export default function TestTimer() {
           <div className="timer-fields">
             <label>
               Reading time (min)
-              <input
-                type="number"
-                min={0}
-                value={readingMin}
-                onChange={(e) => setReadingMin(Math.max(0, Number(e.target.value)))}
-              />
+              <DecimalInput min={0} max={600} empty={0} value={readingMin} onChange={setReadingMin} />
             </label>
             <label>
               Writing time (min)
-              <input
-                type="number"
-                min={0}
-                value={writingMin}
-                onChange={(e) => setWritingMin(Math.max(0, Number(e.target.value)))}
-              />
+              <DecimalInput min={0} max={600} empty={0} value={writingMin} onChange={setWritingMin} />
             </label>
           </div>
 
@@ -257,7 +243,7 @@ export default function TestTimer() {
         <div className="panel">
           <h3>Saved timers</h3>
           <div className="row">
-            <select defaultValue="" onChange={(e) => e.target.value && applyPreset(e.target.value)}>
+            <select aria-label="Load a preset" defaultValue="" onChange={(e) => e.target.value && applyPreset(e.target.value)}>
               <option value="">Load a preset…</option>
               {timerPresets.map((p) => (
                 <option key={p.name} value={p.name}>
@@ -275,7 +261,7 @@ export default function TestTimer() {
                     {p.name}
                   </button>
                   <span className="muted">
-                    {p.readingMinutes}m read · {p.writingMinutes}m write · {p.display}
+                    {formatNumber(p.readingMinutes)}m read · {formatNumber(p.writingMinutes)}m write · {p.display}
                   </span>
                   <button className="small danger" onClick={() => deletePreset(p.name)}>
                     Delete
@@ -323,7 +309,7 @@ export default function TestTimer() {
 
       <div className="timer-meta">
         <span>
-          {phases.map((p) => `${Math.round(p.seconds / 60)}m ${p.label.split(" ")[0].toLowerCase()}`).join(" + ")}
+          {phases.map((p) => `${formatNumber(p.seconds / 60)}m ${p.label.split(" ")[0].toLowerCase()}`).join(" + ")}
         </span>
         {endsAt && <span>ends at {endsAt}</span>}
         {phases.length > 1 && (
@@ -351,9 +337,11 @@ export default function TestTimer() {
         <button onClick={skip} disabled={finished}>
           <Icon name="skip_next" size={20} /> {phase < phases.length - 1 ? "Skip phase" : "End"}
         </button>
-        <button onClick={toggleFullscreen}>
-          <Icon name="fullscreen" size={20} /> Fullscreen
-        </button>
+        {canFullscreen() && (
+          <button onClick={() => void toggleFullscreen(rootRef.current)}>
+            <Icon name="fullscreen" size={20} /> Fullscreen
+          </button>
+        )}
         <button className="danger" onClick={stop}>
           <Icon name="stop_circle" size={20} /> Stop
         </button>

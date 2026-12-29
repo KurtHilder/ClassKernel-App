@@ -14,8 +14,8 @@ a folder for your data — ideally inside OneDrive or Google Drive, so it's back
 
 Once installed, it updates itself when you ask: **Settings → General → Updates → Check for updates**.
 
-The teaching tools (timer, clock, graph makers, block on a slope, collisions, trampoline, generator, electromagnetic induction, circuit builder, photoelectric effect, reaction rates, galvanic and electrolytic cells, periodic table…) also open in any browser, with nothing
-to install, grouped under Classroom, Assessment tools, Physics and Chemistry: **[ClassKernel tools](https://j4ckr4bbit.github.io/ClassKernel/)**.
+Nineteen of the teaching tools (Test Timer, Clock, the graph makers, Inclined Plane, Collisions, Trampoline, AC Generator, Faraday's Law, Circuits, Photoelectric Effect, Collision Theory, the two cells, pH Curves, Periodic Table…) also open in any browser, with nothing
+to install, grouped under Classroom, Assessment Tools, Physics and Chemistry: **[ClassKernel tools](https://j4ckr4bbit.github.io/ClassKernel/)**.
 
 ## What it does
 
@@ -47,25 +47,42 @@ shows or hides the notes under the settings.
 | --- | --- |
 | **Class & student dashboards** | How the class and each student are doing: behaviour, answers, attendance, marks, topic strengths, seating insights. |
 | **Parent reports** | One-page A4 reports per student for parent evenings. |
-| **Test timer** | Full-screen countdown with reading and writing phases; keeps running as a pop-up. |
+| **Test Timer** | Full-screen countdown with reading and writing phases; keeps running as a pop-up. |
 | **Clock** | Full-screen analog or flip clock, any time zone. |
 | **Stopwatch** | LED-style lab stopwatch with laps. |
-| **Graph paper generator** | Grids and axes at an exact mm size, saved as a 300 dpi PNG. |
-| **Practical graph plotter** | Readings in; graph, line of best fit, gradient and R² out. |
-| **Motion graph builder** | x–t, v–t and a–t graphs from one journey, so they always agree. |
-| **Block on a slope** | An inclined-plane question run: the block stays put or slides as Fnet = ma says, with its free-body diagrams to scale, a v–t graph and the memo; a hanging mass over a pulley, tilt until it slips, cut the string. |
-| **Collisions and impulse** | Two trolleys collide (stick, bounce, or a spring pushes them apart): momentum and Eₖ before and after, v–t, p–t and F–t graphs with the impulse shaded, and the memo; compare at double the contact time. |
-| **Trampoline and teddy** | A child bouncing on a trampoline lets go of a teddy, above the head or at the chest: free fall, the teddy's bounce, x–t, v–t and a–t graphs of both, and the memo; step it a millisecond at a time. |
-| **Generator** | An AC (slip rings) or DC (commutator) generator turned steadily or by hand on a crank, with Φ, ΔΦ/Δt and the emf drawn against time or the angle of rotation as it turns; compare at half speed. |
-| **Electromagnetic induction** | A magnet pushed into and pulled out of a coil with a centre-zero galvanometer and Lenz's induced poles; a magnet dropped through 200-, 400- and 800-turn coils with the emf–time trace, three trials per coil and the peak emf against N; two coils on an iron ring with a switch or AC. |
-| **Circuit builder** | Exam-style circuits (IEC symbols) built on a grid and run: the meters read, the lamps glow with their power, the current moves, and with time slowed down or sped up the resistors warm from blue to red; ohmic or non-ohmic, with LEDs; saved as a 300 dpi PNG for a paper. |
-| **Photoelectric effect and spectra** | Light on a metal in a photocell: photons in, photoelectrons out (or none below f₀), the Eₖ(max)–f graph and the memo with the data sheet's constants; hydrogen's energy levels and line spectrum, and the discharge tubes' fingerprints. |
-| **Reaction rates** | Collision theory in a beaker: acid particles hit a metal, effective only with Eₖ ≥ Eₐ and the right orientation; temperature, concentration, surface area and a catalyst, with the Maxwell–Boltzmann curve and the gas formed against time. |
-| **Chemistry reference** | The periodic table, colour-coded and tap-for-details (shell and Aufbau diagrams, configurations, ionisation energies…), common substances with their structures, bond enthalpies and polarity, the polyatomic ions with Lewis diagrams, a quiz, the data sheet's tables and an equation balancer. |
-| **Titration simulator** | A burette, a flask, the usual acids, bases and indicators, and the pH curve as the titrant runs in. |
-| **Galvanic cell animator** | An animated galvanic cell: electrons, ions, the salt bridge and a voltmeter that follows the Nernst equation, with the memo under it. |
-| **Electrolytic cell** | A DC supply drives the cell: what forms at each electrode and why (by E°, with the concentrated-chloride exception), the ions, bubbles, plating and sludge, and Faraday's law for the current and time. |
-| **Class noise meter** | Shows the room's noise against a limit and warns the class when it's too loud. |
+| **Graph Paper** | Grids and axes at an exact mm size, saved as a 300 dpi PNG. |
+| **Plot Data** | Readings in; graph, line of best fit, gradient and R² out. |
+| **Kinematic Graphs** | x–t, v–t and a–t graphs from one journey, so they always agree. |
+| **Free-Body Diagrams** | Forces on up to three objects, for a question or its memo. |
+| **Energy Profiles** | Exothermic or endothermic, with E<sub>a</sub>, ΔH and a catalysed path. |
+| **Question Variants** | One question, several versions with new numbers, and the memo. |
+| **Inclined Plane** | An inclined-plane question run: the block stays put or slides as Fnet = ma says, with its free-body diagrams to scale, a v–t graph and the memo; a hanging mass over a pulley, tilt until it slips, cut the string. |
+| **Collisions** | Two trolleys collide (stick, bounce, or a spring pushes them apart): momentum and Eₖ before and after, v–t, p–t and F–t graphs with the impulse shaded, and the memo; compare at double the contact time. |
+| **Trampoline** | A child bouncing on a trampoline lets go of a teddy, above the head or at the chest: free fall, the teddy's bounce, x–t, v–t and a–t graphs of both, and the memo; step it a millisecond at a time. |
+| **Energy on a Track** | A cart on a track you shape: conserved energy, and friction's work. |
+| **AC Generator** | An AC (slip rings) or DC (commutator) generator turned steadily or by hand on a crank, with Φ, ΔΦ/Δt and the emf drawn against time or the angle of rotation as it turns; compare at half speed. |
+| **DC Motor** | Forces on a coil, and the split ring that keeps it turning. |
+| **Faraday's Law** | A magnet pushed into and pulled out of a coil with a centre-zero galvanometer and Lenz's induced poles; a magnet dropped through 200-, 400- and 800-turn coils with the emf–time trace, three trials per coil and the peak emf against N; two coils on an iron ring with a switch or AC. |
+| **Circuits** | Exam-style circuits (IEC symbols) built on a grid and run: the meters read, the lamps glow with their power, the current moves, and with time slowed down or sped up the resistors warm from blue to red; ohmic or non-ohmic, with LEDs; saved as a 300 dpi PNG for a paper. |
+| **Photoelectric Effect** | Light on a metal in a photocell: photons in, photoelectrons out (or none below f₀), the Eₖ(max)–f graph and the memo with the data sheet's constants; hydrogen's energy levels and line spectrum, and the discharge tubes' fingerprints. |
+| **Fields** | Coulomb's law and Newton's law of gravitation: forces and fields added as vectors, and g on the planets. |
+| **Refraction and TIR** | Snell's law, the critical angle and TIR; the semicircular block practical; a fibre and a prism. |
+| **Wave Machine** | Waves on a rope: v = fλ, superposition of pulses, reflection, and standing waves. |
+| **Collision Theory** | Collision theory in a beaker: acid particles hit a metal, effective only with Eₖ ≥ Eₐ and the right orientation; temperature, concentration, surface area and a catalyst, with the Maxwell–Boltzmann curve and the gas formed against time. |
+| **Chemical Equilibrium** | Le Chatelier's principle, K<sub>c</sub>, and the concentration–time and rate–time graphs. |
+| **Periodic Table** | The periodic table, colour-coded and tap-for-details (shell and Aufbau diagrams, configurations, ionisation energies…), common substances with their structures, bond enthalpies and polarity, the polyatomic ions with Lewis diagrams, a quiz, the data sheet's tables and an equation balancer. |
+| **pH Curves** | A burette, a flask, the usual acids, bases and indicators, and the pH curve as the titrant runs in. |
+| **Galvanic Cells** | An animated galvanic cell: electrons, ions, the salt bridge and a voltmeter that follows the Nernst equation, with the memo under it. |
+| **Electrolytic Cells** | A DC supply drives the cell: what forms at each electrode and why (by E°, with the concentrated-chloride exception), the ions, bubbles, plating and sludge, and Faraday's law for the current and time. |
+| **Particle Model** | G08–G09: the three states, heating and cooling curves, diffusion and gas pressure, as particles. |
+| **Limiting Reactants** | G11: which reactant runs out first, as particles, moles or grams. |
+| **Gas Laws** | G11: Boyle's law, Charles' law and the pressure law, as a virtual practical. |
+| **Molecular Shape** | G11: VSEPR shapes, bond angles and polar molecules, as a model you can turn. |
+| **Noise Meter** | Shows the room's noise against a limit and warns the class when it's too loud. |
+| **Tilt Meter** | The phone on a ramp: the angle at which a block slips, and μ<sub>s</sub> = tan θ. |
+| **Motion Sensor** | The phone's acceleration against time: lifts, free fall and trolleys. |
+| **Magnetic Compass** | The phone's compass under a wire: a current swings the needle. |
+| **Pitch Meter** | Pitch in hertz; a swung buzzer's highest and lowest pitch give its speed. |
 
 ## Your data
 

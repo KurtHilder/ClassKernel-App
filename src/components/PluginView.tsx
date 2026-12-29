@@ -3,6 +3,7 @@ import { useAppPick } from "../store/appStore";
 import { PluginManifest, enabledPlugins, pluginById } from "../plugins/registry";
 import { ToolActiveContext, useToolActive } from "../plugins/shared/toolActive";
 import { useSpaceRuns } from "../plugins/shared/spaceRuns";
+import { forgetIfOpening } from "../plugins/shared/useKept";
 import ErrorBoundary from "./ErrorBoundary";
 import Icon from "./Icon";
 // How the simulations fit each screen, after the app's own styles.
@@ -83,6 +84,7 @@ export const PluginPane = memo(function PluginPane({ plugin }: { plugin: PluginM
       <div className="plugin-body">
         <ErrorBoundary
           what="Plugin"
+          onError={() => forgetIfOpening(plugin.id)}
           fallback={(error) => (
             <div className="panel muted">
               <b>{plugin.name}</b> stopped working: {error.message}. Everything else in ClassKernel is unaffected — switch

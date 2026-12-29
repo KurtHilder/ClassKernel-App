@@ -3,11 +3,11 @@ import { PLUGINS, webTools } from "../plugins/registry";
 import { parsePresets, toolFromHash, toolHash } from "./routing";
 
 describe("the tools website", () => {
-  it("leaves out the tools that need a class's records", () => {
+  it("leaves out the tools that need a class's records, and ClassKernel Science's locked ones", () => {
     const ids = webTools().map((t) => t.id);
     expect(ids).not.toContain("class-dashboards");
     expect(ids).not.toContain("parent-reports");
-    expect(ids).toHaveLength(PLUGINS.length - 2);
+    expect(ids).toHaveLength(PLUGINS.filter((p) => !p.fullToolbox).length - 2);
     expect(ids).toContain("galvanic-cell");
   });
 

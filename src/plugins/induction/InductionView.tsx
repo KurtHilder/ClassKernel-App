@@ -1,4 +1,4 @@
-import { PointerEvent as ReactPointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppPick } from "../../store/appStore";
 import { savePluginFile } from "../host";
 import { canvasToPng, mm } from "../png";
@@ -8,8 +8,13 @@ import Icon from "../../components/Icon";
 import Segmented from "../../components/Segmented";
 import { printCanvas, sizeCanvas } from "../shared/canvas";
 import { NumberField } from "../shared/SimControls";
+import { useRedraw } from "../shared/useRedraw";
+import TeacherMode, { TeacherReadout, TeacherSlider } from "../shared/TeacherMode";
 import TimeControls, { useStepKeys } from "../shared/TimeControls";
 import { stepTime } from "../shared/timeSteps";
+import { keep } from "../shared/useKept";
+import { useTouchDrag } from "../shared/useTouchDrag";
+import { usePhone } from "../shared/usePhone";
 import {
   DROP_GRAPH_H,
   DROP_GRAPH_W,
@@ -35,20 +40,36 @@ import {
   overSwitch,
   pushPositionFor,
   volts,
+  SMALL_DROP_GRAPH_H,
+  SMALL_DROP_H,
+  SMALL_GRAPH_W,
+  SMALL_PUSH_H,
+  SMALL_PUSH_W,
+  SMALL_RESULTS_H,
+  SMALL_RING_H,
+  SMALL_RING_TRACES,
+  SMALL_RING_TRACE_H,
+  SMALL_RING_W,
+  SMALL_TRACE_H,
 } from "./drawing";
 import {
   DROP_TURNS,
   DropRun,
   MAGNETS,
+  MOVE_TIME,
   Move,
-  PUSH_COILS,
   PUSH_FAR,
+  PUSH_RANGES,
+  PUSH_TURNS,
   RING,
+  SHOWN_EMF,
   Speed,
   acCurrent,
   acCurrentRate,
+  chargeRate,
   dcCurrent,
   dcCurrentRate,
+  dropGraphText,
   dropRun,
   dropZ,
   emfAt,
@@ -58,19 +79,31 @@ import {
   magnetById,
   moveDuration,
   movePosition,
+  pushCoil,
+  restingPlace,
+  ringExplanation,
   secondaryEmf,
   trialSetup,
   trialTable,
 } from "./induction";
 import { Observation, TRIALS_PER_COIL, Tab, useInduction } from "./inductionStore";
+import PositionSlider, { positionText } from "./PositionSlider";
+import SnapSlider from "./SnapSlider";
 import { useToolActive } from "../shared/toolActive";
 import { SPACE_RUNS } from "../shared/spaceRuns";
 import "../shared/sim-controls.css";
 import "./induction.css";
 
 const PRINT_MM_PER_UNIT = 0.15;
-/** The galvanometers' full scale: 150 mV for the magnet and coil, 3 V on the ring. */
-const PUSH_FULL = 0.15;
+/** The magnet's kinematics and emf are worked in steps of at most this long, s, so a fast push's peak is not missed on a slow frame. */
+const PUSH_STEP = 0.002;
+/** The half-width, s, of the central difference that gives a scripted move's speed. */
+const SLOPE_STEP = 1e-6;
+/** The fastest a slider can carry the magnet, m·s⁻¹: a fast push peaks at about 1,2. */
+const SLIDER_SPEED = 1.5;
+/** How many points the emf graph keeps (one per step while moving). */
+const PUSH_TRACE_MAX = 4000;
+/** The galvanometer on the ring: 3 V full scale. (The magnet's range is the store's, PUSH_RANGES.) */
 const RING_FULL = 3;
 /** Below this the needle doesn't visibly move. */
 const PUSH_NONE = 0.002;
@@ -100,8 +133,11 @@ interface Episode {
 export default function InductionView() {
   const { showToast } = useAppPick("showToast");
   const s = useInduction();
-  const { tab, params: p, question: q } = s;
+  const { tab, params: p, question: q, pushLog, ringLog, trials } = s;
+  useEffect(() => keep("induction", "results", { pushLog, ringLog, trials }), [pushLog, ringLog, trials]);
   const [classView, setClassView] = useState(false);
+  /** Teacher mode, the drop: beside the stand, this drop's emf or the results so far. */
+  const [dropGraph, setDropGraph] = useState<"drop" | "results">("drop");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -110,17 +146,30 @@ export default function InductionView() {
   const resultsRef = useRef<HTMLCanvasElement | null>(null);
   const classViewRef = useRef(classView);
   classViewRef.current = classView;
-  const dirty = useRef(true);
-  dirty.current = true;
+  // On a phone the pictures are drawn in smaller scenes. By the window, not the box: a box is narrow on a laptop too
+  // (the drop's stand, and teacher mode).
+  const phone = usePhone();
+  const phoneRef = useRef(phone);
+  phoneRef.current = phone;
+  const redraw = useRedraw(pictureRef, graphRef, resultsRef);
 
   // ---------- EM-04's moving magnet ----------
   const push = useRef({ x: -PUSH_FAR, v: 0, emf: 0, needle: 0, clock: 0 });
   const script = useRef<{ move: Move; speed: Speed; t: number; from: number } | null>(null);
-  const drag = useRef<{ target: number; last: number } | null>(null);
+  /** A hand movement: a finger drag, or the position slider (slider: true, and arrived once it is at its target). */
+  const drag = useRef<{ target: number; last: number; slider?: boolean; arrived?: boolean } | null>(null);
   const pushTrace = useRef<Array<[number, number]>>([]);
   const pushEpisode = useRef<Episode | null>(null);
+  /** The charges' phase, in turns of the loop: it goes up the front of the coil as it grows. */
+  const charge = useRef(0);
+  /** The last push or pull made by hand, for the teacher line; null after a scripted move. */
+  const handMove = useRef<Observation | null>(null);
+  const posInput = useRef<HTMLInputElement | null>(null);
+  const posValue = useRef<HTMLSpanElement | null>(null);
   const [, setPushTick] = useState(0);
   const readoutClock = useRef(0);
+  /** Whether the readouts were refreshing last time, so they settle to zero once a movement ends. */
+  const readoutLive = useRef(false);
 
   // ---------- EM-05's drop ----------
   // done: it has reached the end (so its peaks are known), even if stepped back since; paused: not falling.
@@ -136,20 +185,15 @@ export default function InductionView() {
   const ringEpisode = useRef<Episode | null>(null);
   const [closed, setClosed] = useState(false);
 
-  useEffect(() => {
-    const onResize = () => (dirty.current = true);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-
-  const pushCoil = () => PUSH_COILS.find((c) => c.turns === useInduction.getState().params.pushTurns) ?? PUSH_COILS[0];
+  /** The coil as chosen on the slider now. */
+  const currentCoil = () => pushCoil(useInduction.getState().params.pushTurns);
   /** The magnet's moment along +x (towards the coil): positive with its N-pole facing the coil. */
   const pushMoment = () => {
     const st = useInduction.getState().params;
     return (st.pole === "N" ? 1 : -1) * magnetById(st.pushMagnet).moment;
   };
 
-  const look = (): Look => ({ screen: true, question: useInduction.getState().question });
+  const look = (): Look => ({ screen: true, question: useInduction.getState().question, small: phoneRef.current });
 
   const dropSpan = () => {
     const st = useInduction.getState().params;
@@ -167,32 +211,40 @@ export default function InductionView() {
     const st = useInduction.getState();
     const fit = classViewRef.current;
     const lk = look();
+    const small = lk.small;
+    /** A canvas sized for its scene: the phone's, or the usual one. */
+    const sized = (canvas: HTMLCanvasElement | null, w: number, h: number, smallW: number, smallH: number) => canvas && sizeCanvas(canvas, small ? smallW : w, small ? smallH : h, fit);
     if (st.tab === "push") {
-      const pic = pictureRef.current && sizeCanvas(pictureRef.current, PUSH_W, PUSH_H, fit);
+      const pic = sized(pictureRef.current, PUSH_W, PUSH_H, SMALL_PUSH_W, SMALL_PUSH_H);
       const P = push.current;
+      const range = st.params.pushRange;
       if (pic)
-        drawPush(pic, { x: P.x, v: P.v, pole: st.params.pole, strong: st.params.pushMagnet === "strong", turns: st.params.pushTurns, emf: P.emf, fullScale: PUSH_FULL, needle: P.needle }, lk);
-      const gr = graphRef.current && sizeCanvas(graphRef.current, TRACE_W, TRACE_H, fit);
-      if (gr) drawLiveTrace(gr, pushTrace.current, P.clock, PUSH_FULL, lk, { unit: "mV" });
+        drawPush(
+          pic,
+          { x: P.x, v: P.v, pole: st.params.pole, strength: st.params.pushMagnet, turns: st.params.pushTurns, emf: P.emf, fullScale: range, needle: P.needle, charge: charge.current },
+          lk,
+        );
+      const gr = sized(graphRef.current, TRACE_W, TRACE_H, SMALL_GRAPH_W, SMALL_TRACE_H);
+      if (gr) drawLiveTrace(gr, pushTrace.current, P.clock, range, lk, { unit: "mV" });
     } else if (st.tab === "drop") {
       const d = drop.current;
       const setupNow = { height: st.params.height };
       const z = d ? dropZ({ height: d.height }, Math.min(d.t, d.run.end)) : dropZ(setupNow, 0);
       const emf = d ? (d.run.samples[Math.min(d.run.samples.length - 1, Math.round(Math.min(d.t, d.run.end) * 1000))]?.emf ?? 0) : 0;
-      const pic = pictureRef.current && sizeCanvas(pictureRef.current, DROP_W, DROP_H, fit);
+      const pic = sized(pictureRef.current, DROP_W, DROP_H, DROP_W, SMALL_DROP_H);
       if (pic) drawDrop(pic, { turns: st.params.dropTurns, height: d ? d.height : st.params.height, z, emf }, lk);
-      const gr = graphRef.current && sizeCanvas(graphRef.current, DROP_GRAPH_W, DROP_GRAPH_H, fit);
+      const gr = sized(graphRef.current, DROP_GRAPH_W, DROP_GRAPH_H, SMALL_GRAPH_W, SMALL_DROP_GRAPH_H);
       if (gr) drawDropGraph(gr, d?.run ?? null, d ? d.t : 0, previousDrop.current, lk, dropSpan());
-      const res = resultsRef.current && sizeCanvas(resultsRef.current, RESULTS_W, RESULTS_H, false);
+      const res = sized(resultsRef.current, RESULTS_W, RESULTS_H, SMALL_GRAPH_W, SMALL_RESULTS_H);
       if (res) drawResults(res, st.trials, lk);
     } else {
       const R = ring.current;
-      const pic = pictureRef.current && sizeCanvas(pictureRef.current, RING_W, RING_H, fit);
+      const pic = sized(pictureRef.current, RING_W, RING_H, SMALL_RING_W, SMALL_RING_H);
       if (pic) drawRing(pic, { supply: st.params.supply, closed: R.closed, current: R.current, maxCurrent: RING.current, emf: R.emf, fullScale: RING_FULL, needle: R.needle }, lk);
-      const gr = graphRef.current && sizeCanvas(graphRef.current, TRACE_W, TRACE_H * 2 - 40, fit);
+      const gr = sized(graphRef.current, TRACE_W, TRACE_H * 2 - 40, SMALL_GRAPH_W, SMALL_RING_TRACE_H);
       if (gr) {
-        drawLiveTrace(gr, ringTrace.current.map(([t, i]) => [t, i]), R.clock, RING.current * 1.25, lk, { unit: "V", label: "I in the primary (A)", top: 30, height: 170, colour: "#6a1b9a" });
-        drawLiveTrace(gr, ringTrace.current.map(([t, , e]) => [t, e]), R.clock, RING_FULL, lk, { unit: "V", label: "emf in the secondary (V)", top: 270, height: 170 });
+        drawLiveTrace(gr, ringTrace.current.map(([t, i]) => [t, i]), R.clock, RING.current * 1.25, lk, { unit: "V", label: "I in the primary (A)", top: small ? SMALL_RING_TRACES.tops[0] : 30, height: small ? SMALL_RING_TRACES.height : 170, colour: "#6a1b9a" });
+        drawLiveTrace(gr, ringTrace.current.map(([t, , e]) => [t, e]), R.clock, RING_FULL, lk, { unit: "V", label: "emf in the secondary (V)", top: small ? SMALL_RING_TRACES.tops[1] : 270, height: small ? SMALL_RING_TRACES.height : 170 });
       }
     }
   };
@@ -211,41 +263,82 @@ export default function InductionView() {
       const st = useInduction.getState();
       if (st.tab === "push") {
         const P = push.current;
-        P.clock += dt;
-        let x = P.x;
-        if (script.current) {
-          const sc = script.current;
-          sc.t += dt;
-          x = movePosition(sc.move, sc.speed, sc.t, sc.from);
-        } else if (drag.current) {
-          // The magnet follows the finger, a little behind, as a hand does.
-          x = P.x + (drag.current.target - P.x) * Math.min(1, dt * 18);
-        }
-        x = Math.max(-PUSH_FAR, Math.min(0, x));
-        const vRaw = dt > 0 ? (x - P.x) / dt : 0;
-        P.v = drag.current ? P.v + (vRaw - P.v) * Math.min(1, dt * 20) : vRaw;
-        P.emf = emfAt(x, P.v, pushMoment(), pushCoil());
-        P.x = x;
-        P.needle += (P.emf / PUSH_FULL - P.needle) * Math.min(1, dt * 14);
-        pushTrace.current.push([P.clock, P.emf]);
-        if (pushTrace.current.length > 2000) pushTrace.current.splice(0, pushTrace.current.length - 2000);
-        const ep = pushEpisode.current;
-        if (ep) {
-          if (Math.abs(P.emf) > Math.abs(ep.peak)) ep.peak = P.emf;
-          ep.left -= dt;
-          if (ep.left <= 0) {
-            st.logPush({ action: ep.action, peak: ep.peak });
-            pushEpisode.current = null;
+        const range = st.params.pushRange;
+        // A slider drag that reached its target last frame lets go now, so its speed and emf fall to zero on this frame.
+        if (drag.current?.arrived) drag.current = null;
+        // While the magnet moves, the frame is split into short steps so a fast push's emf peak is not missed.
+        const moving = script.current !== null || drag.current !== null;
+        const steps = moving ? Math.max(1, Math.ceil(dt / PUSH_STEP)) : 1;
+        const h = dt / steps;
+        for (let k = 0; k < steps; k++) {
+          P.clock += h;
+          let x = P.x;
+          // A scripted move's speed is the slope of its position (a central difference), not the last step's
+          // average, which is biased high while the magnet is still speeding up.
+          let scripted: number | null = null;
+          if (script.current) {
+            const sc = script.current;
+            sc.t += h;
+            x = movePosition(sc.move, sc.speed, sc.t, sc.from);
+            scripted = (movePosition(sc.move, sc.speed, sc.t + SLOPE_STEP, sc.from) - movePosition(sc.move, sc.speed, sc.t - SLOPE_STEP, sc.from)) / (2 * SLOPE_STEP);
+          } else if (drag.current) {
+            const d = drag.current;
+            if (!d.arrived) {
+              // The magnet follows the finger, a little behind, as a hand does; a slider is limited to a hand's speed.
+              let step = (d.target - P.x) * Math.min(1, h * 18);
+              if (d.slider) step = Math.max(-SLIDER_SPEED * h, Math.min(SLIDER_SPEED * h, step));
+              x = P.x + step;
+              if (d.slider && Math.abs(d.target - x) < 0.0002) {
+                x = d.target;
+                d.arrived = true;
+                setPushTick((n) => n + 1);
+              }
+            }
+          }
+          x = Math.max(-PUSH_FAR, Math.min(0, x));
+          const held = drag.current?.arrived === true;
+          const vRaw = h > 0 ? (x - P.x) / h : 0;
+          P.v = scripted ?? (held ? 0 : drag.current ? P.v + (vRaw - P.v) * Math.min(1, h * 20) : vRaw);
+          P.emf = emfAt(x, P.v, pushMoment(), currentCoil());
+          P.x = x;
+          P.needle += (P.emf / range - P.needle) * Math.min(1, h * 14);
+          // The charges go round at a rate set by the current: none while the current is too small to show.
+          charge.current = (((charge.current + chargeRate(P.emf) * h) % 1) + 1) % 1;
+          // A hand movement that induces something is what the teacher line explains.
+          if (drag.current && Math.abs(P.emf) >= SHOWN_EMF) {
+            handMove.current = { action: `${st.params.pole}-pole ${P.v > 0 ? "pushed into" : "pulled out of"} the coil`, peak: P.emf };
+          }
+          pushTrace.current.push([P.clock, P.emf]);
+          if (pushTrace.current.length > PUSH_TRACE_MAX) pushTrace.current.splice(0, pushTrace.current.length - PUSH_TRACE_MAX);
+          const ep = pushEpisode.current;
+          if (ep) {
+            if (Math.abs(P.emf) > Math.abs(ep.peak)) ep.peak = P.emf;
+            ep.left -= h;
+            if (ep.left <= 0) {
+              st.logPush({ action: ep.action, peak: ep.peak, fullScale: range });
+              pushEpisode.current = null;
+            }
+          }
+          if (script.current && script.current.t >= moveDuration(script.current.move, script.current.speed)) {
+            script.current = null;
+            setPushTick((n) => n + 1);
           }
         }
-        // The readouts under the picture, ten times a second.
+        // Once a frame: the position slider and its words follow the magnet, but not while the slider itself is being dragged.
+        const x = P.x;
+        const input = posInput.current;
+        const cm = Math.abs(x) < 0.00005 ? "0.0" : (x * 100).toFixed(1);
+        if (input && !drag.current?.slider && input.value !== cm) input.value = cm;
+        const words = positionText(x * 100);
+        const span = posValue.current;
+        if (span && span.textContent !== words) span.textContent = words;
+        if (input && input.getAttribute("aria-valuetext") !== words) input.setAttribute("aria-valuetext", words);
+        // The readouts under the picture, ten times a second while the magnet moves, and once more when it stops, so they read zero.
+        const movingNow = script.current !== null || drag.current !== null || Math.abs(P.v) > 0;
         readoutClock.current += dt;
-        if (readoutClock.current > 0.1 && (script.current || drag.current || Math.abs(P.v) > 0)) {
+        if (readoutClock.current > 0.1 && (movingNow || readoutLive.current)) {
           readoutClock.current = 0;
-          setPushTick((n) => n + 1);
-        }
-        if (script.current && script.current.t >= moveDuration(script.current.move, script.current.speed)) {
-          script.current = null;
+          readoutLive.current = movingNow;
           setPushTick((n) => n + 1);
         }
       } else if (st.tab === "drop") {
@@ -275,6 +368,12 @@ export default function InductionView() {
         }
         R.emf = secondaryEmf(rate);
         R.needle += (R.emf / RING_FULL - R.needle) * Math.min(1, dt * 14);
+        // The readouts, ten times a second.
+        readoutClock.current += dt;
+        if (readoutClock.current > 0.1) {
+          readoutClock.current = 0;
+          setPushTick((n) => n + 1);
+        }
         ringTrace.current.push([R.clock, R.current, R.emf]);
         if (ringTrace.current.length > 2000) ringTrace.current.splice(0, ringTrace.current.length - 2000);
         const ep = ringEpisode.current;
@@ -287,7 +386,9 @@ export default function InductionView() {
           }
         }
       }
-      draw();
+      // The other two tabs' graphs run on with the clock, also while nothing else moves.
+      if (st.tab !== "drop" || (drop.current && !drop.current.paused)) redraw.mark();
+      if (redraw.due()) draw();
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
@@ -300,44 +401,84 @@ export default function InductionView() {
   const pushOut = push.current.x < -PUSH_FAR + 0.01;
   const moving = script.current !== null;
 
+  /**
+   * Ends a scripted push or pull where the magnet is, and logs it: ", stopped
+   * part-way" if it had not finished. Shared by Stop the magnet and by grabbing
+   * the position slider.
+   */
+  const endScript = () => {
+    const sc = script.current;
+    if (!sc) return;
+    const ep = pushEpisode.current;
+    const finished = sc.t >= MOVE_TIME[sc.speed];
+    if (ep) useInduction.getState().logPush({ action: ep.action + (finished ? "" : ", stopped part-way"), peak: ep.peak, fullScale: useInduction.getState().params.pushRange });
+    pushEpisode.current = null;
+    script.current = null;
+  };
+
   const startMove = (move: Move) => {
     const P = push.current;
     if (script.current) return;
     const st = useInduction.getState().params;
-    const extra = [st.pushMagnet === "strong" ? "the stronger magnet" : "", st.pushTurns === 300 ? "the coil with more turns" : ""].filter(Boolean).join(", ");
-    const pole = `${st.pole}-pole`;
-    const action =
-      move === "hold"
-        ? P.x > -0.05
-          ? "Magnet still inside the coil"
-          : "Magnet and coil apart and still"
-        : `${pole} ${move === "push" ? "pushed into" : "pulled out of"} the coil${st.speed === "fast" ? ", fast" : ""}${extra ? ` (${extra})` : ""}`;
+    // Say the magnet's strength when it isn't the medium one, and always the turns.
+    const details = [st.pushMagnet === "weak" ? "weak magnet" : st.pushMagnet === "strong" ? "strong magnet" : "", `${formatNumber(st.pushTurns, 0)} turns`]
+      .filter(Boolean)
+      .join(", ");
+    const action = `${st.pole}-pole ${move === "push" ? "pushed into" : "pulled out of"} the coil${st.speed === "fast" ? ", fast" : ""} (${details})`;
+    // A scripted move takes over from any hand movement still settling, such as the slider's.
+    drag.current = null;
     script.current = { move, speed: st.speed, t: 0, from: P.x };
     pushEpisode.current = { action, left: moveDuration(move, st.speed), peak: 0 };
+    handMove.current = null;
+    setPushTick((n) => n + 1);
+  };
+
+  /** Stop the magnet where it is: its emf goes to zero at once, the move is logged as far as it got, then the stop. */
+  const stopMagnet = () => {
+    if (!script.current) return;
+    const P = push.current;
+    endScript();
+    const st = useInduction.getState();
+    st.logPush({ action: `Magnet held still, ${restingPlace(P.x)}`, peak: 0, fullScale: st.params.pushRange });
+    handMove.current = null;
+    P.v = 0;
+    P.emf = 0;
+    setPushTick((n) => n + 1);
+  };
+
+  /** The position slider: grabbing it during a scripted move takes over; the magnet then goes to the slider's place, as a hand would. */
+  const onPositionGo = (metres: number) => {
+    endScript();
+    // Clamped here too: a target past the end would never be reached, and the slider drag would never end.
+    drag.current = { target: Math.max(-PUSH_FAR, Math.min(0, metres)), last: 0, slider: true };
     setPushTick((n) => n + 1);
   };
 
   const onPushDown = (ev: ReactPointerEvent<HTMLCanvasElement>) => {
     if (script.current) return;
     const rect = ev.currentTarget.getBoundingClientRect();
-    const sx = ((ev.clientX - rect.left) / rect.width) * PUSH_W;
-    const sy = ((ev.clientY - rect.top) / rect.height) * PUSH_H;
-    if (!overPushMagnet(sx, sy, push.current.x)) return;
+    const sx = ((ev.clientX - rect.left) / rect.width) * (phone ? SMALL_PUSH_W : PUSH_W);
+    const sy = ((ev.clientY - rect.top) / rect.height) * (phone ? SMALL_PUSH_H : PUSH_H);
+    if (!overPushMagnet(sx, sy, push.current.x, phone)) return;
     ev.currentTarget.setPointerCapture(ev.pointerId);
+    // A finger on the magnet replaces a slider drag.
     drag.current = { target: push.current.x, last: sx };
   };
   const onPushMove = (ev: ReactPointerEvent<HTMLCanvasElement>) => {
     const d = drag.current;
-    if (!d) return;
+    if (!d || d.slider) return;
     const rect = ev.currentTarget.getBoundingClientRect();
-    const sx = ((ev.clientX - rect.left) / rect.width) * PUSH_W;
-    d.target = Math.max(-PUSH_FAR, Math.min(0, d.target + pushPositionFor(sx) - pushPositionFor(d.last)));
+    const sx = ((ev.clientX - rect.left) / rect.width) * (phone ? SMALL_PUSH_W : PUSH_W);
+    d.target = Math.max(-PUSH_FAR, Math.min(0, d.target + pushPositionFor(sx, phone) - pushPositionFor(d.last, phone)));
     d.last = sx;
   };
   const onPushUp = () => {
+    // A slider drag carries on when the pointer leaves the picture; only a finger lets go here.
+    if (drag.current?.slider) return;
     drag.current = null;
     setPushTick((n) => n + 1);
   };
+  useTouchDrag(pictureRef, () => tab === "push" && drag.current !== null && !drag.current.slider, onPushUp, classView);
 
   // ---------- EM-05's actions ----------
 
@@ -420,7 +561,10 @@ export default function InductionView() {
     if (ringEpisode.current) {
       useInduction.getState().logRing({ action: ringEpisode.current.action, peak: ringEpisode.current.peak });
     }
-    ringEpisode.current = { action: R.closed ? "Switch closed" : "Switch opened", left: 0.8, peak: 0 };
+    // The emf is greatest just as the switch moves, before the next picture: taken here, the peak doesn't depend on the computer's speed.
+    R.emf = secondaryEmf(dcCurrentRate(R.closed, 0, R.from));
+    ringTrace.current.push([R.clock, R.current, R.emf]);
+    ringEpisode.current = { action: R.closed ? "Switch closed" : "Switch opened", left: 0.8, peak: R.emf };
   };
   const holdClosed = () => {
     if (!ring.current.closed || ringEpisode.current) return;
@@ -437,11 +581,11 @@ export default function InductionView() {
     setClosed(false);
     ringEpisode.current = supply === "ac" ? { action: "First coil connected to an AC supply instead", left: 2.5, peak: 0 } : null;
   };
-  const onRingDown = (ev: ReactPointerEvent<HTMLCanvasElement>) => {
+  const onRingClick = (ev: ReactMouseEvent<HTMLCanvasElement>) => {
     const rect = ev.currentTarget.getBoundingClientRect();
-    const sx = ((ev.clientX - rect.left) / rect.width) * RING_W;
-    const sy = ((ev.clientY - rect.top) / rect.height) * RING_H;
-    if (overSwitch(sx, sy)) toggleSwitch();
+    const sx = ((ev.clientX - rect.left) / rect.width) * (phone ? SMALL_RING_W : RING_W);
+    const sy = ((ev.clientY - rect.top) / rect.height) * (phone ? SMALL_RING_H : RING_H);
+    if (overSwitch(sx, sy, phone)) toggleSwitch();
   };
 
   // ---------- class view, saving ----------
@@ -454,14 +598,6 @@ export default function InductionView() {
     setClassView(false);
     void restoreWindow();
   }, []);
-  useEffect(() => {
-    if (!classView) return;
-    const onKey = (k: KeyboardEvent) => {
-      if (k.key === "Escape") closeClassView();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [classView, closeClassView]);
   useEffect(() => () => void (classViewRef.current && restoreWindow()), []);
 
   const save = async (what: "picture" | "graph" | "results") => {
@@ -474,12 +610,17 @@ export default function InductionView() {
       let canvas: HTMLCanvasElement;
       if (st.tab === "push") {
         const P = push.current;
+        const range = st.params.pushRange;
         const [W, H] = what === "picture" ? [PUSH_W, PUSH_H] : [TRACE_W, TRACE_H];
         const out = printCanvas(W, H, mm(PRINT_MM_PER_UNIT));
         canvas = out.canvas;
         if (what === "picture")
-          drawPush(out.ctx, { x: P.x, v: P.v, pole: st.params.pole, strong: st.params.pushMagnet === "strong", turns: st.params.pushTurns, emf: P.emf, fullScale: PUSH_FULL, needle: P.needle }, lk);
-        else drawLiveTrace(out.ctx, pushTrace.current, P.clock, PUSH_FULL, lk, { unit: "mV" });
+          drawPush(
+            out.ctx,
+            { x: P.x, v: P.v, pole: st.params.pole, strength: st.params.pushMagnet, turns: st.params.pushTurns, emf: P.emf, fullScale: range, needle: P.needle, charge: charge.current },
+            lk,
+          );
+        else drawLiveTrace(out.ctx, pushTrace.current, P.clock, range, lk, { unit: "mV" });
         name = what === "picture" ? "magnet_and_coil.png" : "induced_emf_graph.png";
       } else if (st.tab === "drop") {
         const d = drop.current;
@@ -545,7 +686,7 @@ export default function InductionView() {
       {tabs}
       <div className="row sim-row">
         {questionButton}
-        <button onClick={openClassView} title="Fill the screen so the class can see it">
+        <button onClick={openClassView} title="Teacher mode: the practical and its graph big, with the readouts and controls beside them">
           <Icon name="co_present" size={20} /> Show to class
         </button>
       </div>
@@ -566,62 +707,97 @@ export default function InductionView() {
     </div>
   );
 
+  // One definition of the push buttons, for the panel and the teacher bar.
   const pushButtons = (
-    <div className="row sim-row">
+    <>
       <button className="primary" disabled={moving || pushIn} onClick={() => startMove("push")}>
         Push it in
       </button>
       <button className="primary" disabled={moving || pushOut} onClick={() => startMove("pull")}>
         Pull it out
       </button>
-      <button disabled={moving} onClick={() => startMove("hold")}>
-        Hold it still
+      <button
+        disabled={!moving}
+        onClick={stopMagnet}
+        title="Stop the magnet where it is: the emf drops to zero at once, and the move is logged as stopped part-way. Only while a push or pull is running."
+      >
+        <Icon name="pause" size={20} /> Stop the magnet
       </button>
+    </>
+  );
+
+  const strengthStops = [
+    { value: "weak", label: "Weak" },
+    { value: "standard", label: "Medium" },
+    { value: "strong", label: "Strong" },
+  ];
+  const turnStops = PUSH_TURNS.map((n) => ({ value: n, label: formatNumber(n, 0) }));
+  const polePicker = (
+    <Segmented<"N" | "S">
+      small
+      label="Pole facing the coil"
+      options={[
+        { value: "N", label: "N-pole facing the coil" },
+        { value: "S", label: "S-pole facing" },
+      ]}
+      value={p.pole}
+      onChange={(v) => s.setParams({ pole: v })}
+    />
+  );
+  /**
+   * The pole, the magnet's strength, the coil's turns and the galvanometer's range: the same in both views,
+   * in one column with the same gap between every control.
+   */
+  const pushSettings = (
+    <div className="em-push-settings">
+      <div className="sim-seg">{polePicker}</div>
+      <SnapSlider label="Magnet strength" stops={strengthStops} value={p.pushMagnet} affects={["linkage", "emf"]} onChange={(v) => s.setParams({ pushMagnet: v })} />
+      <SnapSlider label="Turns on the coil" stops={turnStops} value={p.pushTurns} affects={["linkage", "emf"]} onChange={(v) => s.setParams({ pushTurns: v })} />
+      <div className="em-range">
+        <div className="em-snap-head">
+          <span className="em-snap-label">Galvanometer range</span>
+        </div>
+        <Segmented<number>
+          small
+          label="Galvanometer range"
+          options={PUSH_RANGES.map((v) => ({ value: v, label: `${formatNumber(v * 1000, 0)} mV` }))}
+          value={p.pushRange}
+          onChange={(v) => s.setParams({ pushRange: v })}
+        />
+      </div>
     </div>
   );
 
+  /** The position slider under the picture: it follows the magnet, and moves it by its own drag. */
+  const positionSlider = <PositionSlider onGo={onPositionGo} inputRef={posInput} valueRef={posValue} />;
+
+  const speedPicker = (
+    <Segmented<Speed>
+      small
+      label="How fast"
+      options={[
+        { value: "slow", label: "Slowly" },
+        { value: "fast", label: "Fast" },
+      ]}
+      value={p.speed}
+      onChange={(v) => s.setParams({ speed: v })}
+    />
+  );
   const pushControls = (
     <>
       {topPanel}
       <div className="panel">
         <h3>Move the magnet</h3>
-        <p className="muted sim-note">Drag the magnet in and out of the coil, or let the buttons move it at a steady speed and log what the needle does.</p>
-        {pushButtons}
+        <p className="muted sim-note">Drag the magnet in and out of the coil, use the slider under the picture, or let the buttons move it the same way each time and log what the needle does.</p>
+        <div className="row sim-row">{pushButtons}</div>
         <div className="sim-seg" style={{ marginTop: 12 }}>
-          <Segmented<Speed>
-            small
-            label="How fast"
-            options={[
-              { value: "slow", label: "Slowly" },
-              { value: "fast", label: "Fast" },
-            ]}
-            value={p.speed}
-            onChange={(v) => s.setParams({ speed: v })}
-          />
+          {speedPicker}
         </div>
       </div>
       <div className="panel">
         <h3>The magnet and the coil</h3>
-        <div className="sim-seg">
-          <Segmented<"N" | "S">
-            small
-            label="Pole facing the coil"
-            options={[
-              { value: "N", label: "N-pole facing the coil" },
-              { value: "S", label: "S-pole facing" },
-            ]}
-            value={p.pole}
-            onChange={(v) => s.setParams({ pole: v })}
-          />
-        </div>
-        <label className="sim-check">
-          <input type="checkbox" checked={p.pushMagnet === "strong"} onChange={(e) => s.setParams({ pushMagnet: e.target.checked ? "strong" : "standard" })} />
-          The stronger magnet
-        </label>
-        <label className="sim-check">
-          <input type="checkbox" checked={p.pushTurns === 300} onChange={(e) => s.setParams({ pushTurns: e.target.checked ? 300 : 150 })} />
-          The coil with more turns (300 instead of 150)
-        </label>
+        {pushSettings}
+        <p className="muted sim-note">The 1 500 mV range is for big emfs. The ⊕ charges show the direction of conventional current, not to scale.</p>
         <p className="muted sim-note">Change one thing at a time, and compare with the same push at the same speed.</p>
       </div>
     </>
@@ -643,6 +819,41 @@ export default function InductionView() {
       </button>
     );
 
+  const recordButton = (
+    <button disabled={!drop.current?.done || drop.current.recorded || trialTable(s.trials).find((r) => r.turns === p.dropTurns)!.peaks.length >= TRIALS_PER_COIL} onClick={recordPeak}>
+      <Icon name="note_add" size={20} /> Record the first peak
+    </button>
+  );
+  const pickUpButton = (
+    <button disabled={dropState === "ready"} onClick={resetDrop}>
+      <Icon name="restart_alt" size={20} /> Pick it up
+    </button>
+  );
+  const slowCheck = (
+    <label className="sim-check">
+      <input type="checkbox" checked={p.slow} onChange={(e) => s.setParams({ slow: e.target.checked })} />
+      Slow motion (a tenth of real speed)
+    </label>
+  );
+  const turnsPicker = (
+    <Segmented<number>
+      small
+      label="Number of turns"
+      options={DROP_TURNS.map((n) => ({ value: n, label: `${n} turns` }))}
+      value={p.dropTurns}
+      onChange={(v) => s.setParams({ dropTurns: v })}
+    />
+  );
+  const magnetSelect = (
+    <select className="sim-select" aria-label="Magnet" value={p.dropMagnet} onChange={(e) => s.setParams({ dropMagnet: e.target.value })}>
+      {MAGNETS.map((m) => (
+        <option key={m.id} value={m.id}>
+          {m.name}
+        </option>
+      ))}
+    </select>
+  );
+
   const dropControls = (
     <>
       {topPanel}
@@ -650,37 +861,16 @@ export default function InductionView() {
         <h3>Drop the magnet</h3>
         <div className="row sim-row">
           {dropButton}
-          <button disabled={!drop.current?.done || drop.current.recorded || trialTable(s.trials).find((r) => r.turns === p.dropTurns)!.peaks.length >= TRIALS_PER_COIL} onClick={recordPeak}>
-            <Icon name="note_add" size={20} /> Record the first peak
-          </button>
-          <button disabled={dropState === "ready"} onClick={resetDrop}>
-            <Icon name="restart_alt" size={20} /> Pick it up
-          </button>
+          {recordButton}
+          {pickUpButton}
         </div>
-        <label className="sim-check">
-          <input type="checkbox" checked={p.slow} onChange={(e) => s.setParams({ slow: e.target.checked })} />
-          Slow motion (a tenth of real speed)
-        </label>
+        {slowCheck}
         <p className="muted sim-note">Each drop is a little different, as a hand never lets go at exactly the same place: that is why there are three trials.</p>
       </div>
       <div className="panel">
         <h3>The coil, the magnet, the height</h3>
-        <div className="sim-seg">
-          <Segmented<number>
-            small
-            label="Number of turns"
-            options={DROP_TURNS.map((n) => ({ value: n, label: `${n} turns` }))}
-            value={p.dropTurns}
-            onChange={(v) => s.setParams({ dropTurns: v })}
-          />
-        </div>
-        <select className="sim-select" aria-label="Magnet" value={p.dropMagnet} onChange={(e) => s.setParams({ dropMagnet: e.target.value })}>
-          {MAGNETS.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
+        <div className="sim-seg">{turnsPicker}</div>
+        {magnetSelect}
         <NumberField
           label="Drop height above the coil"
           unit="cm"
@@ -699,32 +889,37 @@ export default function InductionView() {
     </>
   );
 
+  const supplyPicker = (
+    <Segmented<"dc" | "ac">
+      small
+      label="Supply"
+      options={[
+        { value: "dc", label: "DC with a switch" },
+        { value: "ac", label: "AC" },
+      ]}
+      value={p.supply}
+      onChange={setSupply}
+    />
+  );
+  const switchButtons = (
+    <>
+      <button className="primary" onClick={toggleSwitch}>
+        {closed ? "Open the switch" : "Close the switch"}
+      </button>
+      <button disabled={!closed} onClick={holdClosed} title="Log what the galvanometer does while the switch stays closed">
+        Hold it closed
+      </button>
+    </>
+  );
+
   const ringControls = (
     <>
       {topPanel}
       <div className="panel">
         <h3>The primary coil's supply</h3>
-        <div className="sim-seg">
-          <Segmented<"dc" | "ac">
-            small
-            label="Supply"
-            options={[
-              { value: "dc", label: "DC with a switch" },
-              { value: "ac", label: "AC" },
-            ]}
-            value={p.supply}
-            onChange={setSupply}
-          />
-        </div>
+        <div className="sim-seg">{supplyPicker}</div>
         {p.supply === "dc" ? (
-          <div className="row sim-row">
-            <button className="primary" onClick={toggleSwitch}>
-              {closed ? "Open the switch" : "Close the switch"}
-            </button>
-            <button disabled={!closed} onClick={holdClosed} title="Log what the galvanometer does while the switch stays closed">
-              Hold it closed
-            </button>
-          </div>
+          <div className="row sim-row">{switchButtons}</div>
         ) : (
           <>
             <NumberField
@@ -764,7 +959,11 @@ export default function InductionView() {
               {log.map((o, i) => (
                 <tr key={i}>
                   <td>{o.action}</td>
-                  <td>{q ? "?" : deflectionText(o.peak, fullScale, none)}</td>
+                  <td>
+                    {q
+                      ? "?"
+                      : deflectionText(o.peak, o.fullScale ?? fullScale, none) + (o.fullScale === PUSH_RANGES[1] ? ` (${formatNumber(PUSH_RANGES[1] * 1000, 0)} mV range)` : "")}
+                  </td>
                   {!q && <td className="em-num">{Math.abs(o.peak) < none ? "—" : unit(o.peak)}</td>}
                 </tr>
               ))}
@@ -776,14 +975,14 @@ export default function InductionView() {
         </button>
       </>
     ) : (
-      <p className="muted sim-hidden">Each push, pull or hold is logged here, as in the practical book's table.</p>
+      <p className="muted sim-hidden">Each action is logged here, as in the practical book's table.</p>
     );
 
   const lastPush = s.pushLog[s.pushLog.length - 1];
   const pushExplain = (o: Observation | undefined): string | null => {
     if (!o) return null;
     if (Math.abs(o.peak) < PUSH_NONE)
-      return "No relative motion between the magnet and the coil, so the flux through the coil is not changing: no emf is induced and the needle stays at zero — even with the magnet inside the coil.";
+      return "The magnet is not moving relative to the coil, so the flux through the coil is not changing: no emf is induced and the needle stays at zero — even with the magnet inside the coil.";
     const inward = /pushed into/.test(o.action);
     const pole = /^S-pole/.test(o.action) ? "S" : "N";
     const other = pole === "N" ? "S" : "N";
@@ -795,7 +994,7 @@ export default function InductionView() {
   const pushNotes = (
     <>
       <h3>What the galvanometer did</h3>
-      {logTable(s.pushLog, PUSH_FULL, PUSH_NONE, mV, s.clearPushLog)}
+      {logTable(s.pushLog, PUSH_RANGES[0], PUSH_NONE, mV, s.clearPushLog)}
       {!q && lastPush && (
         <>
           <h3 style={{ marginTop: 14 }}>Why — {lastPush.action}</h3>
@@ -886,9 +1085,7 @@ export default function InductionView() {
             <dd>The magnet is still accelerating: it leaves the coil faster than it entered, so the flux changes faster and the emf is bigger.</dd>
             <dt>The graph</dt>
             <dd>
-              {gradient !== null && averages.length >= 2
-                ? `A straight line through the origin: the peak emf is directly proportional to N. Gradient ${formatFixed(gradient * 1000, 2)} × 10⁻³ V per turn.`
-                : "Plot the average peak emf against N: a straight line through the origin shows the peak emf is directly proportional to N."}
+              {dropGraphText(fair, gradient, averages.length)}
             </dd>
             <dt>Parts 2 and 3</dt>
             <dd>
@@ -908,15 +1105,7 @@ export default function InductionView() {
     </>
   );
 
-  const ringExplain = (o: Observation | undefined): string | null => {
-    if (!o) return null;
-    if (/closed$/.test(o.action))
-      return "Closing the switch: the current in the primary grows from zero, so the flux in the iron ring grows. The changing flux passes through the secondary, inducing an emf (Faraday's law): the needle kicks one way, then returns to zero.";
-    if (/held/.test(o.action)) return "With the switch held closed the primary's current is steady, so the flux in the ring is steady: no change of flux, no emf. The needle stays at zero.";
-    if (/opened/.test(o.action))
-      return "Opening the switch: the current — and the flux in the ring — collapses, so the flux through the secondary decreases. The needle kicks the other way, and harder, because the flux dies away faster than it grew.";
-    return "With AC the primary's current, and so the flux in the ring, changes all the time and keeps reversing: the emf in the secondary never stops, and the needle swings from side to side. That is why a transformer needs AC: steady DC makes no changing flux.";
-  };
+  const ringExplain = (o: Observation | undefined): string | null => (o ? ringExplanation(o.action) : null);
   const lastRing = s.ringLog[s.ringLog.length - 1];
 
   const ringNotes = (
@@ -944,6 +1133,7 @@ export default function InductionView() {
   // ---------- readouts ----------
 
   const P = push.current;
+  const R = ring.current;
   const hidden = "?";
   const pushReadouts = (
     <div className="sim-readouts">
@@ -953,7 +1143,7 @@ export default function InductionView() {
       </div>
       <div className="sim-readout">
         <span className="sim-readout-label">Flux linkage NΦ</span>
-        <span className="sim-readout-value">{q ? hidden : `${formatFixed(linkage(P.x, pushMoment(), pushCoil()) * 1000, 2)} mWb`}</span>
+        <span className="sim-readout-value">{q ? hidden : `${formatFixed(linkage(P.x, pushMoment(), currentCoil()) * 1000, 2)} mWb`}</span>
       </div>
       <div className="sim-readout">
         <span className="sim-readout-label">Induced emf</span>
@@ -983,70 +1173,198 @@ export default function InductionView() {
     </div>
   );
 
-  const board = (
-    <div className={`sim-board ${classView ? "class-view" : ""} em-board-${tab}`}>
-      <div className="sim-canvas-box">
-        <canvas
-          ref={pictureRef}
-          className="sim-canvas sim-picture"
-          role="img"
-          aria-label={tab === "push" ? "A bar magnet and a coil joined to a centre-zero galvanometer" : tab === "drop" ? "A magnet dropped through a coil on a stand" : "Two coils on an iron ring"}
-          onPointerDown={tab === "push" ? onPushDown : tab === "ring" ? onRingDown : undefined}
-          onPointerMove={tab === "push" ? onPushMove : undefined}
-          onPointerUp={tab === "push" ? onPushUp : undefined}
-          onPointerCancel={tab === "push" ? onPushUp : undefined}
-          style={{ cursor: tab === "drop" ? "default" : "pointer" }}
-        />
+  const ringReadouts = (
+    <div className="sim-readouts">
+      <div className="sim-readout">
+        <span className="sim-readout-label">Current in the primary</span>
+        <span className="sim-readout-value">{formatFixed(Math.abs(R.current) < 0.005 ? 0 : R.current, 2).replace(/^-/, "−")} A</span>
       </div>
-      <div className="sim-canvas-box">
-        <canvas ref={graphRef} className="sim-canvas" role="img" aria-label="The induced emf against time" />
+      <div className="sim-readout">
+        <span className="sim-readout-label">emf in the secondary</span>
+        <span className="sim-readout-value">{q ? hidden : volts(R.emf)}</span>
       </div>
-      {tab === "drop" && (
-        <TimeControls t={dropTime} end={d ? d.run.end : plannedEnd} step={p.step} onStep={stepDrop} onGo={goToDrop} onStepSize={(v) => s.setParams({ step: v })} />
-      )}
-      {tab === "push" && pushReadouts}
-      {tab === "drop" && dropReadouts}
-      {classView && (
-        <div className="sim-class-bar">
-          {tab === "push" && (
-            <>
-              <button className="primary" disabled={moving || pushIn} onClick={() => startMove("push")}>
-                Push it in
-              </button>
-              <button className="primary" disabled={moving || pushOut} onClick={() => startMove("pull")}>
-                Pull it out
-              </button>
-            </>
-          )}
-          {tab === "drop" && dropButton}
-          {tab === "ring" && p.supply === "dc" && (
-            <button className="primary" onClick={toggleSwitch}>
-              {closed ? "Open the switch" : "Close the switch"}
-            </button>
-          )}
-          {questionButton}
-          <button onClick={closeClassView} title="Back to the controls (Esc)" aria-label="Back to the controls">
-            <Icon name="close" size={20} /> Close
-          </button>
-        </div>
-      )}
     </div>
   );
 
+  const pictureCanvas = (
+    <canvas
+      ref={pictureRef}
+      className="sim-canvas sim-picture"
+      role="img"
+      aria-label={tab === "push" ? "A bar magnet and a coil joined to a centre-zero galvanometer" : tab === "drop" ? "A magnet dropped through a coil on a stand" : "Two coils on an iron ring"}
+      onPointerDown={tab === "push" ? onPushDown : undefined}
+      onPointerMove={tab === "push" ? onPushMove : undefined}
+      onPointerUp={tab === "push" ? onPushUp : undefined}
+      onPointerCancel={tab === "push" ? onPushUp : undefined}
+      onClick={tab === "ring" ? onRingClick : undefined}
+      style={{ cursor: tab === "drop" ? "default" : "pointer" }}
+    />
+  );
+  const graphCanvas = (
+    <canvas ref={graphRef} className="sim-canvas" role="img" aria-label={tab === "ring" ? "The current in the primary and the emf in the secondary against time" : "The induced emf against time"} />
+  );
+  const resultsCanvas = <canvas ref={resultsRef} className="sim-canvas" role="img" aria-label="Average peak emf against the number of turns" />;
+  const timeStrip = (
+    <TimeControls t={dropTime} end={d ? d.run.end : plannedEnd} step={p.step} onStep={stepDrop} onGo={goToDrop} onStepSize={(v) => s.setParams({ step: v })} />
+  );
+
+  if (classView) {
+    // The number, then its unit smaller.
+    const big = (text: string): ReactNode => {
+      const at = text.lastIndexOf(" ");
+      return at < 0 ? text : <>{text.slice(0, at)} <small>{text.slice(at + 1)}</small></>;
+    };
+    let readoutList: TeacherReadout[];
+    let line: string | null;
+    let bar: ReactNode;
+    let controls: ReactNode;
+    if (tab === "push") {
+      readoutList = [
+        { id: "speed", label: "Magnet's speed", value: <>{formatFixed(Math.abs(P.v), 2)} <small>m·s⁻¹</small></> },
+        { id: "linkage", label: "Flux linkage NΦ", value: q ? hidden : <>{formatFixed(linkage(P.x, pushMoment(), currentCoil()) * 1000, 2)} <small>mWb</small></> },
+        { id: "emf", label: "Induced emf", value: q ? hidden : big(mV(P.emf)) },
+      ];
+      // A scripted move that is running explains itself from its first frame (its real peak is still 0 then,
+      // so the peak is floored at PUSH_NONE to avoid the "not moving" text). Then a hand movement, then the last logged move.
+      const running: Observation | null =
+        script.current && pushEpisode.current
+          ? {
+              action: pushEpisode.current.action,
+              peak: Math.abs(pushEpisode.current.peak) < PUSH_NONE ? PUSH_NONE : pushEpisode.current.peak,
+            }
+          : null;
+      line = pushExplain(running ?? handMove.current ?? lastPush) ?? "Push the magnet in, pull it out, or slide it yourself, and watch the needle.";
+      bar = <>{pushButtons}</>;
+      controls = (
+        <>
+          <div className="em-tm-seg">{speedPicker}</div>
+          {pushSettings}
+        </>
+      );
+    } else if (tab === "drop") {
+      const mid = d ? (d.run.first.t + d.run.second.t) / 2 : 0;
+      readoutList = [
+        { id: "time", label: "Time", value: <>{formatFixed(dropTime, 3)} <small>s</small></> },
+        { id: "coil", label: "Coil", value: <>{formatNumber(p.dropTurns, 0)} <small>turns</small></> },
+        { id: "first", label: "First peak", value: q || !d?.done ? hidden : big(volts(Math.abs(d.run.first.emf))) },
+        { id: "second", label: "Second peak", value: q || !d?.done ? hidden : big(volts(Math.abs(d.run.second.emf))) },
+      ];
+      line = !d || d.t <= 0
+        ? "Ready: drop the magnet, N-pole down, and watch the emf as it falls through the coil."
+        : d.t >= d.run.end
+          ? `Two peaks of opposite sign: ${volts(Math.abs(d.run.first.emf))} as it enters, ${volts(Math.abs(d.run.second.emf))} as it leaves — larger, because it is moving faster.`
+          : d.t < mid
+            ? "Entering the coil: the flux through it increases, so an emf is induced (Faraday's law)."
+            : "Leaving the coil: the flux decreases, so the emf reverses — and the peak is larger, as the magnet is moving faster.";
+      bar = (
+        <>
+          {dropButton}
+          {recordButton}
+          {pickUpButton}
+        </>
+      );
+      controls = (
+        <>
+          <div className="em-tm-label">Beside the stand</div>
+          <div className="em-tm-seg">
+            <Segmented<"drop" | "results">
+              small
+              label="Beside the stand"
+              options={[
+                { value: "drop", label: "This drop's emf" },
+                { value: "results", label: "Peak emf against N" },
+              ]}
+              value={dropGraph}
+              onChange={setDropGraph}
+            />
+          </div>
+          <div className="em-tm-seg">{turnsPicker}</div>
+          {magnetSelect}
+          <TeacherSlider
+            label="Drop height above the coil"
+            unit="cm"
+            value={Math.round(p.height * 1000) / 10}
+            min={0}
+            max={30}
+            step={0.5}
+            decimals={1}
+            affects={[]}
+            onChange={(v) => s.setParams({ height: Math.round(v * 10) / 1000 })}
+          />
+          {slowCheck}
+        </>
+      );
+    } else {
+      readoutList = [
+        { id: "current", label: "Current in the primary", value: <>{formatFixed(Math.abs(R.current) < 0.005 ? 0 : R.current, 2).replace(/^-/, "−")} <small>A</small></> },
+        { id: "emf", label: "emf in the secondary", value: q ? hidden : big(volts(R.emf)) },
+      ];
+      line =
+        p.supply === "ac"
+          ? ringExplain({ action: "AC", peak: 0 })
+          : lastRing && !/AC supply/.test(lastRing.action)
+            ? ringExplain(lastRing)
+            : "Close the switch, and watch the galvanometer on the second coil.";
+      bar = p.supply === "dc" ? switchButtons : null;
+      controls = (
+        <>
+          <div className="em-tm-seg">{supplyPicker}</div>
+          {p.supply === "ac" && (
+            <TeacherSlider label="Frequency" unit="Hz" value={p.frequency} min={0.2} max={2} step={0.1} decimals={1} affects={["current", "emf"]} onChange={(v) => s.setParams({ frequency: Math.round(v * 10) / 10 })} />
+          )}
+        </>
+      );
+    }
+    return (
+      <TeacherMode
+        tool="faradays-law"
+        title="Faraday's Law"
+        picture={
+          <div className={`em-tm em-tm-${tab}`}>
+            <div className="em-tm-box em-tm-picture">{pictureCanvas}</div>
+            <div className={`em-tm-box em-tm-graph${tab === "drop" && dropGraph === "results" ? " em-tm-results" : ""}`}>{tab === "drop" && dropGraph === "results" ? resultsCanvas : graphCanvas}</div>
+          </div>
+        }
+        readouts={readoutList}
+        now={q ? null : line}
+        onClose={closeClassView}
+        under={tab === "drop" ? timeStrip : tab === "push" ? positionSlider : undefined}
+        bar={
+          <>
+            {bar}
+            {questionButton}
+          </>
+        }
+        controls={
+          <>
+            <div className="em-tm-seg">{tabs}</div>
+            {controls}
+          </>
+        }
+      />
+    );
+  }
+
   return (
-    <div className={`sim-tool induction ${classView ? "class-view" : ""}`}>
-      {!classView && <div className="sim-controls">{tab === "push" ? pushControls : tab === "drop" ? dropControls : ringControls}</div>}
+    <div className="sim-tool induction">
+      <div className="sim-controls">{tab === "push" ? pushControls : tab === "drop" ? dropControls : ringControls}</div>
       <div className="sim-main">
-        {board}
-        {!classView && tab === "drop" && (
+        <div className={`sim-board em-board-${tab}`}>
+          <div className="sim-canvas-box">{pictureCanvas}</div>
+          {tab === "push" && positionSlider}
+          {tab === "push" && pushReadouts}
+          {tab === "ring" && ringReadouts}
+          <div className="sim-canvas-box">{graphCanvas}</div>
+          {tab === "drop" && timeStrip}
+          {tab === "drop" && dropReadouts}
+        </div>
+        {tab === "drop" && (
           <div className="panel sim-notes">
             <h3>Average peak emf against N</h3>
-            <div className="sim-canvas-box">
-              <canvas ref={resultsRef} className="sim-canvas" role="img" aria-label="Average peak emf against the number of turns" />
-            </div>
+            <div className="sim-canvas-box">{resultsCanvas}</div>
           </div>
         )}
-        {!classView && <div className="panel sim-notes">{tab === "push" ? pushNotes : tab === "drop" ? dropNotes : ringNotes}</div>}
+        <div className="panel sim-notes">{tab === "push" ? pushNotes : tab === "drop" ? dropNotes : ringNotes}</div>
       </div>
     </div>
   );

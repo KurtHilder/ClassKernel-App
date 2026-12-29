@@ -13,6 +13,8 @@
 // strength is chosen so the 200-turn coil's first peak is about 0,3 V, as the
 // practical book's sample data has it.
 
+import { formatFixed } from "../numbers";
+
 export const MU0 = 4e-7 * Math.PI;
 export const G = 9.8;
 
@@ -72,11 +74,19 @@ export function magnetById(id: string): Magnet {
   return MAGNETS.find((m) => m.id === id) ?? MAGNETS[1];
 }
 
-/** EM-04's solenoids: 150 turns, and one with more turns, the same size. */
-export const PUSH_COILS: Coil[] = [
-  { turns: 150, radius: 0.025, length: 0.08 },
-  { turns: 300, radius: 0.025, length: 0.08 },
-];
+/** EM-04's coil turns to choose from, evenly spaced on the slider. */
+export const PUSH_TURNS = [100, 200, 300, 400, 500, 1000];
+/** EM-04's coil: the same size whatever its turns, so only N changes. */
+export const PUSH_COIL = { radius: 0.025, length: 0.08 };
+
+export function pushCoil(turns: number): Coil {
+  return { turns, ...PUSH_COIL };
+}
+
+/** The galvanometer's full-scale ranges for EM-04, V: switched by hand. */
+export const PUSH_RANGES = [0.15, 1.5];
+/** Below this emf, V, there are no induced poles, arrows or moving charges. */
+export const SHOWN_EMF = 0.003;
 
 /** EM-05's coils: 200, 400 and 800 turns, the same size, so only N changes. */
 export const DROP_TURNS = [200, 400, 800];
@@ -96,7 +106,7 @@ export const PUSH_FAR = 0.3;
 /** Pushed fully in: the magnet's centre at the coil's centre. */
 export const PUSH_IN = 0;
 
-export type Move = "push" | "pull" | "hold";
+export type Move = "push" | "pull";
 export type Speed = "slow" | "fast";
 
 /** How long a push or a pull takes, s. */
@@ -108,7 +118,6 @@ export const MOVE_TIME: Record<Speed, number> = { slow: 1.2, fast: 0.4 };
  * axis, negative to the left of the coil's centre where the magnet waits.
  */
 export function movePosition(move: Move, speed: Speed, t: number, from: number): number {
-  if (move === "hold") return from;
   const T = MOVE_TIME[speed];
   const k = Math.min(1, Math.max(0, t / T));
   const s = (1 - Math.cos(Math.PI * k)) / 2;
@@ -117,8 +126,61 @@ export function movePosition(move: Move, speed: Speed, t: number, from: number):
 }
 
 /** A scripted move lasts this long, s: the move, and half a second after it to see the needle settle. */
-export function moveDuration(move: Move, speed: Speed): number {
-  return (move === "hold" ? 1.2 : MOVE_TIME[speed]) + 0.5;
+export function moveDuration(_move: Move, speed: Speed): number {
+  return MOVE_TIME[speed] + 0.5;
+}
+
+/**
+ * Where a magnet at x rests, relative to EM-04's coil: wholly inside it, wholly
+ * outside it, or part-way in. The 1e-9 allows for rounding at the edges.
+ */
+export function restingPlace(x: number): "inside the coil" | "part-way into the coil" | "outside the coil" {
+  const half = PUSH_COIL.length / 2;
+  const magnetHalf = MAGNET_LENGTH / 2;
+  const tol = 1e-9;
+  if (Math.abs(x) + magnetHalf <= half + tol) return "inside the coil";
+  if (Math.abs(x) - magnetHalf >= half - tol) return "outside the coil";
+  return "part-way into the coil";
+}
+
+/**
+ * How the (+) charges move round the loops, turns per second, signed: positive
+ * is up the front of the coil. The current is proportional to the emf (a fixed
+ * resistance), but the speed follows its square root, so a small current still
+ * visibly moves; it is capped at 4 turns a second from 1.5 V up. Zero below
+ * SHOWN_EMF, where nothing is shown.
+ */
+export function chargeRate(emf: number): number {
+  if (Math.abs(emf) < SHOWN_EMF) return 0;
+  return -Math.sign(emf) * 4 * Math.sqrt(Math.min(Math.abs(emf), 1.5) / 1.5);
+}
+
+/** How many (+) charges go round the front of the coil, at each stop of PUSH_TURNS: 2 for 100 turns, rising to 7 for 1 000. */
+const CHARGE_STOPS: Array<[number, number]> = [
+  [100, 2],
+  [200, 3],
+  [300, 4],
+  [400, 5],
+  [500, 6],
+  [1000, 7],
+];
+
+/**
+ * How many (+) charges to show for a coil of N turns. Between two stops the
+ * count is rounded from a straight line; below 100 turns or above 1 000 it is
+ * held at 2 or 7, so the answer is always between 2 and 7.
+ */
+export function chargeCount(turns: number): number {
+  const first = CHARGE_STOPS[0];
+  const last = CHARGE_STOPS[CHARGE_STOPS.length - 1];
+  if (turns <= first[0]) return first[1];
+  if (turns >= last[0]) return last[1];
+  for (let i = 0; i < CHARGE_STOPS.length - 1; i++) {
+    const [t0, n0] = CHARGE_STOPS[i];
+    const [t1, n1] = CHARGE_STOPS[i + 1];
+    if (turns <= t1) return Math.round(n0 + ((turns - t0) / (t1 - t0)) * (n1 - n0));
+  }
+  return last[1];
 }
 
 /**
@@ -239,6 +301,14 @@ export function gradientThroughOrigin(points: Array<[number, number]>): number |
   return sxx > 0 ? points.reduce((s, [x, y]) => s + x * y, 0) / sxx : null;
 }
 
+/** What the graph of average peak emf against N shows, from the gradient and the number of coils plotted. */
+export function dropGraphText(fair: boolean, gradient: number | null, coils: number): string {
+  if (!fair) return "The trials weren't a fair test, so this graph shows nothing about N alone: use the same magnet and drop height.";
+  return gradient !== null && coils >= 2
+    ? `A straight line through the origin: the peak emf is directly proportional to N. Gradient ${formatFixed(gradient * 1000, 2)} × 10⁻³ V per turn.`
+    : "Plot the average peak emf against N: a straight line through the origin shows the peak emf is directly proportional to N.";
+}
+
 // ---------- EM-06: mutual induction on an iron ring ----------
 
 export type Supply = "dc" | "ac";
@@ -285,4 +355,14 @@ export function acCurrentRate(t: number, r: RingSetup = RING): number {
 /** The emf induced in the secondary, V: emf = −M ΔI/Δt (the changing flux in the ring, Faraday's law). */
 export function secondaryEmf(rate: number, r: RingSetup = RING): number {
   return -r.mutual * rate;
+}
+
+/** Why the galvanometer on the ring did what it did, for the action in the log. */
+export function ringExplanation(action: string): string {
+  if (action === "Switch closed")
+    return "Closing the switch: the current in the primary grows from zero, so the flux in the iron ring grows. The changing flux passes through the secondary, inducing an emf (Faraday's law): the needle kicks one way, then returns to zero.";
+  if (/held/.test(action)) return "With the switch held closed the primary's current is steady, so the flux in the ring is steady: no change of flux, no emf. The needle stays at zero.";
+  if (/opened/.test(action))
+    return "Opening the switch: the current — and the flux in the ring — collapses, so the flux through the secondary decreases. The needle kicks the other way, and harder, because the flux dies away faster than it grew.";
+  return "With AC the primary's current, and so the flux in the ring, changes all the time and keeps reversing: the emf in the secondary never stops, and the needle swings from side to side. That is why a transformer needs AC: steady DC makes no changing flux.";
 }

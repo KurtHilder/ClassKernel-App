@@ -3,8 +3,9 @@
 // display options (localStorage); nothing goes into the data folder.
 
 import { create } from "zustand";
+import { between, loadSaved, oneOf, remember } from "../../lib/saved";
 import { LabelStyle, Sample } from "./drawing";
-import { DEFAULT_PARAMS, Motion, SlopeParams, startMotion } from "./slope";
+import { DEFAULT_PARAMS, MAX_ANGLE, Motion, SlopeParams, startMotion } from "./slope";
 
 export type Speed = 0.25 | 0.5 | 1;
 
@@ -19,32 +20,35 @@ export interface SlopeOptions {
   angleValue: boolean;
   /** Hide the numbers and the memo for the class to work them out. */
   question: boolean;
+  /** What teacher mode's sheet shows beside the readouts: one of the diagrams, or the v–t graph. */
+  classGraph: ClassGraph;
 }
 
-const DEFAULT_OPTIONS: SlopeOptions = { labels: "symbols", sizes: true, forcesInPicture: false, velocity: true, angleValue: true, question: false };
+export type ClassGraph = "block" | "resolved" | "hanging" | "vt";
+const CLASS_GRAPHS: ClassGraph[] = ["block", "resolved", "hanging", "vt"];
+
+const DEFAULT_OPTIONS: SlopeOptions = { labels: "symbols", sizes: true, forcesInPicture: false, velocity: true, angleValue: true, question: false, classGraph: "block" };
 
 const PARAMS_KEY = "classkernel.slope.params";
 const OPTIONS_KEY = "classkernel.slope.options";
 
-function load<T extends object>(key: string, fallback: T): T {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? "{}") as Partial<T>;
-    const out = { ...fallback };
-    for (const k of Object.keys(fallback) as Array<keyof T>) {
-      if (typeof saved[k] === typeof fallback[k] && (typeof saved[k] !== "number" || Number.isFinite(saved[k]))) out[k] = saved[k] as T[keyof T];
-    }
-    return out;
-  } catch {
-    return { ...fallback };
-  }
-}
-
-function remember(key: string, value: object) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Not remembered on this computer; it still works until the app closes.
-  }
+/** The set-up remembered here, as far as the boxes in SlopeSimulator.tsx allow it. */
+function loadParams(): SlopeParams {
+  const p = loadSaved(PARAMS_KEY, DEFAULT_PARAMS, {
+    setup: oneOf(["block", "pulley"]),
+    mass: between(0.1, 100),
+    hangingMass: between(0.1, 100),
+    angle: between(0, MAX_ANGLE),
+    muS: between(0, 1.5),
+    muK: between(0, 1.5),
+    force: between(0, 1000),
+    forceDir: oneOf(["up", "down"]),
+    forceAngle: between(-90, 90),
+    length: between(1, 20),
+    start: between(0, 20),
+    v0: between(-20, 20),
+  });
+  return { ...p, muK: Math.min(p.muK, p.muS), start: Math.min(p.start, p.length) };
 }
 
 export interface SlopeState {
@@ -72,7 +76,7 @@ export interface SlopeState {
 const RESTART: Array<keyof SlopeParams> = ["setup", "start", "v0", "length"];
 
 export const useSlope = create<SlopeState>((set, get) => {
-  const params = load(PARAMS_KEY, DEFAULT_PARAMS);
+  const params = loadParams();
   const fresh = (p: SlopeParams) => {
     const motion = startMotion(p);
     return { motion, samples: [{ t: 0, v: motion.v }], running: false, tilting: false };
@@ -81,7 +85,7 @@ export const useSlope = create<SlopeState>((set, get) => {
     params,
     ...fresh(params),
     speed: 1,
-    options: load(OPTIONS_KEY, DEFAULT_OPTIONS),
+    options: loadSaved(OPTIONS_KEY, DEFAULT_OPTIONS, { labels: oneOf(["symbols", "words"]), classGraph: oneOf(CLASS_GRAPHS) }),
     exampleId: "",
 
     setParams: (patch) => {

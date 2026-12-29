@@ -1,9 +1,11 @@
 import { ReactElement, useEffect, useRef, useState } from "react";
+import { canFullscreen, toggleFullscreen } from "../../lib/fullscreen";
 import { elapsed, formatStopwatch, lapRows } from "./stopwatch";
 import { useStopwatch } from "./stopwatchStore";
 import "./stopwatch.css";
 import Icon from "../../components/Icon";
 import { modalOpen } from "../../components/Modal";
+import { keep } from "../shared/useKept";
 import { useToolActive } from "../shared/toolActive";
 
 // A lab stopwatch with a seven-segment display: start, pause, lap and restart.
@@ -162,6 +164,7 @@ export default function StopwatchView() {
   const rows = lapRows(sw.laps);
   const lastLap = sw.laps.length ? sw.laps[sw.laps.length - 1] : 0;
   const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => keep("stopwatch", "watch", sw), [sw]);
 
   const toggle = sw.running ? pause : start;
   const startLabel = sw.running ? "Pause" : total > 0 ? "Resume" : "Start";
@@ -195,13 +198,6 @@ export default function StopwatchView() {
     };
   }, [toggle, lap, restart, inFront]);
 
-  const toggleFullscreen = () => {
-    const el = rootRef.current;
-    if (!el) return;
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void el.requestFullscreen?.();
-  };
-
   return (
     <div className="stopwatch-plugin" ref={rootRef}>
       <div className="sw-panel">
@@ -219,9 +215,11 @@ export default function StopwatchView() {
           <Icon name={sw.running ? "pause" : "play_arrow"} size={20} /> {startLabel}
         </button>
         <div className="spacer" />
-        <button className="no-print" onClick={toggleFullscreen}>
-          <Icon name="fullscreen" size={20} /> Fullscreen
-        </button>
+        {canFullscreen() && (
+          <button className="no-print" onClick={() => void toggleFullscreen(rootRef.current)}>
+            <Icon name="fullscreen" size={20} /> Fullscreen
+          </button>
+        )}
       </div>
       <div className="muted small sw-keys">
         Keys: <kbd>Space</kbd> start / pause · <kbd>L</kbd> lap · <kbd>R</kbd> restart

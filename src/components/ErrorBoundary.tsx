@@ -5,6 +5,8 @@ interface Props {
   what: string;
   /** Shown in its place once it has stopped working; `retry` starts it again. */
   fallback: (error: Error, retry: () => void) => ReactNode;
+  /** Called once, when it stops working. */
+  onError?: () => void;
   children: ReactNode;
 }
 
@@ -22,6 +24,7 @@ export default class ErrorBoundary extends Component<Props, { error: Error | nul
 
   componentDidCatch(error: Error) {
     console.error(`${this.props.what} crashed`, error);
+    this.props.onError?.();
   }
 
   render() {

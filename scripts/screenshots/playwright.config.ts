@@ -21,7 +21,7 @@ export default defineConfig({
     timezoneId: "Africa/Johannesburg",
     actionTimeout: 8_000,
     // A fake microphone for the noise meter: a steady tone, no prompt.
-    permissions: ["microphone"],
+    permissions: ["microphone", "accelerometer", "gyroscope", "magnetometer"],
     // A South African browser locale also makes date fields read 2026/10/08.
     launchOptions: {
       args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],

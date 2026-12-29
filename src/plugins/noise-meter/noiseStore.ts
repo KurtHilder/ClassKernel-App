@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { remember, savedText } from "../../lib/saved";
 import {
   AlarmState,
   HISTORY_STEP_MS,
@@ -46,22 +47,6 @@ const STORAGE_KEY = "classkernel.noiseMeter";
 /** How often the numbers on screen refresh (the alarm runs every frame). */
 const DISPLAY_MS = 150;
 
-function loadSettings(): MeterSettings {
-  try {
-    return parseSettings(localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return parseSettings(null);
-  }
-}
-
-function saveSettings(s: MeterSettings) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
-  } catch {
-    // Not fatal: the meter still works, it just forgets on restart.
-  }
-}
-
 /** Why the microphone couldn't be opened, in words a teacher can act on. */
 function micError(e: unknown): string {
   const name = (e as { name?: string })?.name ?? "";
@@ -87,7 +72,7 @@ let peakNow: number | null = null;
 let historyNow: LevelSample[] = [];
 
 export const useNoiseMeter = create<NoiseStore>((set, get) => ({
-  settings: loadSettings(),
+  settings: parseSettings(savedText(STORAGE_KEY)),
   running: false,
   starting: false,
   error: "",
@@ -115,8 +100,9 @@ export const useNoiseMeter = create<NoiseStore>((set, get) => ({
       return;
     }
     set({ starting: true });
+    let stream: MediaStream | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           // Raw input: these filters would flatten exactly what we measure.
           echoCancellation: false,
@@ -168,6 +154,7 @@ export const useNoiseMeter = create<NoiseStore>((set, get) => ({
       set({ running: true });
       void get().refreshDevices(); // names only appear once permission is granted
     } catch (e) {
+      stream?.getTracks().forEach((t) => t.stop());
       set({ error: micError(e) });
     } finally {
       set({ starting: false });
@@ -176,7 +163,7 @@ export const useNoiseMeter = create<NoiseStore>((set, get) => ({
 
   update(patch) {
     const next = { ...get().settings, ...patch };
-    saveSettings(next);
+    remember(STORAGE_KEY, next);
     set({ settings: next });
   },
 

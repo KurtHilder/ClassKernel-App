@@ -4,12 +4,16 @@ import { savePluginFile } from "../host";
 import { canvasToPng } from "../png";
 import { formatNumber } from "../numbers";
 import DecimalInput from "../shared/DecimalInput";
+import StepField from "../shared/StepField";
+import { useKept } from "../shared/useKept";
+import { usePhone } from "../shared/usePhone";
 import {
   DEFAULT_JOURNEY,
   DEFAULT_MOTION,
   GraphMode,
   Journey,
   MotionSettings,
+  PHONE_MM,
   Quantity,
   analyse,
   computeMotionLayout,
@@ -35,44 +39,6 @@ const MODES: Array<{ value: GraphMode; label: string }> = [
   { value: "off", label: "Off" },
 ];
 
-/** Number entry with big +/− buttons — the app is built for a touch panel. */
-function NumberField({
-  label,
-  value,
-  onChange,
-  min,
-  max,
-  step,
-  suffix,
-}: {
-  label: string;
-  value: number;
-  onChange: (v: number) => void;
-  min: number;
-  max: number;
-  step: number;
-  suffix?: string;
-}) {
-  const clamp = (n: number) => Math.min(max, Math.max(min, Number(n.toFixed(2))));
-  return (
-    <label className="mg-field">
-      <span className="mg-field-label">
-        {label}
-        {suffix ? <span className="muted"> ({suffix})</span> : null}
-      </span>
-      <span className="mg-number">
-        <button className="small" onClick={() => onChange(clamp(value - step))} aria-label={`Decrease ${label}`}>
-          −
-        </button>
-        <DecimalInput label={suffix ? `${label} (${suffix})` : label} value={value} min={min} max={max} decimals={2} onChange={onChange} />
-        <button className="small" onClick={() => onChange(clamp(value + step))} aria-label={`Increase ${label}`}>
-          +
-        </button>
-      </span>
-    </label>
-  );
-}
-
 /**
  * Motion graph builder. Describe a journey one stage at a time — how long, and
  * how fast at the end — and the position, velocity and acceleration graphs are
@@ -81,10 +47,11 @@ function NumberField({
 export default function MotionGraph() {
   const { showToast } = useAppPick("showToast");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [journey, setJourney] = useState<Journey>(DEFAULT_JOURNEY);
-  const [v, setV] = useState<MotionSettings>(DEFAULT_MOTION);
+  const [journey, setJourney] = useKept<Journey>("motion-graph", "journey", DEFAULT_JOURNEY);
+  const [v, setV] = useKept<MotionSettings>("motion-graph", "figure", DEFAULT_MOTION);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const phone = usePhone();
 
   const set = <K extends keyof MotionSettings>(key: K, value: MotionSettings[K]) =>
     setV((prev) => ({ ...prev, [key]: value }));
@@ -95,9 +62,12 @@ export default function MotionGraph() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || layout.tooLarge || layout.empty) return;
-    const timer = setTimeout(() => drawMotion(canvas, states, v), 90);
+    const timer = setTimeout(() => drawMotion(canvas, states, v, phone), 90);
     return () => clearTimeout(timer);
-  }, [states, v, layout.tooLarge, layout.empty]);
+  }, [states, v, phone, layout.tooLarge, layout.empty]);
+
+  const shown = QUANTITIES.filter((g) => v[g.key] !== "off").map((g) => g.label);
+  const description = `${v.title || "Graphs of the motion"}: ${shown.join(", ")}`;
 
   const setStage = (i: number, patch: Partial<{ seconds: number; endVelocity: number }>) =>
     setJourney((prev) => ({
@@ -115,7 +85,8 @@ export default function MotionGraph() {
     setJourney((prev) => ({ ...prev, stages: prev.stages.filter((_, j) => j !== i) }));
 
   const save = async () => {
-    const canvas = canvasRef.current;
+    // On a phone the picture on the page is narrower than the one to save.
+    const canvas = phone ? document.createElement("canvas") : canvasRef.current;
     if (!canvas || layout.tooLarge || layout.empty) return;
     setBusy(true);
     setStatus("Saving…");
@@ -160,7 +131,8 @@ export default function MotionGraph() {
             One row per stage: how long it lasts, and how fast the object is going at the end of it. Everything else —
             the acceleration, the position — follows from that, so the three graphs always agree.
           </p>
-          <NumberField
+          <StepField
+            className="mg-field"
             label="Starting velocity"
             suffix="m·s⁻¹"
             value={journey.startVelocity}
@@ -169,7 +141,8 @@ export default function MotionGraph() {
             max={100}
             step={1}
           />
-          <NumberField
+          <StepField
+            className="mg-field"
             label="Starting position"
             suffix="m"
             value={journey.startPosition}
@@ -184,7 +157,9 @@ export default function MotionGraph() {
                 <th style={{ width: 30 }}>#</th>
                 <th>Lasts (s)</th>
                 <th>Ends at (m·s⁻¹)</th>
-                <th style={{ width: 36 }}></th>
+                <th style={{ width: 36 }}>
+                  <span className="sr-only">Remove</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -262,14 +237,15 @@ export default function MotionGraph() {
               onChange={(e) => set("title", e.target.value)}
             />
           </label>
-          <NumberField label="Width" suffix="mm" value={v.widthMm} onChange={(n) => set("widthMm", n)} min={80} max={220} step={5} />
-          <NumberField label="Each graph" suffix="mm" value={v.panelMm} onChange={(n) => set("panelMm", n)} min={25} max={90} step={5} />
+          <StepField className="mg-field" label="Width" suffix="mm" value={v.widthMm} onChange={(n) => set("widthMm", n)} min={80} max={220} step={5} />
+          <StepField className="mg-field" label="Each graph" suffix="mm" value={v.panelMm} onChange={(n) => set("panelMm", n)} min={25} max={90} step={5} />
           <label className="mg-field">
             <span className="mg-field-label">Curve colour</span>
             <input type="color" value={v.curveColor} onChange={(e) => set("curveColor", e.target.value)} />
           </label>
           <p className="muted mg-note tail">
             Saved at 300 dpi, {formatNumber(v.widthMm)} mm wide on the page.
+            {phone && v.widthMm > PHONE_MM && " On this small screen it is drawn narrower, so that you can read it."}
           </p>
         </div>
       </div>
@@ -281,7 +257,7 @@ export default function MotionGraph() {
             <p>Add a stage — and keep at least one graph switched on.</p>
           </div>
         ) : (
-          <canvas ref={canvasRef} className="mg-canvas" />
+          <canvas ref={canvasRef} className="mg-canvas" role="img" aria-label={description} />
         )}
       </div>
     </div>

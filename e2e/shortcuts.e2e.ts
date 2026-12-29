@@ -224,7 +224,7 @@ test("N on the Notes page writes a quick note", async ({ page }) => {
 
 test("Space runs and pauses a simulation, in its class view too; a button reached with Tab takes Space itself", async ({ page }) => {
   await enableTools(page, ["collisions"]);
-  await openTool(page, "Collisions and impulse");
+  await openTool(page, "Collisions");
   const run = page.getByRole("button", { name: "Run", exact: true });
   const pause = page.getByRole("button", { name: "Pause", exact: true });
   await expect(run).toHaveAttribute("title", "Or press Space");
@@ -261,7 +261,7 @@ test("Space runs and pauses a simulation, in its class view too; a button reache
 
   // Shown to the class, Space runs it there.
   await page.getByRole("button", { name: "Show to class" }).click();
-  const board = page.locator(".sim-board.class-view");
+  const board = page.locator(".teacher-mode");
   await expect(board).toBeVisible();
   await page.locator("body").press("Space");
   await expect(board.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
