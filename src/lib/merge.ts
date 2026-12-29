@@ -7,7 +7,8 @@
 // output changes nothing, so a join that was interrupted can simply re-run.
 
 import Papa from "papaparse";
-import { stringifyCsv } from "./csv";
+import { delimiterOf, stringifyCsv } from "./csv";
+import { asSaved } from "./dataRows";
 import { fmtDecimal } from "./format";
 import { MergeRule, NumberedColumns, mergeRuleFor, parseClassMd, serializeClassMd } from "./repo";
 import { dateTimeInZone } from "./time";
@@ -41,11 +42,12 @@ interface Table {
   rows: Row[];
 }
 
-function parseTable(text: string): Table | string {
+/** `rel`: which file it is, as one that Excel saved is read by its columns. */
+function parseTable(rel: string, text: string): Table | string {
   if (!text.trim()) return { columns: [], rows: [] };
-  const result = Papa.parse<Row>(text, { header: true, skipEmptyLines: "greedy", transformHeader: (h) => h.trim() });
+  const result = Papa.parse<Row>(text, { header: true, delimiter: delimiterOf(text), skipEmptyLines: "greedy", transformHeader: (h) => h.trim() });
   if (result.errors.length > 0) return result.errors[0].message;
-  return { columns: result.meta.fields ?? [], rows: result.data };
+  return { columns: result.meta.fields ?? [], rows: asSaved(rel, result.data) };
 }
 
 /** Values compare the way the app reads them: trimmed, and 1.50 the same as 1.5. */
@@ -109,8 +111,8 @@ function withBaseIds(columns: NumberedColumns, [base, ...versions]: Table[]): Ro
 }
 
 /** The base table, or none (a file new on both sides starts from nothing). */
-function tables(base: string | null, ours: string, theirs: string): [Table, Table, Table] | string {
-  const parsed = [base ?? "", ours, theirs].map(parseTable);
+function tables(rel: string, base: string | null, ours: string, theirs: string): [Table, Table, Table] | string {
+  const parsed = [base ?? "", ours, theirs].map((text) => parseTable(rel, text));
   for (const [i, t] of parsed.entries()) {
     if (typeof t === "string") return `${["the starting", "this computer's", "the data folder's"][i]} version can't be read (${t})`;
   }
@@ -150,8 +152,8 @@ function joinValues([base, ours, theirs]: Array<Row | undefined>, columns: strin
   return row;
 }
 
-function mergeKeyed(rule: Extract<MergeRule, { kind: "keyed" }>, base: string | null, ours: string, theirs: string): MergeResult {
-  const parsed = tables(base, ours, theirs);
+function mergeKeyed(rule: Extract<MergeRule, { kind: "keyed" }>, rel: string, base: string | null, ours: string, theirs: string): MergeResult {
+  const parsed = tables(rel, base, ours, theirs);
   if (typeof parsed === "string") return { status: "refused", reason: parsed };
   const [, o, t] = parsed;
   const numbered = rule.numbered;
@@ -233,8 +235,8 @@ function joinQuestions(columns: string[], { test, number, id }: NumberedColumns,
   return rows.length > 0 ? { rows: rows.map((r, i) => ({ ...r, [number]: String(i + 1) })), clashes } : null;
 }
 
-function mergeGrouped(rule: Extract<MergeRule, { kind: "grouped" }>, base: string | null, ours: string, theirs: string): MergeResult {
-  const parsed = tables(base, ours, theirs);
+function mergeGrouped(rule: Extract<MergeRule, { kind: "grouped" }>, rel: string, base: string | null, ours: string, theirs: string): MergeResult {
+  const parsed = tables(rel, base, ours, theirs);
   if (typeof parsed === "string") return { status: "refused", reason: parsed };
   const [b, o, t] = parsed;
   const groups = (x: Table) => {
@@ -314,9 +316,9 @@ export function mergeFile(rel: string, base: string | null, ours: string, theirs
   const rule = mergeRuleFor(rel);
   switch (rule.kind) {
     case "keyed":
-      return mergeKeyed(rule, base, ours, theirs);
+      return mergeKeyed(rule, rel, base, ours, theirs);
     case "grouped":
-      return mergeGrouped(rule, base, ours, theirs);
+      return mergeGrouped(rule, rel, base, ours, theirs);
     case "classMd":
       return mergeClassMd(rel, base, ours, theirs);
     case "whole":

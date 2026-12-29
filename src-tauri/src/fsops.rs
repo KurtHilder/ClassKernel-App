@@ -14,6 +14,40 @@ pub fn err<E: std::fmt::Display>(e: E) -> String {
 /// Temp files from an interrupted write end with this; copies skip them.
 pub const TEMP_SUFFIX: &str = ".tmp.classkernel";
 
+/// In a backup that isn't complete: the files that couldn't be copied, one on
+/// each line. The app looks for it by this name (src/lib/repo.ts).
+pub const NOT_COPIED: &str = "not-copied.txt";
+
+/// What Windows-1252 has at 0x80 to 0x9F; anywhere else it agrees with Unicode.
+const WINDOWS_1252: [char; 32] = [
+    '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', //
+    '\u{90}', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
+];
+
+/// The text in a file. The app writes UTF-8, but Excel's ordinary "CSV" is in
+/// Windows-1252, where a letter such as ë isn't valid UTF-8. So whatever isn't
+/// UTF-8 is read as that, byte by byte: a damaged letter in a file of the app's
+/// own then leaves the others as they are. The mark that Excel and Notepad can
+/// put before UTF-8 isn't part of the text.
+pub fn decode(mut bytes: Vec<u8>) -> String {
+    if bytes.starts_with("\u{feff}".as_bytes()) {
+        bytes.drain(..3);
+    }
+    let bytes = match String::from_utf8(bytes) {
+        Ok(text) => return text,
+        Err(e) => e.into_bytes(),
+    };
+    let mut text = String::with_capacity(bytes.len() + bytes.len() / 8);
+    for chunk in bytes.utf8_chunks() {
+        text.push_str(chunk.valid());
+        text.extend(chunk.invalid().iter().map(|&b| match b {
+            0x80..=0x9F => WINDOWS_1252[usize::from(b) - 0x80],
+            _ => char::from(b),
+        }));
+    }
+    text
+}
+
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Do something with a file, trying a few times: a virus scanner or sync client
@@ -115,17 +149,66 @@ pub fn write_via_temp(path: &str, bytes: &[u8], root: Option<&str>) -> Result<()
 /// no use for exports/). A crash never leaves a half-written copy. With `flush`
 /// a power cut doesn't either: each file is on the disk before it gets its name,
 /// and all of them are there once this returns.
-pub fn copy_tree(src: &Path, dests: &[(&Path, &[&str])], skip: &[&str], flush: bool) -> Result<(), String> {
+///
+/// A file or folder that can't be read (open in another program, say) doesn't
+/// keep the others from being copied. Returns those, each with its path under
+/// `src` and why. It does stop when `src` itself can't be read, or a dest
+/// can't be written.
+pub fn copy_tree(src: &Path, dests: &[(&Path, &[&str])], skip: &[&str], flush: bool) -> Result<Vec<(String, String)>, String> {
+    let mut unread = Vec::new();
+    // What the app needs is tried a few times. Not everything: a folder full of
+    // what can't be read (Google's own documents, say) would take minutes.
+    let read = |path: &Path| if is_data(&path.to_string_lossy()) { with_retry(|| fs::read(path)) } else { fs::read(path) };
+    copy_entries(src, "", dests, &Copying { skip, flush, read: &read }, &mut unread)?;
+    Ok(unread)
+}
+
+/// Whether a file has a data file's name (src/lib/dataFiles.ts has the rest of it).
+fn is_data(path: &str) -> bool {
+    let path = path.to_lowercase();
+    path.ends_with(".csv") || path.ends_with(".md")
+}
+
+/// Whether a backup without this isn't complete: one of the app's own files,
+/// or a folder (it ends with a slash), as those can be in it.
+pub fn is_needed(rel: &str) -> bool {
+    let is_hidden = rel.split('/').any(|part| part.starts_with('.') || part.starts_with("~$"));
+    !is_hidden && !rel.starts_with("exports/") && (rel.ends_with('/') || is_data(rel))
+}
+
+/// How a tree is copied, the same for all of it.
+struct Copying<'a> {
+    skip: &'a [&'a str],
+    flush: bool,
+    read: &'a dyn Fn(&Path) -> io::Result<Vec<u8>>,
+}
+
+fn copy_entries(src: &Path, prefix: &str, dests: &[(&Path, &[&str])], how: &Copying, unread: &mut Vec<(String, String)>) -> Result<(), String> {
+    let Copying { skip, flush, read } = *how;
+    let entries = match with_retry(|| fs::read_dir(src)?.collect::<io::Result<Vec<_>>>()) {
+        Ok(entries) => entries,
+        Err(e) if prefix.is_empty() => return Err(format!("{}: {e}", src.display())),
+        Err(e) => {
+            unread.push((prefix.to_string(), err(e)));
+            return Ok(());
+        }
+    };
     for (dest, _) in dests {
         fs::create_dir_all(dest).map_err(err)?;
     }
     let mut last = None;
-    for entry in fs::read_dir(src).map_err(|e| format!("{}: {e}", src.display()))? {
-        let entry = entry.map_err(err)?;
+    for entry in entries {
         let name = entry.file_name();
         let name_str = name.to_string_lossy();
+        let rel = format!("{prefix}{name_str}");
         let src_path = entry.path();
-        let file_type = entry.file_type().map_err(err)?;
+        let file_type = match entry.file_type() {
+            Ok(file_type) => file_type,
+            Err(e) => {
+                unread.push((rel, err(e)));
+                continue;
+            }
+        };
         if file_type.is_dir() {
             if skip.contains(&name_str.as_ref()) {
                 continue;
@@ -139,12 +222,18 @@ pub fn copy_tree(src: &Path, dests: &[(&Path, &[&str])], skip: &[&str], flush: b
                 continue;
             }
             let sub_refs: Vec<(&Path, &[&str])> = sub.iter().map(|(d, e)| (d.as_path(), *e)).collect();
-            copy_tree(&src_path, &sub_refs, skip, flush)?;
+            copy_entries(&src_path, &format!("{rel}/"), &sub_refs, how, unread)?;
         } else if file_type.is_file() {
             if name_str.ends_with(TEMP_SUFFIX) {
                 continue;
             }
-            let bytes = fs::read(&src_path).map_err(|e| format!("{}: {e}", src_path.display()))?;
+            let bytes = match read(&src_path) {
+                Ok(bytes) => bytes,
+                Err(e) => {
+                    unread.push((rel, err(e)));
+                    continue;
+                }
+            };
             for (dest, _) in dests {
                 replace_file(&dest.join(&name), &bytes, |file| if flush { file.sync_all() } else { Ok(()) })?;
             }
@@ -317,6 +406,46 @@ mod tests {
         assert_eq!(fs::read_to_string(copy.join("behaviours.csv")).unwrap(), "b");
         assert!(!copy.join("exports").exists());
         assert!(!copy.join(format!("classes/10A/marks.csv.1-1{TEMP_SUFFIX}")).exists());
+    }
+
+    #[test]
+    fn copies_the_rest_when_a_file_cannot_be_read_and_says_which() {
+        let d = scratch("unreadable");
+        let src = d.join("data");
+        for file in ["behaviours.csv", "classes/10A/attendance.csv", "classes/10A/marks.csv", "classes/10B/marks.csv", "topics.csv"] {
+            put(&src.join(file), file);
+        }
+        // As Windows answers for one that is open in Excel. (Permissions don't stop the user who runs these tests everywhere.)
+        let read = |path: &Path| if path.ends_with("10A/marks.csv") { Err(io::Error::other("in use")) } else { fs::read(path) };
+        let backup = d.join("backup");
+        let mut unread = Vec::new();
+        copy_entries(&src, "", &[(&backup, &[])], &Copying { skip: &[], flush: true, read: &read }, &mut unread).unwrap();
+        assert_eq!(unread, [("classes/10A/marks.csv".to_string(), "in use".to_string())]);
+        for file in ["behaviours.csv", "classes/10A/attendance.csv", "classes/10B/marks.csv", "topics.csv"] {
+            assert_eq!(fs::read_to_string(backup.join(file)).unwrap(), file);
+        }
+        assert!(!backup.join("classes/10A/marks.csv").exists());
+    }
+
+    #[test]
+    fn a_backup_needs_the_apps_own_files() {
+        for rel in ["topics.csv", "classes/10A/class.md", "classes/10A/MARKS.CSV", "classes/10A/"] {
+            assert!(is_needed(rel), "{rel}");
+        }
+        for rel in ["Plan.gdoc", "exports/marks.csv", "classes/10A/~$marks.csv", "layouts/.trash-Lab/desks.csv", "desktop.ini"] {
+            assert!(!is_needed(rel), "{rel}");
+        }
+    }
+
+    #[test]
+    fn reads_what_excel_saved_as_ordinary_csv() {
+        // Zoë in Windows-1252, with its curly quote and euro sign.
+        assert_eq!(decode(b"s1,Zo\xeb,O\x92Neill,\x805".to_vec()), "s1,Zoë,O’Neill,€5");
+        // The app's own UTF-8 stays as it is, also around one damaged byte.
+        assert_eq!(decode("s1,Zoë,–".into()), "s1,Zoë,–");
+        assert_eq!(decode([ "Zoë,".as_bytes(), b"Andr\xe9", ",Chloë".as_bytes()].concat()), "Zoë,André,Chloë");
+        assert_eq!(decode("\u{feff}id,first_name".into()), "id,first_name");
+        assert_eq!(decode(Vec::new()), "");
     }
 
     #[test]

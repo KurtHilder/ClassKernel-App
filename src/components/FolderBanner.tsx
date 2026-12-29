@@ -80,6 +80,38 @@ export function FolderBanner() {
   );
 }
 
+/** The same for what else the teacher should know about the files: see Notice. */
+export function Notices() {
+  const { notices, dismissNotice } = useAppPick("notices", "dismissNotice");
+  return (
+    <>
+      {notices.map(({ id, title, items, advice, action }) => (
+        <div key={id} className="folder-banner attention" role="status">
+          <Icon name="info" size={20} />
+          <div className="grow">
+            <b>{title}</b>
+            <ul className="sync-notes">
+              {items.slice(0, 6).map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+              {items.length > 6 && <li>…and {items.length - 6} more.</li>}
+            </ul>
+            <div className="muted">{advice}</div>
+          </div>
+          {action && (
+            <button className="small" onClick={action.run}>
+              {action.label}
+            </button>
+          )}
+          <button className="small" onClick={() => dismissNotice(id)}>
+            Dismiss
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** In teaching mode the banner would cover the room: a small chip in the corner says the same. */
 export function CopyChip() {
   const { folderStatus } = useAppPick("folderStatus");

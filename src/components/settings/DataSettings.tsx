@@ -171,7 +171,9 @@ function BackupRestore({
   const restore = async (from: repo.BackupRef) => {
     const ok = await confirmDialog({
       title: `Restore the backup from ${from.stamp.replace("_", " at ").replace(/(\d{2})(\d{2})(\d{2})$/, "$1:$2")}?`,
-      body: "All current files are replaced with the backup's copies (anything created since the backup is kept). A safety copy of today's data is made first.",
+      body: `All current files are replaced with the backup's copies (anything created since the backup is kept). A safety copy of today's data is made first.${
+        from.missing.length > 0 ? ` This backup isn't complete: ${from.missing.join(", ")} couldn't be read when it was made, and stays as it is now.` : ""
+      }`,
       confirmLabel: "Restore backup",
       danger: true,
     });
@@ -209,6 +211,7 @@ function BackupRestore({
             <span className="muted">
               {b.stamp.replace("_", " · ")}
               {!b.onThisComputer && " · in the data folder"}
+              {b.missing.length > 0 && ` · without ${b.missing.length === 1 ? b.missing[0] : `${b.missing.length} files`}`}
             </span>
             <button className="small" disabled={busy} onClick={() => void restore(b)}>
               Restore…

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAppPick } from "../../store/appStore";
+import { leaveField } from "../../hooks/useAppShortcuts";
 import { dateInZone } from "../../lib/time";
 import {
   ClassData,
@@ -95,7 +96,9 @@ export default function ReportPreview({
   useEffect(() => {
     document.body.classList.add("report-open");
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      leaveField(); // which saves the comment being typed
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => {

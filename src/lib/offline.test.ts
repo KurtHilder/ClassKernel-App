@@ -259,10 +259,10 @@ describe("once the folder is back, this computer's changes", () => {
 
   it("are kept aside if they can't safely be joined", async () => {
     await offline(ATT, att(["2026-03-09", "s1", "A"]));
-    await disk.writeAtomic(`${REAL}/${ATT}`, "");
+    await disk.writeAtomic(`${REAL}/${ATT}`, att()); // only its column names
     const r = await comeBack();
     expect(r.keptAside[0].reason).toMatch(/empty/);
-    expect(await disk.readText(`${REAL}/${ATT}`)).toBe("");
+    expect(await disk.readText(`${REAL}/${ATT}`)).toBe(att());
     expect(await disk.readText(`${REAL}/backups/.sync/s1/this-computer/${ATT}`)).toContain("2026-03-09,s1,A");
   });
 

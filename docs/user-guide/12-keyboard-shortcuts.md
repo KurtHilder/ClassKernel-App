@@ -125,7 +125,7 @@ In any dialog: a question, a note, a comment.
 | --- | --- |
 | **Enter** | Confirm: the dialog's main button |
 | **Ctrl+Enter** | Save a quick note or a mark comment |
-| **Esc** | Close without saving (a quick note keeps your typing as a draft) |
+| **Esc** | Close without saving (a note or Form F keeps your typing as a draft) |
 | **Tab** / **Shift+Tab** | Move between the boxes and buttons |
 
 ### Room layout

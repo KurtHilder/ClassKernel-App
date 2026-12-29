@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { sendBeforeClosing } from "../../store/appStore";
+import { mayClose, sendBeforeClosing } from "../../store/appStore";
 import { isTauri } from "../../lib/fs";
 import { FoundUpdate, appVersion, checkForUpdate, explainUpdateError, readCheckAtLaunch, saveCheckAtLaunch } from "../../lib/updates";
 import Icon from "../Icon";
@@ -47,6 +47,10 @@ export default function UpdatesPanel() {
       // The installer ends the app without the usual goodbye, so that comes
       // first. If it then fails to start, the app simply carries on.
       await sendBeforeClosing();
+      if (!(await mayClose())) {
+        setStatus({ kind: "found", update });
+        return;
+      }
       await update.install();
     } catch (e) {
       console.warn("Update failed", e);

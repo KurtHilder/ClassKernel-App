@@ -88,7 +88,7 @@ describe("QueuedFS", () => {
     const copying = deferred();
     disk.snapshot = async () => {
       await copying.promise;
-      return "d/backups/x";
+      return { path: "d/backups/x", notCopied: [] };
     };
     const fs = new QueuedFS(disk);
     const snap = fs.snapshot("d", "x", 14);

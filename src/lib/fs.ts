@@ -3,6 +3,8 @@
 // without Tauri) and in unit tests, an in-memory implementation is used so the
 // whole app remains drivable without a real disk.
 
+import { NOT_COPIED, isEmptied } from "./dataFiles";
+
 export interface DirEntry {
   name: string;
   isDir: boolean;
@@ -12,6 +14,13 @@ export interface DirEntry {
 export interface CopyTarget {
   to: string;
   guard: string;
+}
+
+/** A backup that was made. */
+export interface Snapshot {
+  path: string;
+  /** The app's own files that couldn't be read, so aren't in it (a folder ends with a slash), and why. */
+  notCopied: Array<{ file: string; error: string }>;
 }
 
 export interface AppFS {
@@ -34,10 +43,10 @@ export interface AppFS {
    * Snapshot the data folder into <backups>/<stamp>/, pruning old snapshots,
    * and (with `copy`) refresh this computer's copy of it in the same pass.
    * The backups go in `backupsDir` (on this computer, inside the app's local
-   * folder) when given, otherwise in the data folder's own backups/. Returns
-   * the snapshot path.
+   * folder) when given, otherwise in the data folder's own backups/. A file
+   * that can't be read is left out of both, and the others are still copied.
    */
-  snapshot(dataDir: string, stamp: string, keep: number, copy?: CopyTarget, backupsDir?: string): Promise<string>;
+  snapshot(dataDir: string, stamp: string, keep: number, copy?: CopyTarget, backupsDir?: string): Promise<Snapshot>;
   /** Replace `dest` (inside the app's local folder) with a copy of `src`, minus `skip` folders. */
   copyFolder(src: string, dest: string, skip: string[]): Promise<void>;
   /** Delete a file or folder inside the app's local folder; nothing else can be removed. */
@@ -85,7 +94,7 @@ class TauriFS implements AppFS {
     return this.invoke<void>("rename_path", { from, to });
   }
   snapshot(dataDir: string, stamp: string, keep: number, copy?: CopyTarget, backupsDir?: string) {
-    return this.invoke<string>("snapshot_backup", { dataDir, stamp, keep, copyTo: copy?.to, copyGuard: copy?.guard, backupsDir });
+    return this.invoke<Snapshot>("snapshot_backup", { dataDir, stamp, keep, copyTo: copy?.to, copyGuard: copy?.guard, backupsDir });
   }
   copyFolder(src: string, dest: string, skip: string[]) {
     return this.invoke<void>("copy_folder", { src, dest, skip });
@@ -115,6 +124,8 @@ export class MemFS implements AppFS {
   /** Generated binaries (spreadsheet exports) kept separately from text files. */
   blobs = new Map<string, Uint8Array>();
   dirs = new Set<string>();
+  /** Files that can't be read, as when another program has them open (their full paths). */
+  locked = new Set<string>();
   /** Stands in for the app's local folder on this computer. */
   localRoot = "/this-computer";
 
@@ -145,6 +156,7 @@ export class MemFS implements AppFS {
     for (const f of this.filesUnder(src)) {
       const parts = f.rel.split("/");
       if (parts.slice(0, -1).some((part) => skip.includes(part)) || f.rel.endsWith(".tmp.classkernel")) continue;
+      if (this.locked.has(`${this.norm(src)}/${f.rel}`)) continue;
       const to = `${this.norm(dest)}/${f.rel}`;
       void this.mkdirs(to.slice(0, to.lastIndexOf("/")));
       if (f.text !== undefined) this.files.set(to, f.text);
@@ -155,12 +167,14 @@ export class MemFS implements AppFS {
   }
   async readText(path: string): Promise<string> {
     const p = this.norm(path);
-    const f = this.files.get(p);
-    if (f === undefined) throw new Error(`File not found: ${p}`);
+    const f = await this.readTextIfExists(p);
+    if (f === null) throw new Error(`File not found: ${p}`);
     return f;
   }
   async readTextIfExists(path: string): Promise<string | null> {
-    return this.files.get(this.norm(path)) ?? null;
+    const p = this.norm(path);
+    if (this.locked.has(p)) throw new Error(`${p}: in use by another program`);
+    return this.files.get(p) ?? null;
   }
   async writeAtomic(path: string, contents: string, root?: string): Promise<void> {
     const p = this.norm(path);
@@ -226,11 +240,14 @@ export class MemFS implements AppFS {
       }
     }
   }
-  async snapshot(dataDir: string, stamp: string, _keep: number, copy?: CopyTarget, backupsDir?: string): Promise<string> {
+  async snapshot(dataDir: string, stamp: string, _keep: number, copy?: CopyTarget, backupsDir?: string): Promise<Snapshot> {
     if (backupsDir !== undefined && !this.inLocal(backupsDir)) throw new Error(`Not in the app's local folder: ${backupsDir}`);
     const dest = `${this.norm(backupsDir ?? `${dataDir}/backups`)}/${stamp}`;
     await this.mkdirs(dest);
     this.copyFiles(dataDir, dest, ["backups"]);
+    const root = `${this.norm(dataDir)}/`;
+    const notCopied = [...this.locked].filter((p) => p.startsWith(root)).map((p) => ({ file: p.slice(root.length), error: "in use by another program" }));
+    if (notCopied.length > 0) this.files.set(`${dest}/${NOT_COPIED}`, notCopied.map(({ file, error }) => `${file}\t${error}\r\n`).join(""));
     if (copy && !(await this.exists(copy.guard))) {
       const kept = this.copyFiles(dataDir, copy.to, ["backups", "exports"]);
       // Remove what the data folder no longer has, as the Rust refresh does.
@@ -241,10 +258,12 @@ export class MemFS implements AppFS {
         }
       }
     }
-    return dest;
+    return { path: dest, notCopied };
   }
   async copyFolder(src: string, dest: string, skip: string[]): Promise<void> {
     if (!this.inLocal(dest)) throw new Error(`Not in the app's local folder: ${dest}`);
+    const locked = [...this.locked].find((p) => p.startsWith(`${this.norm(src)}/`));
+    if (locked) throw new Error(`${locked}: in use by another program`);
     this.removeTree(dest);
     await this.mkdirs(dest);
     this.copyFiles(src, dest, skip);
@@ -325,9 +344,9 @@ export class MirrorFS implements AppFS {
   startAfresh(dir: string): void {
     for (const rel of this.heldIn(dir)) this.held.delete(rel);
   }
-  /** The files in `dir` that the data folder held, but that weren't there when they were last read. */
+  /** The files in `dir` that the data folder held, but that weren't there, or had nothing in them, when they were last read. */
   notShown(dir: string): string[] {
-    return this.heldIn(dir).filter((rel) => this.found.get(rel) === null);
+    return this.heldIn(dir).filter((rel) => this.found.get(rel) === null || isEmptied(this.found.get(rel) ?? null));
   }
   private heldIn(dir: string): string[] {
     const under = `${this.rel(dir)}/`;
@@ -337,7 +356,7 @@ export class MirrorFS implements AppFS {
     const rel = this.workIn === null ? this.own(path) : null;
     if (rel === null) return;
     this.found.set(rel, text);
-    if (text !== null) this.held.add(rel);
+    if (text !== null && !isEmptied(text)) this.held.add(rel);
   }
 
   /** Where a path really is: in this computer's copy while working there, except backups and exports. */
@@ -463,6 +482,16 @@ function signal(): { given: Promise<void>; give: () => void } {
   return { given, give };
 }
 
+/** One or more files that a save didn't reach. QueuedFS keeps what was to be in them. */
+export class NotSaved extends Error {
+  constructor(
+    readonly paths: string[],
+    cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause));
+  }
+}
+
 /** A write waiting its turn; a newer write to the same file replaces its contents. */
 interface QueuedWrite {
   run: () => Promise<void>;
@@ -484,11 +513,17 @@ interface QueuedWrite {
  * so the copy is the folder exactly as it was opened and no file is replaced
  * mid-copy (which Windows refuses). The edit itself shows at once; only its
  * disk write waits.
+ *
+ * What the teacher changed is written with `save`. If that fails, the file's
+ * new contents are kept here until they are on the disk (saveAgain), or a newer
+ * save of the same file is. Until then reading the file gives them, so a class
+ * opened again shows them, and nothing older is saved over them.
  */
 export class QueuedFS implements AppFS {
   private tails = new Map<string, Promise<void>>();
   private waiting = new Map<string, QueuedWrite>();
   private asked = new Map<string, number>();
+  private unsaved = new Map<string, { path: string; contents: string }>();
   /** Settles when what holds writes back (whileHeld) has finished. */
   private gate: Promise<void> = Promise.resolve();
   /** Settles when writes are let go before that (letGo). */
@@ -534,14 +569,52 @@ export class QueuedFS implements AppFS {
 
   async readText(path: string) {
     await this.settled(path);
-    return this.inner.readText(path);
+    return this.unsaved.get(this.key(path))?.contents ?? this.inner.readText(path);
   }
   async readTextIfExists(path: string) {
     await this.settled(path);
-    return this.inner.readTextIfExists(path);
+    return this.unsaved.get(this.key(path))?.contents ?? this.inner.readTextIfExists(path);
   }
   writeAtomic(path: string, contents: string, root?: string) {
-    return this.enqueue(path, () => this.inner.writeAtomic(path, contents, root));
+    return this.enqueue(path, async () => {
+      await this.inner.writeAtomic(path, contents, root);
+      this.unsaved.delete(this.key(path));
+    });
+  }
+  /** Write what the teacher changed: kept if it can't be, and then it throws NotSaved. */
+  save(path: string, contents: string): Promise<void> {
+    return this.enqueue(path, async () => {
+      try {
+        await this.inner.writeAtomic(path, contents);
+        this.unsaved.delete(this.key(path));
+      } catch (e) {
+        this.unsaved.set(this.key(path), { path, contents });
+        throw new NotSaved([path], e);
+      }
+    });
+  }
+  /** Try the saves that failed once more. Returns whether everything is on the disk now. */
+  async saveAgain(): Promise<boolean> {
+    await Promise.all(
+      [...this.unsaved].map(async ([key, kept]) => {
+        // A newer save of it is on its way.
+        if (this.waiting.has(key)) return this.tails.get(key);
+        await this.enqueue(kept.path, async () => {
+          if (this.unsaved.get(key) !== kept) return;
+          await this.inner.writeAtomic(kept.path, kept.contents);
+          this.unsaved.delete(key);
+        }).catch((e) => console.warn(`Still couldn't save ${kept.path}`, e));
+      }),
+    );
+    return this.unsaved.size === 0;
+  }
+  /** The files with a save that failed, and hasn't been made since. */
+  notSaved(): string[] {
+    return [...this.unsaved.values()].map(({ path }) => path);
+  }
+  /** Don't keep what couldn't be saved in `dir` (or anywhere else: `isOutside`), as when another data folder is opened. */
+  forgetUnsaved(dir: string, isOutside = false): void {
+    for (const key of [...this.unsaved.keys()]) if (key.startsWith(`${this.key(dir)}/`) !== isOutside) this.unsaved.delete(key);
   }
   writeBinary(path: string, bytes: Uint8Array) {
     return this.enqueue(path, () => this.inner.writeBinary(path, bytes));
@@ -552,11 +625,11 @@ export class QueuedFS implements AppFS {
    * Returns whether it did.
    */
   async replace(path: string, was: string | null, contents: string | null): Promise<boolean> {
-    if (this.waiting.has(this.key(path))) return false;
+    if (this.waiting.has(this.key(path)) || this.unsaved.has(this.key(path))) return false;
     let replaced = false;
     // A save asked for before this one's turn takes its place (enqueue).
     await this.enqueue(path, async () => {
-      if ((await this.inner.readTextIfExists(path)) !== was) return;
+      if (this.unsaved.has(this.key(path)) || (await this.inner.readTextIfExists(path)) !== was) return;
       await (contents === null ? this.inner.removeLocal(path) : this.inner.writeAtomic(path, contents));
       replaced = true;
     });
@@ -572,7 +645,7 @@ export class QueuedFS implements AppFS {
   }
   async exists(path: string) {
     await this.settled(path);
-    return this.inner.exists(path);
+    return this.unsaved.has(this.key(path)) || this.inner.exists(path);
   }
   mkdirs(path: string) {
     return this.inner.mkdirs(path);
@@ -584,7 +657,14 @@ export class QueuedFS implements AppFS {
   async rename(from: string, to: string) {
     await this.allSettled();
     await this.gate;
-    return this.inner.rename(from, to);
+    await this.inner.rename(from, to);
+    for (const [key, { path, contents }] of [...this.unsaved]) {
+      if (!key.startsWith(`${this.key(from)}/`)) continue;
+      this.unsaved.delete(key);
+      if (to.slice(to.lastIndexOf("/") + 1).startsWith(".")) continue; // thrown away
+      const moved = `${to}${path.slice(from.length)}`;
+      this.unsaved.set(this.key(moved), { path: moved, contents });
+    }
   }
   /**
    * Do something once every write so far is done, with any made meanwhile waiting until it is. It has to use the disk

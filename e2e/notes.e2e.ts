@@ -173,3 +173,51 @@ test("renaming a section renames it in the notes", async ({ page }) => {
   await expect(page.locator(".note-card").first()).toContainText("Conduct");
   await expect(page.locator(".note-card", { hasText: "Behaviour" })).toHaveCount(0);
 });
+
+for (const how of ["Escape", "a tap outside"]) {
+  test(`a detailed note closed with ${how} is there again, until it's saved`, async ({ page }) => {
+    await nav(page, "Notes");
+    await reveal(page);
+    const open = page.locator(".view-header").getByRole("button", { name: /^Detailed note/ });
+    const ethic = noteBox(page).locator(".note-section", { hasText: "Work ethic" }).locator("textarea");
+    await open.click();
+    await noteBox(page).locator("select").first().selectOption({ label: "Ben Hughes" });
+    await ethic.fill("Works steadily and checks his answers.");
+    if (how === "Escape") await page.keyboard.press("Escape");
+    else await page.locator(".modal-backdrop").click({ position: { x: 5, y: 5 } });
+    await expect(noteBox(page)).toHaveCount(0);
+
+    await expect(open).toHaveText(/\(draft\)$/);
+    await open.click();
+    await expect(noteBox(page)).toContainText("This is the draft you left");
+    await expect(ethic).toHaveValue("Works steadily and checks his answers.");
+    await noteBox(page).getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".note-card.detailed", { hasText: "Ben Hughes" }).first()).toContainText("Works steadily");
+    await expect(open).not.toHaveText(/draft/);
+  });
+}
+
+test("a Form F left half done is there again, and Cancel throws it away", async ({ page }) => {
+  await nav(page, "Notes");
+  await reveal(page);
+  const open = page.locator(".view-header").getByRole("button", { name: /^Form F/ });
+  const appliedFor = noteBox(page).locator(".formf-row", { hasText: "applied for" }).locator("input");
+  // Only choosing a student isn't a draft.
+  await open.click();
+  await noteBox(page).locator("select").first().selectOption({ label: "Chloe Owen" });
+  await page.keyboard.press("Escape");
+  await expect(open).not.toHaveText(/draft/);
+
+  await open.click();
+  await noteBox(page).locator("select").first().selectOption({ label: "Chloe Owen" });
+  await appliedFor.fill("Extra time (25%)");
+  await noteBox(page).getByRole("button", { name: /^Yes: Does the learner understand/ }).click();
+  await page.keyboard.press("Escape");
+  await open.click();
+  await expect(appliedFor).toHaveValue("Extra time (25%)");
+  await expect(noteBox(page).locator("select").first().locator("option:checked")).toHaveText("Chloe Owen");
+  await expect(noteBox(page).getByRole("button", { name: /^Yes: Does the learner understand/ })).toHaveAttribute("aria-pressed", "true");
+  await noteBox(page).getByRole("button", { name: "Cancel" }).click();
+  await open.click();
+  await expect(appliedFor).toHaveValue("");
+});

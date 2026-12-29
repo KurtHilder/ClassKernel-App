@@ -45,7 +45,7 @@ another computer would (`src/lib/demoMissingFolder.ts`, used by `e2e/offline.e2e
 | State | `src/store/appStore.ts` | One Zustand store: the open class's data, preferences, navigation, dialogs and toasts. Every setter saves to disk straight away. |
 | Hooks | `src/hooks/` | The live lesson (`useLessonSession`), batch entry and the animated seat shuffle, shared by the room plan and the side panel. The keyboard: the keys that work on every screen (`useAppShortcuts`) and a page's single letters (`usePageKeys`), with the list F1 shows and the rules they share in `lib/shortcuts.ts` (a unit test checks the user guide names every key). |
 | Domain logic | `src/lib/` | Pure, unit-tested modules: `seating.ts` (seat assigner), `stats.ts` (marks, weighting, ranks) and `insights.ts` (dashboards, reports, written summaries), `lessons.ts` (seating insights), `exporter.ts` + `xlsx.ts` (spreadsheet export, with a small built-in `.xlsx` writer instead of a dependency), `markSheet.ts` and `rosterSheet.ts` (marks and class-list templates and their import, read by the built-in `xlsxRead.ts`), `questionMarks.ts` (marks moving with their questions, their totals, and the questions' ids), `undo.ts` (taking one change back), `format.ts` (SA number formatting), `time.ts` (UTC storage, zone display), `pin.ts`, `privacy.ts`. |
-| Storage | `src/lib/repo.ts`, `src/lib/csv.ts`, `src/lib/fs.ts` | `repo.ts` maps everything onto the `.csv` / `.md` files (see [Data file reference](data-files.md)). `fs.ts` is either the Tauri backend or an in-memory file system for demo mode, wrapped in `MirrorFS` (repeats each save in this computer's copy, or works in that copy under the data folder's own paths) and `QueuedFS` (writes to one file in order, a burst collapsed, all held back while something needs the folder to stay as it is). |
+| Storage | `src/lib/repo.ts`, `src/lib/csv.ts`, `src/lib/dataRows.ts`, `src/lib/fs.ts` | `repo.ts` maps everything onto the `.csv` / `.md` files (see [Data file reference](data-files.md)). `fs.ts` is either the Tauri backend or an in-memory file system for demo mode, wrapped in `MirrorFS` (repeats each save in this computer's copy, or works in that copy under the data folder's own paths) and `QueuedFS` (writes to one file in order, a burst collapsed, all held back while something needs the folder to stay as it is). |
 | This computer's copy | `src/lib/offline.ts`, `src/lib/batchSync.ts`, `src/lib/merge.ts`, `src/lib/totals.ts`, `src/lib/clashes.ts` | `offline.ts`: the copy itself, its starting point and the marker, and the decision at boot. `batchSync.ts` sends this computer's changes to the data folder, in batches while it's there and all at once when it's back, with a 3-way, row-by-row join (`merge.ts`; `FILE_RULES` in `repo.ts` says how each file joins). `totals.ts` then puts right the totals of tests marked per question and what those tests are out of, and `clashes.ts` says in words what both computers changed. |
 | Tools | `src/plugins/` | Optional tools, compiled in and lazily loaded, switched on in Settings → Tools. See [`src/plugins/README.md`](../src/plugins/README.md) to add one. |
 | Desktop shell | `src-tauri/` | Minimal Rust (Tauri 2): `read_text`, `read_text_opt`, `write_atomic`, `write_binary`, `path_exists`, `mkdirs`, `list_dir`, `rename_path`, `snapshot_backup` (which also refreshes this computer's copy), and `copy_folder` / `remove_local` (only inside the app's own local folder), all on the blocking pool; the file operations are in `fsops.rs` with tests (`rustc --edition 2021 --test src-tauri/src/fsops.rs`, likewise `backup_policy.rs` and `links.rs`; CI runs all three). Plus the dialog plugin for folder and save-as pickers, and the single-instance plugin so a second launch focuses the open window. The window opens hidden (`tauri.conf.json`) and the page shows it once its first screen is drawn and the window is painted in the theme's colours (`store/theme.ts`), so a dark theme never flashes white; `lib.rs` shows it anyway after 4 s if the page never gets that far. A strict CSP (`default-src 'self'`); the page makes no network requests. A link that leads out of the app (in a class's notes) is opened in the computer's browser instead of in the window (`links.rs`, with the `open` crate). The updater plugin (Rust side) fetches the release list and installer from GitHub, only when asked (`lib/updates.ts`, Settings → General → Updates). |
@@ -59,6 +59,16 @@ Design points worth keeping:
   stays saved. A drive that can't flush, as some network drives can't, works as if it hadn't been asked.
   `snapshot_backup` copies the data folder into `backups/` at each launch and keeps the newest 14. It flushes each file
   only when the backups are on this computer: on a cloud or network drive that could take long, and saves wait for it.
+  A file it can't read doesn't stop it: the rest is copied, and the app is told which are missing (`Notice` in
+  `appStore.ts`). This computer's first copy isn't worked in without one of its files.
+- **A failed save is kept by its file.** `QueuedFS.save` keeps what was to be in a file that couldn't be written, until
+  that file is written. Reading the file gives that version, so nothing older is shown or saved over it. The banner
+  names all of them, so a save that works doesn't hide one that didn't. Several files saved together go through
+  `allSaved`, which tries each of them. A change that needs more than its files written again is `asWhole` in `guarded`.
+- **What Excel saved is read as it was meant.** `dataRows.ts` turns decimal commas, slashed dates and words in other
+  capitals into what the app itself saves, for `repo.ts` and for `merge.ts`, which would otherwise see a change in every
+  row. What can't be read isn't guessed at: it's named (`unreadableIn`). A new column with a number, a date or a fixed
+  set of words belongs in its list.
 - **UTC on disk, the chosen zone on screen.** Timestamps are stored as ISO 8601 UTC; `time.ts` shows them in the
   zone from Settings.
 - **One class at a time.** The store's setters write to the class that is open, so nothing begun in one class may
@@ -94,9 +104,12 @@ Design points worth keeping:
   folder was there, or for an hour in any case; a class at once if a new class has the very same class list, as it was
   renamed then. While the app works in the folder itself, `MirrorFS` remembers which files were there, and `readClass`
   (`appStore.ts`) doesn't open a class without them.
+- **Empty isn't cleared.** The app always writes a list's column names, so a file with nothing in it is damaged or still
+  on its way (`isEmptied` in `dataFiles.ts`). It's treated as one that isn't there: this computer's version stays, and
+  goes back only when the teacher presses **Put back**.
 - **Closing loses nothing.** Every save is registered (`guarded` in `appStore.ts`), and the window closes once they're
   all on the disk: after the last send, and again at the very end for what was typed during it. `closing.test.ts` types a
-  mark at every step.
+  mark at every step. If something still couldn't be saved by then, the teacher is asked first (`mayClose`).
 - **A box shows what is saved.** Marks and weights can change while their page is open, when another computer's come in.
   So those boxes are `SavedInput`s, not inputs filled once with `defaultValue`: only the box being typed in shows what
   is typed, until it is left.

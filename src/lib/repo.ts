@@ -26,9 +26,10 @@
 
 import { isValidTimeZone } from "./time";
 import { snapBehaviourColour } from "./behaviourColours";
-import { getFS } from "./fs";
-import { isDataFile } from "./dataFiles";
-import { CsvRecord, parseCsv, stringifyCsv, num, numOrNull } from "./csv";
+import { NotSaved, getFS } from "./fs";
+import { NOT_COPIED, isDataFile } from "./dataFiles";
+import { CsvRecord, stringifyCsv, num, numOrNull } from "./csv";
+import { readRows } from "./dataRows";
 import { visitSeconds } from "./stats";
 import { DEFAULT_NOTE_SECTIONS, Note, asKind, notesToRows, renameSectionInNotes, rowsToNotes } from "./notes";
 import {
@@ -171,9 +172,7 @@ export async function listClasses(dataDir: string): Promise<ClassInfo[]> {
 }
 
 export async function saveClassInfo(dataDir: string, info: ClassInfo): Promise<void> {
-  const fs = getFS();
-  await fs.mkdirs(classDir(dataDir, info.name));
-  await fs.writeAtomic(p(classDir(dataDir, info.name), "class.md"), serializeClassMd(info));
+  await getFS().save(p(classDir(dataDir, info.name), "class.md"), serializeClassMd(info));
 }
 
 export async function renameClass(dataDir: string, oldName: string, newName: string): Promise<void> {
@@ -182,10 +181,37 @@ export async function renameClass(dataDir: string, oldName: string, newName: str
 
 // ---------- generic CSV helpers ----------
 
-const csvRows = (text: string | null) => (text === null ? [] : parseCsv(text));
+let onFileRead: ((path: string, text: string) => void) | null = null;
+/** Be told of each data file with rows as it's read, with what's in it: something in it may need the teacher (null: stop). */
+export function watchFiles(listener: typeof onFileRead): void {
+  onFileRead = listener;
+}
 
-async function loadCsvFile(path: string): Promise<ReturnType<typeof parseCsv>> {
-  return csvRows(await getFS().readTextIfExists(path));
+async function readFile(path: string): Promise<string | null> {
+  const text = await getFS().readTextIfExists(path);
+  if (text !== null) onFileRead?.(path, text);
+  return text;
+}
+
+async function loadCsvFile(path: string): Promise<CsvRecord[]> {
+  return readRows(path, await readFile(path));
+}
+
+/**
+ * Do something in every class, also when it fails in one: a save that failed is
+ * kept (QueuedFS), but only if it was tried. Then throws why, and first of all
+ * what wasn't about a save, as that has to be done again.
+ */
+async function inEveryClass(dataDir: string, work: (className: string) => Promise<void>): Promise<void> {
+  await allSaved((await listClasses(dataDir)).map(({ name }) => work(name)));
+}
+
+/** Settles once each of these saves is made, or has failed. Throws why, if any has: see inEveryClass. */
+export async function allSaved(saves: Promise<void>[]): Promise<void> {
+  const errors = (await Promise.allSettled(saves)).flatMap((s) => (s.status === "rejected" ? [s.reason as unknown] : []));
+  if (errors.length === 0) return;
+  const notSaved = errors.filter((e) => e instanceof NotSaved);
+  throw errors.find((e) => !(e instanceof NotSaved)) ?? new NotSaved(notSaved.flatMap((e) => e.paths), notSaved[0]);
 }
 
 // ---------- students ----------
@@ -193,11 +219,11 @@ async function loadCsvFile(path: string): Promise<ReturnType<typeof parseCsv>> {
 const STUDENT_COLS = ["id", "first_name", "last_name", "adam_no", "gender", "flags", "notes"];
 
 export async function loadStudents(dataDir: string, className: string): Promise<Student[]> {
-  return parseStudents(await getFS().readTextIfExists(p(classDir(dataDir, className), "students.csv")));
+  return parseStudents(await readFile(p(classDir(dataDir, className), "students.csv")));
 }
 
 export function parseStudents(text: string | null): Student[] {
-  return csvRows(text)
+  return readRows("students.csv", text)
     .filter((r) => r.id)
     .map((r) => ({
       id: r.id,
@@ -220,7 +246,7 @@ export async function saveStudents(dataDir: string, className: string, students:
     flags: s.flags,
     notes: s.notes,
   }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "students.csv"), stringifyCsv(rows, STUDENT_COLS));
+  await getFS().save(p(classDir(dataDir, className), "students.csv"), stringifyCsv(rows, STUDENT_COLS));
 }
 
 // ---------- attendance ----------
@@ -229,19 +255,14 @@ const ATTENDANCE_COLS = ["date", "student_id", "status", "note"];
 
 export async function loadAttendance(dataDir: string, className: string): Promise<AttendanceEntry[]> {
   const rows = await loadCsvFile(p(classDir(dataDir, className), "attendance.csv"));
-  return rows
-    .filter((r) => r.date && r.student_id)
-    .map((r) => ({
-      date: r.date,
-      studentId: r.student_id,
-      status: (["P", "A", "L", "E"].includes(r.status) ? r.status : "P") as AttendanceStatus,
-      note: r.note ?? "",
-    }));
+  const isStatus = (status: string | undefined): status is AttendanceStatus => ["P", "A", "L", "E"].includes(status ?? "");
+  // Without one that can be read, a student isn't marked for that day: counted as present, nobody would look again.
+  return rows.flatMap(({ date, student_id: studentId, status, note = "" }) => (date && studentId && isStatus(status) ? [{ date, studentId, status, note }] : []));
 }
 
 export async function saveAttendance(dataDir: string, className: string, entries: AttendanceEntry[]): Promise<void> {
   const rows = entries.map((e) => ({ date: e.date, student_id: e.studentId, status: e.status, note: e.note }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "attendance.csv"), stringifyCsv(rows, ATTENDANCE_COLS));
+  await getFS().save(p(classDir(dataDir, className), "attendance.csv"), stringifyCsv(rows, ATTENDANCE_COLS));
 }
 
 // ---------- behaviour catalog + events ----------
@@ -272,7 +293,7 @@ export async function loadBehaviourCodes(dataDir: string): Promise<BehaviourCode
 
 export async function saveBehaviourCodes(dataDir: string, codes: BehaviourCode[]): Promise<void> {
   const rows = codes.map((c) => ({ code: c.code, label: c.label, kind: c.kind, points: c.points, color: c.color, icon: c.icon }));
-  await getFS().writeAtomic(p(dataDir, "behaviours.csv"), stringifyCsv(rows, BEHAVIOUR_CODE_COLS));
+  await getFS().save(p(dataDir, "behaviours.csv"), stringifyCsv(rows, BEHAVIOUR_CODE_COLS));
 }
 
 const BEHAVIOUR_EVENT_COLS = ["timestamp", "student_id", "code", "points", "note"];
@@ -298,7 +319,7 @@ export async function saveBehaviourEvents(dataDir: string, className: string, ev
     points: e.points,
     note: e.note,
   }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "behaviour.csv"), stringifyCsv(rows, BEHAVIOUR_EVENT_COLS));
+  await getFS().save(p(classDir(dataDir, className), "behaviour.csv"), stringifyCsv(rows, BEHAVIOUR_EVENT_COLS));
 }
 
 /**
@@ -309,16 +330,16 @@ export async function saveBehaviourEvents(dataDir: string, className: string, ev
 export async function renameBehaviourCodesInClasses(dataDir: string, renames: Map<string, string>): Promise<number> {
   if (renames.size === 0) return 0;
   let changed = 0;
-  for (const info of await listClasses(dataDir)) {
-    const events = await loadBehaviourEvents(dataDir, info.name);
-    if (!events.some((e) => renames.has(e.code))) continue;
+  await inEveryClass(dataDir, async (name) => {
+    const events = await loadBehaviourEvents(dataDir, name);
+    if (!events.some((e) => renames.has(e.code))) return;
     await saveBehaviourEvents(
       dataDir,
-      info.name,
+      name,
       events.map((e) => (renames.has(e.code) ? { ...e, code: renames.get(e.code)! } : e)),
     );
     changed++;
-  }
+  });
   return changed;
 }
 
@@ -347,7 +368,7 @@ export async function saveBathroomVisits(dataDir: string, className: string, vis
     // Pre-computed so the CSV is immediately usable in Excel; blank while out.
     duration_seconds: v.end ? visitSeconds(v) : "",
   }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "bathroom.csv"), stringifyCsv(rows, BATHROOM_COLS));
+  await getFS().save(p(classDir(dataDir, className), "bathroom.csv"), stringifyCsv(rows, BATHROOM_COLS));
 }
 
 // ---------- desks + seating ----------
@@ -388,7 +409,7 @@ export async function saveDesks(dataDir: string, className: string, desks: Desk[
     text_color: d.textColor,
     strip_color: d.stripColor,
   }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "desks.csv"), stringifyCsv(rows, DESK_COLS));
+  await getFS().save(p(classDir(dataDir, className), "desks.csv"), stringifyCsv(rows, DESK_COLS));
 }
 
 // ---------- room configuration (room.csv: key,value) ----------
@@ -432,7 +453,7 @@ export async function saveRoomConfig(dataDir: string, className: string, config:
       { key: "crop_h", value: config.crop.h },
     );
   }
-  await getFS().writeAtomic(p(classDir(dataDir, className), "room.csv"), stringifyCsv(rows, ROOM_COLS));
+  await getFS().save(p(classDir(dataDir, className), "room.csv"), stringifyCsv(rows, ROOM_COLS));
 }
 
 const SEATING_COLS = ["plan_name", "desk_id", "seat_index", "student_id"];
@@ -456,7 +477,7 @@ export async function saveSeating(dataDir: string, className: string, seats: Sea
     seat_index: s.seatIndex,
     student_id: s.studentId,
   }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "seating.csv"), stringifyCsv(rows, SEATING_COLS));
+  await getFS().save(p(classDir(dataDir, className), "seating.csv"), stringifyCsv(rows, SEATING_COLS));
 }
 
 // ---------- random-seating preferences (per class) ----------
@@ -482,7 +503,7 @@ export async function saveSeatingPrefs(dataDir: string, className: string, prefs
     ...prefs.togetherPairs.map(([a, b]) => ({ type: "together", a, b })),
     ...prefs.frontIds.map((a) => ({ type: "front", a, b: "" })),
   ];
-  await getFS().writeAtomic(p(classDir(dataDir, className), "seating_prefs.csv"), stringifyCsv(rows, SEATING_PREFS_COLS));
+  await getFS().save(p(classDir(dataDir, className), "seating_prefs.csv"), stringifyCsv(rows, SEATING_PREFS_COLS));
 }
 
 // ---------- notes (per class) and their sections (app-wide) ----------
@@ -516,7 +537,7 @@ export async function saveNotes(dataDir: string, className: string, notes: Note[
     text: r.text,
     tags: r.tags,
   }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "notes.csv"), stringifyCsv(rows, NOTE_COLS));
+  await getFS().save(p(classDir(dataDir, className), "notes.csv"), stringifyCsv(rows, NOTE_COLS));
 }
 
 const NOTE_SECTION_COLS = ["name"];
@@ -528,19 +549,19 @@ export async function loadNoteSections(dataDir: string): Promise<string[]> {
 }
 
 export async function saveNoteSections(dataDir: string, sections: string[]): Promise<void> {
-  await getFS().writeAtomic(p(dataDir, "note_sections.csv"), stringifyCsv(sections.map((name) => ({ name })), NOTE_SECTION_COLS));
+  await getFS().save(p(dataDir, "note_sections.csv"), stringifyCsv(sections.map((name) => ({ name })), NOTE_SECTION_COLS));
 }
 
 /** A renamed section carried into every class's notes (sections and tags). Returns how many classes changed. */
 export async function renameNoteSectionInClasses(dataDir: string, from: string, to: string): Promise<number> {
   let changed = 0;
-  for (const info of await listClasses(dataDir)) {
-    const notes = await loadNotes(dataDir, info.name);
+  await inEveryClass(dataDir, async (name) => {
+    const notes = await loadNotes(dataDir, name);
     const next = renameSectionInNotes(notes, from, to);
-    if (next.every((n, i) => n === notes[i])) continue;
-    await saveNotes(dataDir, info.name, next);
+    if (next.every((n, i) => n === notes[i])) return;
+    await saveNotes(dataDir, name, next);
     changed++;
-  }
+  });
   return changed;
 }
 
@@ -562,7 +583,9 @@ export async function saveReportComments(dataDir: string, className: string, com
   // which comments were edited when (and joining two computers' copies can
   // tell an edited comment from an untouched one).
   const path = p(classDir(dataDir, className), "report_comments.csv");
-  const before = new Map((await loadCsvFile(path)).map((r) => [r.student_id, r]));
+  // (One that can't be read just now is only the times less.)
+  const rowsBefore = await loadCsvFile(path).catch(() => []);
+  const before = new Map(rowsBefore.map((r) => [r.student_id, r]));
   const now = new Date().toISOString();
   const rows = Object.entries(comments)
     .filter(([, comment]) => comment.trim())
@@ -570,7 +593,7 @@ export async function saveReportComments(dataDir: string, className: string, com
       const old = before.get(student_id);
       return { student_id, comment, updated: old && old.comment === comment && old.updated ? old.updated : now };
     });
-  await getFS().writeAtomic(path, stringifyCsv(rows, REPORT_COMMENT_COLS));
+  await getFS().save(path, stringifyCsv(rows, REPORT_COMMENT_COLS));
 }
 
 // ---------- lesson history (per class) ----------
@@ -619,7 +642,7 @@ export async function saveLessons(dataDir: string, className: string, lessons: L
     positives: l.positives,
     negatives: l.negatives,
   }));
-  await getFS().writeAtomic(p(classDir(dataDir, className), "lessons.csv"), stringifyCsv(rows, LESSON_COLS));
+  await getFS().save(p(classDir(dataDir, className), "lessons.csv"), stringifyCsv(rows, LESSON_COLS));
 }
 
 // ---------- reusable room layout templates (shared across classes) ----------
@@ -644,9 +667,7 @@ export async function saveLayoutTemplate(
   desks: Desk[],
   config: RoomConfig,
 ): Promise<void> {
-  const fs = getFS();
   const dir = templateDir(dataDir, name);
-  await fs.mkdirs(dir);
   const deskRows = desks.map((d) => ({
     desk_id: d.id,
     label: d.label,
@@ -660,7 +681,6 @@ export async function saveLayoutTemplate(
     text_color: d.textColor,
     strip_color: d.stripColor,
   }));
-  await fs.writeAtomic(p(dir, "desks.csv"), stringifyCsv(deskRows, DESK_COLS));
   // Template keeps display settings but not a class-specific crop.
   const roomRows: Array<{ key: string; value: string | number }> = [
     { key: "front_edge", value: config.frontEdge },
@@ -668,7 +688,8 @@ export async function saveLayoutTemplate(
     { key: "desk_font_scale", value: config.deskFontScale },
     { key: "label_font_scale", value: config.labelFontScale },
   ];
-  await fs.writeAtomic(p(dir, "room.csv"), stringifyCsv(roomRows, ROOM_COLS));
+  const fs = getFS();
+  await allSaved([fs.save(p(dir, "desks.csv"), stringifyCsv(deskRows, DESK_COLS)), fs.save(p(dir, "room.csv"), stringifyCsv(roomRows, ROOM_COLS))]);
 }
 
 export async function loadLayoutTemplate(
@@ -718,11 +739,11 @@ export async function deleteLayoutTemplate(dataDir: string, name: string): Promi
 const ASSESSMENT_COLS = ["assessment_id", "title", "date", "total_marks", "category", "question_count", "content_area", "kind", "weight"];
 
 export async function loadAssessments(dataDir: string, className: string): Promise<Assessment[]> {
-  return parseAssessments(await getFS().readTextIfExists(p(classDir(dataDir, className), "assessments.csv")));
+  return parseAssessments(await readFile(p(classDir(dataDir, className), "assessments.csv")));
 }
 
 export function parseAssessments(text: string | null): Assessment[] {
-  return csvRows(text)
+  return readRows("assessments.csv", text)
     .filter((r) => r.assessment_id)
     .map((r) => ({
       id: r.assessment_id,
@@ -754,7 +775,7 @@ export function assessmentsText(assessments: Assessment[]): string {
 }
 
 export async function saveAssessments(dataDir: string, className: string, assessments: Assessment[]): Promise<void> {
-  await getFS().writeAtomic(p(classDir(dataDir, className), "assessments.csv"), assessmentsText(assessments));
+  await getFS().save(p(classDir(dataDir, className), "assessments.csv"), assessmentsText(assessments));
 }
 
 // ---------- assessment questions + per-question marks (per class) ----------
@@ -762,12 +783,12 @@ export async function saveAssessments(dataDir: string, className: string, assess
 const QUESTION_COLS = ["assessment_id", "q_number", "topic", "marks", "cognitive_level", "question_id"];
 
 export async function loadAssessmentQuestions(dataDir: string, className: string): Promise<AssessmentQuestion[]> {
-  return parseAssessmentQuestions(await getFS().readTextIfExists(p(classDir(dataDir, className), "assessment_questions.csv")));
+  return parseAssessmentQuestions(await readFile(p(classDir(dataDir, className), "assessment_questions.csv")));
 }
 
 export function parseAssessmentQuestions(text: string | null): AssessmentQuestion[] {
   const seen = new Set<string>();
-  return csvRows(text)
+  return readRows("assessment_questions.csv", text)
     .filter((r) => r.assessment_id && r.q_number)
     .map((r) => {
       // Two questions can't share an id: in a row copied by hand it doesn't count.
@@ -798,7 +819,7 @@ export async function saveAssessmentQuestions(
     cognitive_level: q.cognitiveLevel,
     question_id: q.id,
   }));
-  await getFS().writeAtomic(
+  await getFS().save(
     p(classDir(dataDir, className), "assessment_questions.csv"),
     stringifyCsv(rows, QUESTION_COLS),
   );
@@ -812,10 +833,11 @@ export async function saveAssessmentQuestions(
 
 const QUESTION_MARK_COLS = ["assessment_id", "student_id", "q_number", "mark", "question_id"];
 
-const questionMarkRows = (text: string | null) => csvRows(text).filter((r) => r.assessment_id && r.student_id && (r.q_number || r.question_id));
+const questionMarkRows = (text: string | null) =>
+  readRows("question_marks.csv", text).filter((r) => r.assessment_id && r.student_id && (r.q_number || r.question_id));
 
 export async function loadQuestionMarks(dataDir: string, className: string): Promise<QuestionMark[]> {
-  const text = getFS().readTextIfExists(p(classDir(dataDir, className), "question_marks.csv"));
+  const text = readFile(p(classDir(dataDir, className), "question_marks.csv"));
   return parseQuestionMarks(...(await Promise.all([text, loadAssessmentQuestions(dataDir, className)])));
 }
 
@@ -862,7 +884,7 @@ function questionMarksText(marks: QuestionMark[], questions: AssessmentQuestion[
 
 /** `questions` are the class's questions now: each mark is saved with its question's id. */
 export async function saveQuestionMarks(dataDir: string, className: string, marks: QuestionMark[], questions: AssessmentQuestion[]): Promise<void> {
-  await getFS().writeAtomic(p(classDir(dataDir, className), "question_marks.csv"), questionMarksText(marks, questions));
+  await getFS().save(p(classDir(dataDir, className), "question_marks.csv"), questionMarksText(marks, questions));
 }
 
 /**
@@ -889,11 +911,11 @@ export function marksToNumber(text: string | null, questions: AssessmentQuestion
 const MARK_COLS = ["assessment_id", "student_id", "mark", "comment"];
 
 export async function loadMarks(dataDir: string, className: string): Promise<Mark[]> {
-  return parseMarks(await getFS().readTextIfExists(p(classDir(dataDir, className), "marks.csv")));
+  return parseMarks(await readFile(p(classDir(dataDir, className), "marks.csv")));
 }
 
 export function parseMarks(text: string | null): Mark[] {
-  return csvRows(text)
+  return readRows("marks.csv", text)
     .filter((r) => r.assessment_id && r.student_id)
     .map((r) => ({
       assessmentId: r.assessment_id,
@@ -914,7 +936,7 @@ export function marksText(marks: Mark[]): string {
 }
 
 export async function saveMarks(dataDir: string, className: string, marks: Mark[]): Promise<void> {
-  await getFS().writeAtomic(p(classDir(dataDir, className), "marks.csv"), marksText(marks));
+  await getFS().save(p(classDir(dataDir, className), "marks.csv"), marksText(marks));
 }
 
 // ---------- assessable topic bank (app-wide, keyed by grade) ----------
@@ -937,7 +959,7 @@ export async function loadTopics(dataDir: string): Promise<TopicEntry[]> {
 
 export async function saveTopics(dataDir: string, topics: TopicEntry[]): Promise<void> {
   const rows = topics.map((t) => ({ grade: t.grade, area: t.area, subtopic: t.subtopic, short: t.short }));
-  await getFS().writeAtomic(p(dataDir, "topics.csv"), stringifyCsv(rows, TOPIC_COLS));
+  await getFS().save(p(dataDir, "topics.csv"), stringifyCsv(rows, TOPIC_COLS));
 }
 
 // ---------- cognitive levels (app-wide, editable) ----------
@@ -952,7 +974,7 @@ export async function loadCognitiveLevels(dataDir: string): Promise<CognitiveLev
 
 export async function saveCognitiveLevels(dataDir: string, levels: CognitiveLevel[]): Promise<void> {
   const rows = levels.map((l) => ({ code: l.code, label: l.label }));
-  await getFS().writeAtomic(p(dataDir, "cognitive_levels.csv"), stringifyCsv(rows, COGNITIVE_LEVEL_COLS));
+  await getFS().save(p(dataDir, "cognitive_levels.csv"), stringifyCsv(rows, COGNITIVE_LEVEL_COLS));
 }
 
 // ---------- timer presets (app-wide, reusable clock configurations) ----------
@@ -980,7 +1002,7 @@ export async function saveTimerPresets(dataDir: string, presets: TimerPreset[]):
     display: t.display,
     chime: t.chime ? "true" : "false",
   }));
-  await getFS().writeAtomic(p(dataDir, "timer_presets.csv"), stringifyCsv(rows, TIMER_PRESET_COLS));
+  await getFS().save(p(dataDir, "timer_presets.csv"), stringifyCsv(rows, TIMER_PRESET_COLS));
 }
 
 // ---------- backup snapshots ----------
@@ -996,16 +1018,22 @@ export interface BackupRef {
   stamp: string;
   /** In this computer's backups, rather than the data folder's backups/. */
   onThisComputer: boolean;
+  /** Files that couldn't be read when it was made, so aren't in it. */
+  missing: string[];
 }
 
 async function snapshotsIn(dir: string, onThisComputer: boolean): Promise<BackupRef[]> {
   const fs = getFS();
   if (!(await fs.exists(dir))) return [];
   const entries = await fs.listDir(dir);
-  return entries
+  const backups = entries
     .filter((e) => e.isDir && !e.name.startsWith("."))
-    .map((e) => ({ dir, stamp: e.name, onThisComputer }))
-    .sort((a, b) => b.stamp.localeCompare(a.stamp));
+    .map(async (e) => {
+      const list = await fs.readTextIfExists(p(dir, e.name, NOT_COPIED)).catch(() => null);
+      const missing = (list ?? "").split(/\r?\n/).map((line) => line.split("\t")[0]).filter(Boolean);
+      return { dir, stamp: e.name, onThisComputer, missing };
+    });
+  return (await Promise.all(backups)).sort((a, b) => b.stamp.localeCompare(a.stamp));
 }
 
 /**
@@ -1168,7 +1196,7 @@ export async function saveUserPrefs(dataDir: string, prefs: UserPrefs): Promise<
         .join(";"),
     },
   ];
-  await getFS().writeAtomic(p(dataDir, "settings.csv"), stringifyCsv(rows, SETTINGS_COLS));
+  await getFS().save(p(dataDir, "settings.csv"), stringifyCsv(rows, SETTINGS_COLS));
 }
 
 // ---------- joining two copies of a file (see merge.ts) ----------

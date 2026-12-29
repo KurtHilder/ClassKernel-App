@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { backupStamp, nowIso, today } from "../lib/id";
-import { diskFS, folderFinds, getFS, isTauri, onWorkWrite, setFolder } from "../lib/fs";
+import { NotSaved, Snapshot, diskFS, folderFinds, getFS, isTauri, onWorkWrite, setFolder } from "../lib/fs";
+import { isEmptied } from "../lib/dataFiles";
+import { unreadableIn } from "../lib/dataRows";
 import { FolderAway, Missing, REMOVED_AFTER_MS, SendReport, countAsRemoved, holdsSameData, needsALook, sendChanges, takeInFirst } from "../lib/batchSync";
 import * as repo from "../lib/repo";
 import {
@@ -90,11 +92,36 @@ export type View =
 
 const DATA_DIR_KEY = "classkernel.dataDir";
 const draftsKey = (className: string) => `classkernel.noteDrafts.${className}`;
+const longDraftsKey = (className: string) => `classkernel.longNoteDrafts.${className}`;
 
 /** A note typed and kept as a draft (Draft in the quick-note box) until it's sent, thrown away, or the lesson ends. */
 export interface NoteDraft {
   text: string;
   tags: string[];
+}
+
+/** A detailed note or a Form F as far as it's been written, kept until it's saved or thrown away. */
+export interface LongNoteDraft {
+  studentId: string;
+  /** YYYY-MM-DD */
+  date: string;
+  sections: Record<string, string>;
+}
+
+/** What a draft is kept under: the note that's being changed, or the kind of the new one and whom it's about. */
+export const longDraftKey = ({ kind, noteId, studentId }: Pick<NoteEditorRequest, "kind" | "noteId" | "studentId">) =>
+  noteId ? `${kind}|${noteId}` : `${kind}|new|${studentId}`;
+
+/** Something about the teacher's files that they should know. It stays above the page until it's dismissed, or over. */
+export interface Notice {
+  /** What it's about: a newer one takes its place. */
+  id: "backup" | "emptied" | "unreadable";
+  title: string;
+  /** One for each file or value. */
+  items: string[];
+  /** What it means, or what to do. */
+  advice: string;
+  action?: { label: string; run: () => void };
 }
 
 /** Which note box is open: a quick note, a detailed note or a Form F, new or an existing one. */
@@ -110,19 +137,19 @@ export interface NoteEditorRequest {
   print?: boolean;
 }
 
-function readDrafts(className: string): Record<string, NoteDraft> {
+function readDrafts<T>(key: string): Record<string, T> {
   try {
-    const raw = localStorage.getItem(draftsKey(className));
-    return raw ? (JSON.parse(raw) as Record<string, NoteDraft>) : {};
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as Record<string, T>) : {};
   } catch {
     return {};
   }
 }
 
-function writeDrafts(className: string, drafts: Record<string, NoteDraft>) {
+function writeDrafts<T>(key: string, drafts: Record<string, T>) {
   try {
-    if (Object.keys(drafts).length) localStorage.setItem(draftsKey(className), JSON.stringify(drafts));
-    else localStorage.removeItem(draftsKey(className));
+    if (Object.keys(drafts).length) localStorage.setItem(key, JSON.stringify(drafts));
+    else localStorage.removeItem(key);
   } catch {
     // Kept for this session only.
   }
@@ -252,6 +279,7 @@ export interface AppState {
   sensitiveRevealed: boolean;
   /** Set when a file write failed; the teacher's edits are still in memory. */
   saveError: { label: string } | null;
+  notices: Notice[];
   /** Null while the data folder itself is open (see FolderStatus). */
   folderStatus: FolderStatus | null;
   /** What a send did that needs a look, until the teacher dismisses it. */
@@ -276,6 +304,8 @@ export interface AppState {
   notes: Note[];
   /** The open class's note drafts, by student id ("" = the lesson), kept on this computer until the lesson ends. */
   noteDrafts: Record<string, NoteDraft>;
+  /** Detailed notes and Forms F not saved yet, by longDraftKey. */
+  longNoteDrafts: Record<string, LongNoteDraft>;
   /** The note box that's open, if any (shown over every screen, teaching mode too). */
   noteEditor: NoteEditorRequest | null;
   /** The notes' sections, which are also the quick notes' tags (note_sections.csv, app-wide). */
@@ -350,6 +380,7 @@ export interface AppState {
   /** Called by the dialog component with the outcome (false/null = cancelled). */
   resolveDialog(result: boolean | string | null): void;
   retrySave(): Promise<void>;
+  dismissNotice(id: Notice["id"]): void;
 
   /** False when it wasn't created: the name is taken (a message says so) or it couldn't be saved (the save-error banner does). */
   createClass(info: ClassInfo): Promise<boolean>;
@@ -404,6 +435,7 @@ export interface AppState {
   setNoteDraft(studentId: string, draft: NoteDraft | null): void;
   /** The lesson ended: every draft for the open class is thrown away. */
   clearNoteDrafts(): void;
+  setLongNoteDraft(key: string, draft: LongNoteDraft | null): void;
   openNoteEditor(request: NoteEditorRequest): void;
   closeNoteEditor(): void;
   addLessonRecords(records: LessonRecord[]): Promise<void>;
@@ -457,7 +489,13 @@ export function setSimulateMissingFolder(fn: ((dataDir: string) => Promise<void>
   simulateMissingFolder = fn;
 }
 let dialogResolve: ((result: boolean | string | null) => void) | null = null;
-let lastFailedSave: (() => Promise<void>) | null = null;
+/**
+ * What each file is that couldn't be saved, in the teacher's words, and the
+ * class it was typed in. What was to be in it is kept by QueuedFS.
+ */
+const unsavedLabels = new Map<string, { label: string; cls: string | null }>();
+/** Changes across several files that didn't all work out: they're gone through again as a whole. */
+const toRedo = new Map<string, () => Promise<void>>();
 /** The saves under way: some have a first step (reading what's there, making a folder) before they write. */
 const saves = new Set<Promise<boolean>>();
 /** Settles once everything saved so far is on the disk (or couldn't be). */
@@ -466,6 +504,64 @@ async function everythingSaved(): Promise<void> {
     await Promise.all(saves);
     await getFS().flush();
   } while (saves.size > 0);
+  if (useApp.getState().saveError) await saveFailedAgain();
+}
+
+/** The banner names everything that isn't on the disk yet, and goes once it all is. */
+function showUnsaved(): void {
+  const { currentClass, saveError } = useApp.getState();
+  const files = getFS().notSaved();
+  for (const file of [...unsavedLabels.keys()]) if (!files.includes(file)) unsavedLabels.delete(file);
+  const labels = files.map((file) => {
+    const { label, cls } = unsavedLabels.get(file) ?? { label: file.slice(file.lastIndexOf("/") + 1), cls: null };
+    return cls && cls !== currentClass ? `${label} (${cls})` : label;
+  });
+  const all = [...new Set([...labels, ...toRedo.keys()])];
+  const label = all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}` : (all[0] ?? null);
+  if (label !== (saveError?.label ?? null)) useApp.setState({ saveError: label === null ? null : { label } });
+}
+
+let savingAgain: Promise<boolean> | null = null;
+/** Try everything that couldn't be saved once more. Resolves true if it's all on the disk. */
+async function saveFailedAgain(): Promise<boolean> {
+  // A try under way may have been too early.
+  if (savingAgain && (await savingAgain)) return true;
+  return (savingAgain ??= tryAgain().finally(() => (savingAgain = null)));
+}
+async function tryAgain(): Promise<boolean> {
+  const failed = getFS().notSaved();
+  let isSaved = await getFS().saveAgain();
+  for (const [label, redo] of isSaved ? [...toRedo] : []) {
+    try {
+      await redo();
+      toRedo.delete(label);
+    } catch (e) {
+      console.error(`Still couldn't save ${label}`, e);
+      isSaved = false;
+    }
+  }
+  // A new class or template can be listed now.
+  const { dataDir } = useApp.getState();
+  const isListed = failed.some((file) => file.endsWith("/class.md") || file.includes("/layouts/"));
+  if (dataDir && isSaved && isListed) {
+    const lists = await Promise.all([repo.listClasses(dataDir), repo.listLayoutTemplates(dataDir)]).catch(() => null);
+    if (lists && useApp.getState().dataDir === dataDir) useApp.setState({ classes: lists[0], layoutTemplates: lists[1] });
+  }
+  showUnsaved();
+  return isSaved;
+}
+
+/** What was in the notices that were dismissed: the same again isn't news. */
+const dismissed = new Map<Notice["id"], string>();
+const contentOf = ({ title, items }: Notice) => JSON.stringify([title, items]);
+function tell(notice: Notice): void {
+  if (dismissed.get(notice.id) === contentOf(notice)) return;
+  useApp.setState(({ notices }) => ({ notices: [...notices.filter(({ id }) => id !== notice.id), notice] }));
+}
+/** It's over. */
+function untell(id: Notice["id"]): void {
+  dismissed.delete(id);
+  if (useApp.getState().notices.some((n) => n.id === id)) useApp.setState(({ notices }) => ({ notices: notices.filter((n) => n.id !== id) }));
 }
 
 /** A tool switched off closes with it (see keepSwitchedOn in lib/toolSwitch.ts). */
@@ -478,24 +574,29 @@ export const useApp = create<AppState>((set, get) => {
   // Wrap every file write so a failure surfaces as a banner instead of a
   // silent unhandled rejection. The in-memory edit is kept either way.
   // Resolves false when the write failed and the banner is showing for it.
-  const guarded = (label: string, fn: () => Promise<void>): Promise<boolean> => {
-    const save = tryToSave(label, fn);
+  // What was to be in a file that couldn't be written is kept, and written
+  // with the next save that works. `asWhole`: that isn't enough, as what comes
+  // after it in `fn` has to be done as well.
+  const guarded = (label: string, fn: () => Promise<void>, asWhole = false): Promise<boolean> => {
+    const save = tryToSave(label, fn, asWhole);
     saves.add(save);
     void save.then(() => saves.delete(save));
     return save;
   };
-  const tryToSave = async (label: string, fn: () => Promise<void>): Promise<boolean> => {
+  const tryToSave = async (label: string, fn: () => Promise<void>, asWhole: boolean): Promise<boolean> => {
+    const { dataDir, currentClass } = get();
     try {
       await fn();
-      if (get().saveError) {
-        set({ saveError: null });
-        lastFailedSave = null;
-      }
+      toRedo.delete(label);
+      showUnsaved();
+      if (get().saveError && !savingAgain) void saveFailedAgain();
       return true;
     } catch (e) {
       console.error(`Save failed: ${label}`, e);
-      lastFailedSave = fn;
-      set({ saveError: { label } });
+      const inClass = dataDir && currentClass ? `${repo.classDir(dataDir, currentClass)}/` : null;
+      for (const file of e instanceof NotSaved ? e.paths : []) unsavedLabels.set(file, { label, cls: inClass && file.startsWith(inClass) ? currentClass : null });
+      if (asWhole || !(e instanceof NotSaved)) toRedo.set(label, fn);
+      showUnsaved();
       return false;
     }
   };
@@ -520,6 +621,7 @@ export const useApp = create<AppState>((set, get) => {
   dialog: null,
   sensitiveRevealed: false,
   saveError: null,
+  notices: [],
   folderStatus: null,
   syncReport: null,
 
@@ -539,6 +641,7 @@ export const useApp = create<AppState>((set, get) => {
   reportComments: {},
   notes: [],
   noteDrafts: {},
+  longNoteDrafts: {},
   noteEditor: null,
   noteSections: [...DEFAULT_NOTE_SECTIONS],
   roomConfig: DEFAULT_ROOM_CONFIG,
@@ -599,6 +702,15 @@ export const useApp = create<AppState>((set, get) => {
       get().showToast("This computer's latest changes haven't reached your data folder yet — try again once Google Drive is back");
       return;
     }
+    if (path !== get().dataDir && get().saveError && !(await saveFailedAgain())) {
+      const ok = await get().confirmDialog({
+        title: "Open another folder without saving?",
+        body: `${UNSAVED_BODY(get().saveError?.label ?? "")} If you open another folder now, those changes are lost.`,
+        confirmLabel: "Open anyway",
+        danger: true,
+      });
+      if (!ok) return;
+    }
     const paths = await localPaths();
     const session = await readSession(paths);
     const isMoved = !!session && (await isReady(path)) && (await holdsSameData(paths, path));
@@ -643,12 +755,17 @@ export const useApp = create<AppState>((set, get) => {
   async openFolder(path, { kind, create = false, keepClass = false }) {
     if (batchedStatus()) await stopBatchingNow();
     const opening = ++openings;
+    const isNew = path !== get().dataDir;
+    if (isNew) getFS().forgetUnsaved(path);
     const paths = await localPaths();
     const keepsCopies = isTauri() || !!simulateMissingFolder || simulateDrive;
     // Google Drive may not show a file just when the app opens. So it opens from this computer's copy whenever there is one.
     let inCopy = kind === "copy";
     if (kind === "data") {
-      await repo.ensureDataDir(path, create);
+      await repo.ensureDataDir(path, create).catch((e) => {
+        if (isNew) getFS().forgetUnsaved(path);
+        throw e;
+      });
       if (isTauri()) {
         try {
           localStorage.setItem(DATA_DIR_KEY, path);
@@ -664,6 +781,13 @@ export const useApp = create<AppState>((set, get) => {
     if (inCopy) {
       await startOfflineSession(paths, path);
       await mendCopy(paths);
+    }
+    getFS().forgetUnsaved(path, true);
+    if (isNew) {
+      toRedo.clear();
+      lookForUnreadable(path);
+      untell("emptied");
+      untell("backup");
     }
     // The copy stands in for the folder, under the folder's own paths: whatever the folder does, nothing here has to change.
     setFolder(path, null, inCopy ? paths.copy : null);
@@ -682,8 +806,12 @@ export const useApp = create<AppState>((set, get) => {
     const active = classes.filter((c) => !c.archived);
     const reopen = keepClass && previous && classes.some((c) => c.name === previous) ? previous : active[0]?.name;
     // Opening a class while sending in batches is a pause: what's waiting goes now.
-    if (reopen) await get().openClass(reopen);
-    else if (batchedStatus()) void send(true);
+    showUnsaved();
+    if (reopen) {
+      await get().openClass(reopen);
+      // Not only that class: the folder went away while it was being read.
+      if (!inCopy && get().currentClass === null && !(await isReady(path))) throw new Error(`${path} can't be read just now`);
+    } else if (batchedStatus()) void send(true);
     if (kind === "copy") return;
     if (inCopy) carryOn(paths, path);
     else if (keepsCopies) backUpAndCopy(paths, path, opening);
@@ -967,20 +1095,14 @@ export const useApp = create<AppState>((set, get) => {
   },
 
   async retrySave() {
-    const fn = lastFailedSave;
-    if (!fn) {
-      set({ saveError: null });
-      return;
-    }
-    try {
-      await fn();
-      lastFailedSave = null;
-      set({ saveError: null });
-      get().showToast("Saved");
-    } catch (e) {
-      console.error("Retry save failed", e);
-      get().showToast("Still couldn't save — check the data folder is reachable");
-    }
+    const isSaved = await saveFailedAgain();
+    get().showToast(isSaved ? "Saved" : "Still couldn't save — check the data folder is reachable");
+  },
+
+  dismissNotice(id) {
+    const notice = get().notices.find((n) => n.id === id);
+    if (notice) dismissed.set(id, contentOf(notice));
+    set({ notices: get().notices.filter((n) => n.id !== id) });
   },
 
   async createClass(info) {
@@ -1012,8 +1134,10 @@ export const useApp = create<AppState>((set, get) => {
     if (!dataDir) return;
     for (const { name } of classes) if (!before.some((c) => c.name === name)) folderFinds().startAfresh(repo.classDir(dataDir, name));
     await guarded("classes and students", async () => {
-      for (const info of classes) await repo.saveClassInfo(dataDir, info);
-      for (const [name, list] of students) await repo.saveStudents(dataDir, name, list);
+      await repo.allSaved([
+        ...classes.map((info) => repo.saveClassInfo(dataDir, info)),
+        ...[...students].map(([name, list]) => repo.saveStudents(dataDir, name, list)),
+      ]);
     });
     set({ classes: await repo.listClasses(dataDir) });
     if (currentClass && students.has(currentClass)) set({ students: students.get(currentClass)! });
@@ -1025,11 +1149,16 @@ export const useApp = create<AppState>((set, get) => {
     if (!dataDir) return;
     const turn = ++classTurns;
     if (name !== open) await takeInFirst(await localPaths(), dataDir, name, takeInUntil);
-    const data = await readClass(dataDir, name);
+    let why = `Your data folder isn't showing all of ${name}'s files just now, so it wasn't opened`;
+    const data = await readClass(dataDir, name).catch((e) => {
+      console.error(`Couldn't read the class ${name}`, e);
+      why = `${name} wasn't opened, as one of its files can't be read. ${describeError(e).replace(/^.*?(?=classes\/)/, "")}`;
+      return null;
+    });
     // Another class was asked for meanwhile.
     if (turn !== classTurns) return;
     if (!data) {
-      showToast(`Your data folder isn't showing all of ${name}'s files just now, so it wasn't opened`, {
+      showToast(why, {
         label: "Try again",
         run: () => void get().openClass(name),
       });
@@ -1040,7 +1169,8 @@ export const useApp = create<AppState>((set, get) => {
       currentClass: name,
       dashboardStudent: null,
       ...data,
-      noteDrafts: readDrafts(name),
+      noteDrafts: readDrafts<NoteDraft>(draftsKey(name)),
+      longNoteDrafts: readDrafts<LongNoteDraft>(longDraftsKey(name)),
       noteEditor: null,
       seatingLockedAt: readSeatedAt(name),
       lessonRunningSince: readLessonRunning(name),
@@ -1048,6 +1178,7 @@ export const useApp = create<AppState>((set, get) => {
       // An Undo still showing is for the class it was made in: pressed now, it would change this one.
       toast: isUndo(toast) && name !== currentClass ? null : toast,
     });
+    showUnsaved();
     // Another class is a natural pause: send what's waiting, and take in changes made elsewhere.
     if (batchedStatus()) void send(true);
   },
@@ -1085,6 +1216,10 @@ export const useApp = create<AppState>((set, get) => {
       if (!renamed) get().showToast(`Couldn't rename the class: ${describeError(e)}`);
     }
     if (!renamed) return false;
+    for (const key of [draftsKey, longDraftsKey]) {
+      writeDrafts(key(newName), readDrafts(key(oldName)));
+      writeDrafts(key(oldName), {});
+    }
     set({ classes: await repo.listClasses(dataDir) });
     if (get().currentClass === oldName) await get().openClass(newName);
     return true;
@@ -1164,8 +1299,8 @@ export const useApp = create<AppState>((set, get) => {
         const { currentClass, behaviourEvents: events } = get();
         if (currentClass && events.some((e) => e.code === newCode)) await repo.saveBehaviourEvents(dataDir, currentClass, events);
         await repo.renameBehaviourCodesInClasses(dataDir, renames);
-        await repo.saveBehaviourCodes(dataDir, codes);
-      });
+        await repo.saveBehaviourCodes(dataDir, get().behaviourCodes);
+      }, true);
     }
     return true;
   },
@@ -1246,8 +1381,8 @@ export const useApp = create<AppState>((set, get) => {
     if (dataDir) {
       await guarded("the notes", async () => {
         await repo.renameNoteSectionInClasses(dataDir, from, name);
-        await repo.saveNoteSections(dataDir, sections);
-      });
+        await repo.saveNoteSections(dataDir, get().noteSections);
+      }, true);
     }
     return true;
   },
@@ -1258,13 +1393,22 @@ export const useApp = create<AppState>((set, get) => {
     if (draft && (draft.text.trim() || draft.tags.length)) next[studentId] = draft;
     else delete next[studentId];
     set({ noteDrafts: next });
-    if (currentClass) writeDrafts(currentClass, next);
+    if (currentClass) writeDrafts(draftsKey(currentClass), next);
   },
 
   clearNoteDrafts() {
     const { currentClass } = get();
     set({ noteDrafts: {} });
-    if (currentClass) writeDrafts(currentClass, {});
+    if (currentClass) writeDrafts(draftsKey(currentClass), {});
+  },
+
+  setLongNoteDraft(key, draft) {
+    const { currentClass, longNoteDrafts } = get();
+    // The last one written in is the last in the list.
+    const { [key]: _, ...next } = longNoteDrafts;
+    if (draft) next[key] = draft;
+    set({ longNoteDrafts: next });
+    if (currentClass) writeDrafts(longDraftsKey(currentClass), next);
   },
 
   openNoteEditor(request) {
@@ -1326,8 +1470,7 @@ export const useApp = create<AppState>((set, get) => {
     set({ desks: template.desks, roomConfig: nextConfig });
     // Applied either way; if the files can't be written, the banner says so and offers Try again.
     await guarded("the room layout", async () => {
-      await repo.saveDesks(dataDir, currentClass, template.desks);
-      await repo.saveRoomConfig(dataDir, currentClass, nextConfig);
+      await repo.allSaved([repo.saveDesks(dataDir, currentClass, template.desks), repo.saveRoomConfig(dataDir, currentClass, nextConfig)]);
     });
     return true;
   },
@@ -1371,7 +1514,7 @@ export const useApp = create<AppState>((set, get) => {
     if (!dataDir || !currentClass) return;
     // Both files, so the ids the marks are saved with are always the questions' own.
     await guarded("assessment questions", async () => {
-      await Promise.all([
+      await repo.allSaved([
         repo.saveAssessmentQuestions(dataDir, currentClass, assessmentQuestions),
         repo.saveQuestionMarks(dataDir, currentClass, questionMarks, assessmentQuestions),
       ]);
@@ -1568,11 +1711,16 @@ function backUpAndCopy(paths: LocalPaths, realDir: string, opening: number): voi
       await endOfflineSession(paths);
       await disk.removeLocal(paths.copy);
     }
-    await disk.snapshot(realDir, backupStamp(), repo.BACKUP_DAYS_TO_KEEP, copy, backupsFor(paths));
-    if (!copy || !isWanted()) return false;
+    const { notCopied } = await disk.snapshot(realDir, backupStamp(), repo.BACKUP_DAYS_TO_KEEP, copy, backupsFor(paths));
+    if (opening === openings) tellBackup(notCopied);
+    // Without one of the files, it isn't a copy to work in: the next start makes it.
+    if (!copy || !isWanted() || notCopied.length > 0) return false;
     const copied = await walk(paths.copy, "", disk);
     // A class that isn't shown with all its files now (readClass) would be without them in the copy.
     if (folderFinds().expected().some((rel) => !copied.includes(rel) && copied.includes(rel.replace(/^(classes\/[^/]+\/).*/, "$1class.md")))) return false;
+    // The same with one that had something in it, and is empty now.
+    const isBlank = await Promise.all(folderFinds().expected().map(async (rel) => isEmptied(await disk.readTextIfExists(`${paths.copy}/${rel}`))));
+    if (isBlank.includes(true)) return false;
     await writeSource(paths, realDir);
     await startOfflineSession(paths, realDir);
     let matched = new Map<string, string | null>();
@@ -1604,7 +1752,29 @@ function backUpAndCopy(paths: LocalPaths, realDir: string, opening: number): voi
       const [classes, layoutTemplates] = await Promise.all([repo.listClasses(realDir), repo.listLayoutTemplates(realDir)]);
       if (useApp.getState().dataDir === realDir) useApp.setState({ classes, layoutTemplates });
     })
-    .catch((e) => console.warn("Couldn't back up the data folder, or copy it to this computer", e));
+    .catch((e) => {
+      console.warn("Couldn't back up the data folder, or copy it to this computer", e);
+      if (opening === openings) tellNoBackup(e);
+    });
+}
+
+/** Say which files aren't in the backup that was just made. */
+function tellBackup(notCopied: Snapshot["notCopied"]): void {
+  if (notCopied.length === 0) return untell("backup");
+  tell({
+    id: "backup",
+    title: "This start's backup isn't complete",
+    items: notCopied.map(({ file }) => `${file} couldn't be read, so it isn't in the backup.`),
+    advice: "Is it open in another program, such as Excel? Close it there and start ClassKernel again to have it backed up. Earlier backups aren't affected.",
+  });
+}
+function tellNoBackup(e: unknown): void {
+  tell({
+    id: "backup",
+    title: "No backup could be made at this start",
+    items: [describeError(e)],
+    advice: "It's tried again when ClassKernel next starts. If this keeps showing, check that the disk isn't full, or pass this line on.",
+  });
 }
 
 /** Work in this computer's copy again: it's current, kept so by every save made in the data folder itself. */
@@ -1638,9 +1808,15 @@ function workBatched(realDir: string, pending = false): void {
  * folder.
  */
 function carryOn(paths: LocalPaths, realDir: string): void {
+  const opening = openings;
   void sendChain
     .then(() => diskFS().snapshot(realDir, backupStamp(), repo.BACKUP_DAYS_TO_KEEP, undefined, backupsFor(paths)))
-    .catch((e) => console.warn("Backup snapshot failed", e))
+    .then(({ notCopied }) => opening === openings && tellBackup(notCopied))
+    .catch((e) => {
+      console.warn("Backup snapshot failed", e);
+      // With the data folder away, that's been said, and it's backed up at the next start.
+      if (opening === openings && !batchedStatus()?.driveAway) tellNoBackup(e);
+    })
     .then(() => {
       // The copy isn't to be kept: it was only here for what was waiting.
       if (!keepLocalCopy()) return stopBatchingNow();
@@ -1673,8 +1849,9 @@ function send(atPause: boolean): Promise<boolean> {
       if (!(await isReady(s.realDir))) throw new FolderAway(`${s.realDir} can't be read just now`);
       const paths = await localPaths();
       const { currentClass } = useApp.getState();
-      const report = await sendChanges(paths, s.realDir, backupStamp(), atPause, reloadFromCopy, missing);
+      const report = await sendChanges(paths, s.realDir, backupStamp(), atPause, reloadFromCopy, missing, putBack);
       showSyncReport(report);
+      tellEmptied(report.emptied, atPause);
       unsent = false;
       const changed = await changedFiles(paths);
       // Or saved while those were being looked for (watchSaves).
@@ -1716,6 +1893,52 @@ function send(atPause: boolean): Promise<boolean> {
       }
       return false;
     }
+  });
+}
+
+/** Files to write to the data folder again although there's one there, as that's empty: the teacher said so. */
+const putBack = new Set<string>();
+/** Say which files have nothing in them in the data folder. A send between pauses doesn't look at all of them. */
+function tellEmptied(files: string[], isAll: boolean): void {
+  if (files.length === 0) return isAll ? untell("emptied") : undefined;
+  if (!isAll) return;
+  const [these, may] = files.length === 1 ? ["This file has nothing in it", "It"] : ["These files have nothing in them", "They"];
+  tell({
+    id: "emptied",
+    title: "Empty in your data folder",
+    items: [...files].sort(),
+    advice: `${these} there any more. ${may} may be damaged, or still on the way. ClassKernel goes on with this computer's version, which still has everything. If this stays, press Put back.`,
+    action: {
+      label: "Put back",
+      run: () => {
+        files.forEach((file) => putBack.add(file));
+        void send(true).finally(() => putBack.clear());
+      },
+    },
+  });
+}
+
+/** What can't be read in each data file, as it was last read. */
+const unreadable = new Map<string, { text: string; items: string[] }>();
+/** From now on, say which values in this data folder's files can't be read: Excel, or someone typing there, left them so. */
+function lookForUnreadable(dataDir: string): void {
+  unreadable.clear();
+  untell("unreadable");
+  repo.watchFiles((path, text) => {
+    if (!path.startsWith(`${dataDir}/`) || unreadable.get(path)?.text === text) return;
+    const file = path.slice(dataDir.length + 1);
+    const items = unreadableIn(file, text).map(({ row, column, value, problem }) => `${file}, row ${row}: ${column.replace(/_/g, " ")} “${value}” ${problem}.`);
+    const had = unreadable.get(path)?.items ?? [];
+    unreadable.set(path, { text, items });
+    if (items.join() === had.join()) return;
+    const all = [...unreadable.values()].flatMap((f) => f.items);
+    if (all.length === 0) return untell("unreadable");
+    tell({
+      id: "unreadable",
+      title: all.length === 1 ? "A value in your files can't be read" : `${all.length} values in your files can't be read`,
+      items: all,
+      advice: "Correct the file itself before you change that list here: when ClassKernel next saves the file, what it couldn't read is no longer in it.",
+    });
   });
 }
 
@@ -1921,6 +2144,20 @@ export function sendBeforeClosing(): Promise<void> {
     if (batchedStatus()) await (keepLocalCopy() ? send(true) : stopBatchingNow());
   };
   return forUpTo(10_000, sent());
+}
+
+const UNSAVED_BODY = (what: string) => `Couldn't save ${what}. Is the disk full, or a file open in another program?`;
+
+/** Whether the app may close (or be updated) now. If something still isn't on the disk, that's up to the teacher. */
+export async function mayClose(): Promise<boolean> {
+  const { dataDir, saveError, confirmDialog } = useApp.getState();
+  if (!dataDir || !saveError) return true;
+  return confirmDialog({
+    title: "Close without saving?",
+    body: `${UNSAVED_BODY(saveError.label)} If you close ClassKernel now, those changes are lost.`,
+    confirmLabel: "Close anyway",
+    danger: true,
+  });
 }
 
 /** At the very end: the last of what was typed goes to the disk. */
