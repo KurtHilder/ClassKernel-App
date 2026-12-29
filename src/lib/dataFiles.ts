@@ -17,3 +17,13 @@ export function isDataFile(rel: string): boolean {
   if (name.startsWith("~$") || name.endsWith(".tmp.classkernel")) return false;
   return /\.(csv|md)$/i.test(name);
 }
+
+/**
+ * Whether a file has nothing at all in it. The app never leaves one like that
+ * (a list without rows still has its column names), so it's damaged or still
+ * on its way, and doesn't mean that there's nothing left.
+ */
+export const isEmptied = (text: string | null): boolean => text !== null && !/[^\s\0]/.test(text);
+
+/** In a backup that isn't complete: the files that couldn't be copied (fsops.rs), one on each line, and why. */
+export const NOT_COPIED = "not-copied.txt";

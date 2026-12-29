@@ -14,7 +14,10 @@
 //   - the data folder doesn't show it any more: it waits, as Google Drive may
 //     only be hiding it for a moment. Once it's clear that it was removed on
 //     another computer, or its class renamed (findRemoved), it is kept aside in
-//     the backups at a pause, and is gone here too.
+//     the backups at a pause, and is gone here too;
+//   - it's there with nothing in it: damaged, or still on its way. It waits as
+//     well, and what this computer has goes there only if the teacher says so
+//     (putBack).
 // At a pause it also takes in files changed only in the data folder.
 //
 // The teacher can type while all this goes on, and the app saves a file as a
@@ -31,6 +34,7 @@
 
 import { nameClashes } from "./clashes";
 import { parseCsv } from "./csv";
+import { isEmptied } from "./dataFiles";
 import { diskFS, getFS } from "./fs";
 import { mergeFile } from "./merge";
 import { LocalPaths, SyncReport, changedFiles, describeError, noteConflictCopies, noteLikelyDuplicates, walk } from "./offline";
@@ -43,6 +47,8 @@ export interface SendReport extends SyncReport {
   pulled: string[];
   /** Classes that the data folder has stopped showing. They count as removed after REMOVED_AFTER_MS, or LOTS_REMOVED_AFTER_MS if `isLot`. */
   missing: { classes: string[]; isLot: boolean };
+  /** Files that have nothing in them in the data folder, though they had. This computer's version is kept. */
+  emptied: string[];
 }
 
 /** Since when a class (by its folder) or a file has been missing from the data folder, and since when with the rest there. */
@@ -109,7 +115,7 @@ export async function takeInFirst(paths: LocalPaths, realDir: string, cls: strin
         return { rel, ours, base, theirs };
       }),
     );
-    if (read.some(({ ours, base, theirs }) => ours !== base || (theirs === null && base !== null))) return;
+    if (read.some(({ ours, base, theirs }) => ours !== base || (theirs === null && base !== null) || (isEmptied(theirs) && theirs !== base))) return;
     for (const { rel, base, theirs } of read) {
       if (theirs === null || theirs === base || isOver) continue;
       if (await fs.replace(`${dir}/${rel}`, base, theirs)) await fs.writeAtomic(`${paths.base}/${rel}`, theirs);
@@ -138,7 +144,8 @@ export class FolderAway extends Error {
  * files changed only there; otherwise those wait. Saves made while it runs
  * are simply sent next time. `readAgain` has the app read this computer's copy
  * again, once something came in. `missing` is what the folder has stopped
- * showing: the same map for every send to it.
+ * showing: the same map for every send to it. `putBack`: files to write there
+ * again if they're empty.
  */
 export async function sendChanges(
   paths: LocalPaths,
@@ -147,6 +154,7 @@ export async function sendChanges(
   atPause: boolean,
   readAgain: () => Promise<void> = async () => {},
   missing: Missing = new Map(),
+  putBack: ReadonlySet<string> = new Set(),
 ): Promise<SendReport> {
   const fs = getFS();
   const disk = diskFS();
@@ -164,6 +172,7 @@ export async function sendChanges(
     held: [],
     pulled: [],
     missing: { classes: [], isLot: false },
+    emptied: [],
   };
   const baseFile = (rel: string) => `${paths.base}/${rel}`;
   const keep = async (side: "drive" | "this-computer", rel: string, text: string | null) => {
@@ -242,6 +251,19 @@ export async function sendChanges(
       return;
     }
     for (const part of [rel, classFolder(rel)]) missing.delete(part);
+    if (isEmptied(theirs) && theirs !== base) {
+      const hadSomething = base !== null && !isEmptied(base);
+      if (ours !== null && (!hadSomething || putBack.has(rel))) {
+        // As if nobody had touched it there. (There's nothing in it to join with.)
+        before.set(rel, { base, ours, theirs: base });
+        next.set(rel, ours);
+      } else if (hadSomething) {
+        if (!report.emptied.includes(rel)) report.emptied.push(rel);
+        if (!wait) throw new Error("it's empty in the data folder just now");
+        if (ours !== base) report.held.push(rel);
+      }
+      return;
+    }
     if (ours === base) {
       if (theirs !== base) next.set(rel, theirs);
       return;
@@ -374,7 +396,11 @@ export async function sendChanges(
       [...files].filter((rel) => !changedHere.includes(rel)),
       async (rel) => {
         const [theirs, base] = await Promise.all([disk.readTextIfExists(`${dir}/${rel}`), fs.readTextIfExists(baseFile(rel))]);
-        if (theirs !== null && theirs !== base) changed.push(rel);
+        if (theirs === null || theirs === base) return;
+        // Not a change to take in: what was in it is still here.
+        if (isEmptied(theirs) && !putBack.has(rel)) {
+          if (!isEmptied(base ?? "") && !report.emptied.includes(rel)) report.emptied.push(rel);
+        } else changed.push(rel);
       },
     );
     return [...changed, ...(await findRemoved(files))];

@@ -21,7 +21,7 @@
 // app closed goes at the next start.
 
 import { AppFS, diskFS, getFS } from "./fs";
-import { isDataFile } from "./dataFiles";
+import { isDataFile, isEmptied } from "./dataFiles";
 import { backupStamp } from "./id";
 import type { Clash } from "./merge";
 
@@ -185,7 +185,7 @@ export async function matchCopy(paths: LocalPaths, found: Array<[string, string 
  */
 export async function mendCopy(paths: LocalPaths): Promise<void> {
   const fs = getFS();
-  const isDamaged = (text: string | null) => text !== null && (text === "" || text.includes("\0"));
+  const isDamaged = (text: string | null) => isEmptied(text) || !!text?.includes("\0");
   const [copied, held] = await Promise.all([walk(paths.copy), walk(paths.base)]);
   await Promise.all(
     [...new Set([...copied, ...held])].map(async (rel) => {
@@ -241,7 +241,14 @@ export async function filesInBackups(paths: LocalPaths, dataDir: string): Promis
   const isToday = (stamp: string) => stamp.startsWith(backupStamp().slice(0, 10));
   const backups = (await repo.listBackups(dataDir, paths.backups)).filter(({ stamp }) => /^\d/.test(stamp)).sort((a, b) => b.stamp.localeCompare(a.stamp));
   const newest = [backups.find(({ stamp }) => isToday(stamp)), backups.find(({ stamp }) => !isToday(stamp))];
-  return (await Promise.all(newest.map((b) => (b ? walk(`${b.dir}/${b.stamp}`) : [])))).flat();
+  const files = newest.map(async (b) => {
+    if (!b) return [];
+    const dir = `${b.dir}/${b.stamp}`;
+    // One that was empty by then has nothing to miss.
+    const held = (await walk(dir)).map(async (rel) => (isEmptied(await getFS().readTextIfExists(`${dir}/${rel}`).catch(() => null)) ? [] : [rel]));
+    return [...(await Promise.all(held)).flat(), ...b.missing.filter(isDataFile)];
+  });
+  return (await Promise.all(files)).flat();
 }
 
 export interface SyncReport {

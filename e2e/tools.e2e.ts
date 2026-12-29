@@ -1313,3 +1313,15 @@ test.describe("noise meter", () => {
     await expect(page.locator(".nm-controls button", { hasText: "Start" })).toBeVisible();
   });
 });
+
+test("a report comment that's still being typed is saved when Escape closes the preview", async ({ page }) => {
+  await enableTools(page, ["parent-reports"]);
+  await openTool(page, "Parent reports");
+  await reveal(page);
+  await page.locator(".report-edit").first().fill("Works well.");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".report-portal")).toHaveCount(0);
+  await openTool(page, "Parent reports");
+  await reveal(page);
+  await expect(page.locator(".report-edit").first()).toHaveValue("Works well.");
+});

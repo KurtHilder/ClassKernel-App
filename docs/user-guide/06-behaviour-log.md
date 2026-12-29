@@ -74,6 +74,10 @@ Every note has **✎** to edit it and **🗑** to delete it (with Undo).
 Press **Detailed note**, choose the student and the date (today unless you change it), and write in the sections you
 need. Empty sections aren't kept.
 
+What you've written is kept as a draft until you save it. If you press **Esc** or tap outside the box, or the app
+closes, the button reads **Detailed note (draft)**: press it to go on where you were. **Cancel** throws the draft away.
+Unlike a quick note's draft, it stays when the lesson ends. Form F works in the same way.
+
 ![A detailed note](../images/detailed-note.png)
 
 ### Form F

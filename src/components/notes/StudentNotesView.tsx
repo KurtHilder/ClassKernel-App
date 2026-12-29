@@ -10,7 +10,7 @@ import Segmented from "../Segmented";
 import Icon from "../Icon";
 import EmptyState from "../EmptyState";
 import NoteSettings from "./NoteSettings";
-import { useNoteName } from "./shared";
+import { newLongDraft, useNoteName } from "./shared";
 
 const KIND_LABEL: Record<NoteKind, string> = { quick: "Quick note", detailed: "Detailed note", formF: "Form F" };
 type Layout = "timeline" | "sections";
@@ -23,10 +23,11 @@ type Layout = "timeline" | "sections";
  * notes' tags) and the text size.
  */
 export default function StudentNotesView() {
-  const { notes, noteSections, students, openNoteEditor, deleteNote, saveNote, showToast } = useAppPick(
+  const { notes, noteSections, students, longNoteDrafts, openNoteEditor, deleteNote, saveNote, showToast } = useAppPick(
     "notes",
     "noteSections",
     "students",
+    "longNoteDrafts",
     "openNoteEditor",
     "deleteNote",
     "saveNote",
@@ -61,6 +62,8 @@ export default function StudentNotesView() {
 
   const forWhom = oneStudent ? student : "";
   const studentsWithNotes = useMemo(() => new Set(notes.map((n) => n.studentId)), [notes]);
+  /** Whether pressing its button opens one that was left as a draft. */
+  const draftOf = (kind: NoteKind) => (newLongDraft(longNoteDrafts, { kind, studentId: forWhom }) ? " (draft)" : "");
   const quickNote = () => openNoteEditor({ kind: "quick", studentId: forWhom });
   // N, as in a lesson: a quick note, while this page is up (not behind a tool).
   usePageKeys(useApp((st) => st.view === "notes"), { N: quickNote });
@@ -72,10 +75,10 @@ export default function StudentNotesView() {
           <Icon name="edit_note" size={20} /> Quick note
         </button>
         <button onClick={() => openNoteEditor({ kind: "detailed", studentId: forWhom })}>
-          <Icon name="note_add" size={20} /> Detailed note
+          <Icon name="note_add" size={20} /> Detailed note{draftOf("detailed")}
         </button>
         <button onClick={() => openNoteEditor({ kind: "formF", studentId: forWhom })} title="IEB teacher comment form for an accommodation/exemption application">
-          <Icon name="description" size={20} /> Form F
+          <Icon name="description" size={20} /> Form F{draftOf("formF")}
         </button>
       </div>
 

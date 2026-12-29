@@ -93,6 +93,9 @@ message says your changes are in it.
 - **Files that Google Drive doesn't show for a moment** (while it's catching up, say) don't count as removed. Your
   classes open with all their marks, your changes stay on the screen and on this computer, the chip says **Changes
   waiting**, and they go once the files are back.
+- **A file that's empty in the data folder**, though it had something in it, is damaged or still on its way. ClassKernel
+  goes on with this computer's version, and a message at the top of the screen names the file. If it stays like that,
+  press **Put back** to write this computer's version there again.
 - **A class renamed on another computer** is renamed here at the next natural pause. A class (or a file) deleted from
   the data folder is taken away here once it has been missing for ten minutes, or for an hour if a lot is missing at once.
   A message names the class first; if you deleted it yourself, press **Remove now**. If that class was open, another one
@@ -110,6 +113,10 @@ Each time ClassKernel starts, it copies the whole data folder into a backup name
 from today is kept, plus the last one from each of the 14 most recent earlier days you used the app, so you always
 have two teaching weeks to go back to, however often you open it (and a holiday doesn't eat into them). The copy
 runs in the background while your classes open.
+
+A file that can't be read at that moment (it's open in another program, say) is left out, and everything else is still
+backed up. A message names the file, and the backup is listed under Restore with what it's without. That day's last
+complete backup is then kept as well. If no backup could be made at all, a message says why.
 
 The backups are kept **on this computer**, in `%LOCALAPPDATA%\com.classkernel.app\backups`, not in your Google
 Drive folder. A backup inside Drive would be uploaded in full every time the app starts. Each computer keeps its own
@@ -190,6 +197,17 @@ A message says so: press **Try again** in a moment.
 You can correct data in Excel or Notepad. Close ClassKernel first, so it doesn't save over your edit, and keep the
 first row (the column names) as it is.
 
+Excel with South African settings saves some things in its own way. ClassKernel reads those as they were meant:
+
+- decimal commas (`12,5`), and semicolons between the columns;
+- dates with slashes, if the year comes first (`2026/11/02`);
+- register entries in small letters or as a word (`a`, `Absent`);
+- letters such as ë and é in a file saved as an ordinary CSV.
+
+What it can't read, it doesn't guess at. A message at the top of the screen names the file, the row (as Excel numbers
+it) and the value, such as `sick` in the register or `abs` for a mark. Put it right in the file before you change that
+list in ClassKernel: the next save of that file leaves out what couldn't be read.
+
 ## What stays on this computer
 
 A few conveniences are remembered by the computer rather than saved in the data folder, so they don't follow you to
@@ -214,6 +232,8 @@ book and follow your school's data-handling policy for where it lives and who ca
 | Problem | What to do |
 | --- | --- |
 | A red banner says *"Couldn't save … to disk"* | The folder couldn't be written to (e.g. a drive went offline). Fix that, then press **Try again** before closing the app. |
+| *"… wasn't opened, as one of its files can't be read"* | The message names the file. Close it if it's open in another program, then press **Try again** or choose the class again. |
+| *"This start's backup isn't complete"* | The files it names couldn't be read. Close them if they're open in another program, and start ClassKernel again. |
 | A small grey crossed-out cloud stays in the top bar while Google Drive is running | Point at it to see why, or look under **Settings → General → Data** for the *Last problem sending* line. A file open in Excel waits until it's closed; your changes are safe on this computer meanwhile. |
 | *"Waiting for your data folder…"* at launch | Google Drive or OneDrive hasn't started yet. Wait, or open this computer's copy. If the folder has moved (a new drive letter), press **Choose a different folder…**: any changes made on this computer are copied into it. |
 | Randomise shows **🔒 Reseat…** | Seats were already assigned this lesson. Press **End lesson**, or **Reseat…** and your PIN. See [Seats](04-seats.md#once-per-lesson-and-the-reseat-pin). |

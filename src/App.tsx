@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { saveBeforeClosing, sendBeforeClosing, sendWhileHidden, useApp, useAppPick } from "./store/appStore";
+import { mayClose, saveBeforeClosing, sendBeforeClosing, sendWhileHidden, useApp, useAppPick } from "./store/appStore";
 import { isTauri } from "./lib/fs";
 import { checkForUpdate, readCheckAtLaunch } from "./lib/updates";
 import Onboarding from "./components/Onboarding";
@@ -25,7 +25,7 @@ import SettingsView from "./components/settings/SettingsView";
 import StudentNotesView from "./components/notes/StudentNotesView";
 import WaitingForFolder from "./components/WaitingForFolder";
 import EmptyState from "./components/EmptyState";
-import { CopyChip, FolderBanner } from "./components/FolderBanner";
+import { CopyChip, FolderBanner, Notices } from "./components/FolderBanner";
 import Overlays from "./components/Overlays";
 
 const NAV_KEY = "classkernel.navExpanded";
@@ -82,14 +82,17 @@ export default function App() {
         const win = getCurrentWindow();
         unlisten = await win.onCloseRequested(async (event) => {
           event.preventDefault();
+          let isStaying = false;
           try {
             leaveField();
             await sendBeforeClosing();
+            isStaying = !(await mayClose());
+            if (isStaying) return;
             leaveField();
             document.body.inert = true;
             await saveBeforeClosing();
           } finally {
-            await win.destroy();
+            if (!isStaying) await win.destroy();
           }
         });
       })();
@@ -235,6 +238,7 @@ export default function App() {
               </div>
             )}
             <FolderBanner />
+            <Notices />
             {/* The classroom page stays open under the tools, as it was left (a
                 test's marks half entered, the seating plan chosen). */}
             <div className="classroom-pane" hidden={onTool}>

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { NoteEditorRequest, useAppPick } from "../../store/appStore";
 import { newId, today } from "../../lib/id";
 import { dateInZone } from "../../lib/time";
@@ -8,23 +7,23 @@ import { Note } from "../../lib/notes";
 import { FORM_F_DETAILS, FORM_F_HELPFUL, FORM_F_PERCENT, FORM_F_QUESTIONS, YES_NO, formFDefaults } from "../../lib/formF";
 import Modal from "../Modal";
 import Icon from "../Icon";
-import { StudentSelect, TextSizeButtons, timestampFor } from "./shared";
+import { DraftHint, StudentSelect, TextSizeButtons, timestampFor, useLongNote } from "./shared";
 
 /**
  * The IEB's Form F (teacher comment for an accommodation or exemption
  * application), filled in as a note: the details the app knows come filled in
  * (name, grade, subject, and the teacher from Settings → General), then the
  * teacher's answers. Save and print lays it out as the form, ready to sign.
+ * Until it's saved or cancelled, it stays as a draft (useLongNote).
  */
 export default function FormFDialog({ request }: { request: NoteEditorRequest }) {
-  const { notes, students, classes, currentClass, userPrefs, saveNote, closeNoteEditor, openNoteEditor, showToast } = useAppPick(
+  const { notes, students, classes, currentClass, userPrefs, saveNote, openNoteEditor, showToast } = useAppPick(
     "notes",
     "students",
     "classes",
     "currentClass",
     "userPrefs",
     "saveNote",
-    "closeNoteEditor",
     "openNoteEditor",
     "showToast",
   );
@@ -34,10 +33,19 @@ export default function FormFDialog({ request }: { request: NoteEditorRequest })
     const s = students.find((x) => x.id === id);
     return s ? studentName(s) : "";
   };
-  const [studentId, setStudentId] = useState(editing?.studentId ?? request.studentId);
-  const [date, setDate] = useState(editing ? dateInZone(editing.timestamp) : today());
-  const [fields, setFields] = useState<Record<string, string>>(
-    () =>
+  const {
+    studentId,
+    date,
+    sections: fields,
+    change,
+    isDraft,
+    startAgain,
+    leave,
+    finish,
+  } = useLongNote(request, () => ({
+    studentId: editing?.studentId ?? request.studentId,
+    date: editing ? dateInZone(editing.timestamp) : today(),
+    sections:
       editing?.sections ??
       formFDefaults({
         name: fullName(request.studentId),
@@ -45,12 +53,9 @@ export default function FormFDialog({ request }: { request: NoteEditorRequest })
         subject: info?.subject ?? "",
         teacher: userPrefs.reportTeacher,
       }),
-  );
-  const set = (key: string, value: string) => setFields((now) => ({ ...now, [key]: value }));
-  const chooseStudent = (id: string) => {
-    setStudentId(id);
-    set("name", fullName(id));
-  };
+  }));
+  const set = (key: string, value: string) => change({ sections: { ...fields, [key]: value } });
+  const chooseStudent = (id: string) => change({ studentId: id, sections: { ...fields, name: fullName(id) } });
   const canSave = !!studentId && !!date;
 
   const save = async (print: boolean) => {
@@ -66,12 +71,11 @@ export default function FormFDialog({ request }: { request: NoteEditorRequest })
       tags: [],
       sections: kept,
     };
-    await saveNote(note);
+    const saved = saveNote(note);
+    finish();
     if (print) openNoteEditor({ kind: "formF", studentId, noteId: note.id, print: true });
-    else {
-      closeNoteEditor();
-      showToast("Form F saved");
-    }
+    await saved;
+    if (!print) showToast("Form F saved");
   };
 
   const size = { fontSize: userPrefs.noteTextSize };
@@ -79,16 +83,17 @@ export default function FormFDialog({ request }: { request: NoteEditorRequest })
   const noTeacher = !fields.teacher?.trim() && !userPrefs.reportTeacher;
 
   return (
-    <Modal title="Form F — teacher comment" onClose={closeNoteEditor} className="note-modal wide formf-modal">
+    <Modal title="Form F — teacher comment" onClose={leave} className="note-modal wide formf-modal">
       <p className="muted note-hint">
         IEB teacher comment form for an accommodation(s)/exemption application. Fill in what you know; Save and print
         lays it out as the form to sign.
       </p>
+      {isDraft && <DraftHint onStartAgain={startAgain} />}
       <div className="note-toolbar">
         {request.fixedStudent ? <span /> : <StudentSelect value={studentId} onChange={chooseStudent} />}
         <label className="note-field">
           <span>Date</span>
-          <input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" value={date} max={today()} onChange={(e) => change({ date: e.target.value })} />
         </label>
         <TextSizeButtons />
       </div>
@@ -157,7 +162,9 @@ export default function FormFDialog({ request }: { request: NoteEditorRequest })
       </table>
 
       <div className="actions">
-        <button onClick={closeNoteEditor}>Cancel</button>
+        <button onClick={finish} title="Close and keep nothing of this">
+          Cancel
+        </button>
         <button disabled={!canSave} onClick={() => void save(false)} title={studentId ? undefined : "Choose a student first"}>
           Save
         </button>

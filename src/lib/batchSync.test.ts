@@ -256,11 +256,65 @@ describe("saving while changes are sent in batches", () => {
 
   it("at a pause, gives way to a version in the data folder that can't be joined, and keeps this computer's in the backups", async () => {
     await getFS().writeAtomic(ATT, att(["2026-03-09", "s1", "A"]));
-    await disk.writeAtomic(ATT, "");
+    await disk.writeAtomic(ATT, att()); // only its column names
     const report = await sendChanges(paths, REAL, "s1", true);
     expect(report.keptAside).toEqual([{ file: `classes/${CLS}/attendance.csv`, reason: "the data folder's version is empty" }]);
-    expect(await getFS().readText(ATT)).toBe("");
+    expect(await getFS().readText(ATT)).toBe(att());
     expect(await onDrive(`${REAL}/backups/.sync/s1/this-computer/classes/${CLS}/attendance.csv`)).toContain(",A,");
+  });
+});
+
+describe.each([
+  ["empty", ""],
+  ["full of zero bytes", "\0".repeat(64)],
+])("a file that's %s in the data folder", (_, blank) => {
+  const rel = `classes/${CLS}/attendance.csv`;
+  const start = att(["2026-03-09", "s1", "P"]);
+  const here = att(["2026-03-09", "s1", "A"]);
+
+  it("isn't taken in, and is listed", async () => {
+    await disk.writeAtomic(ATT, blank);
+    await takeInFirst(paths, REAL, CLS, Date.now() + 1000);
+    const report = await sendChanges(paths, REAL, "s1", true);
+    expect(report.emptied).toEqual([rel]);
+    expect([report.pulled, report.keptAside, report.failed]).toEqual([[], [], []]);
+    expect(await getFS().readText(ATT)).toBe(start);
+  });
+
+  it("doesn't take the place of what was changed here, and that waits", async () => {
+    await getFS().writeAtomic(ATT, here);
+    await disk.writeAtomic(ATT, blank);
+    for (const atPause of [false, true]) {
+      expect((await sendChanges(paths, REAL, "s1", atPause)).emptied).toEqual([rel]);
+      expect(await getFS().readText(ATT)).toBe(here);
+      expect(await onDrive(ATT)).toBe(blank);
+      expect(await changedFiles(paths)).toEqual([rel]);
+    }
+    // It was only on its way.
+    await disk.writeAtomic(ATT, start);
+    expect((await sendChanges(paths, REAL, "s2", true)).emptied).toEqual([]);
+    expect(await onDrive(ATT)).toBe(here);
+  });
+
+  it.each([
+    ["as it was", start],
+    ["with what was changed here", here],
+  ])("is put back %s once the teacher says so", async (_, text) => {
+    await getFS().writeAtomic(ATT, text);
+    await disk.writeAtomic(ATT, blank);
+    const report = await sendChanges(paths, REAL, "s1", true, undefined, undefined, new Set([rel]));
+    expect([report.emptied, report.failed]).toEqual([[], []]);
+    for (const fs of [getFS(), disk]) expect(await fs.readText(ATT)).toBe(text);
+    expect(await changedFiles(paths)).toEqual([]);
+  });
+
+  it("gets what's new here if it never had anything", async () => {
+    const notes = `${REAL}/classes/${CLS}/notes.csv`;
+    await disk.writeAtomic(notes, blank);
+    await getFS().writeAtomic(notes, "id,text\r\nn1,Hello\r\n");
+    const report = await sendChanges(paths, REAL, "s1", true);
+    expect(report.emptied).toEqual([]);
+    expect(await onDrive(notes)).toContain("Hello");
   });
 });
 
@@ -316,7 +370,7 @@ describe("a class's test files", () => {
   });
 
   it("keeps one aside once, also if it's saved again meanwhile", async () => {
-    await disk.writeAtomic(MARKS, "");
+    await disk.writeAtomic(MARKS, start[2][1].split("\r\n")[0]); // only its column names
     const { writeAtomic } = disk;
     let again = false;
     disk.writeAtomic = async (path, ...rest) => {

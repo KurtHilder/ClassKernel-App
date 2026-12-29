@@ -116,7 +116,7 @@ describe("students.csv", () => {
 });
 
 describe("attendance.csv", () => {
-  it("round-trips entries and defaults bad statuses to P", async () => {
+  it("round-trips entries", async () => {
     const entries: AttendanceEntry[] = [
       { date: "2026-07-01", studentId: "s1", status: "P", note: "" },
       { date: "2026-07-01", studentId: "s2", status: "A", note: "sick" },
@@ -593,7 +593,7 @@ describe("backups", () => {
     await repo.saveStudents(DIR, CLS, []);
     expect(await repo.loadStudents(DIR, CLS)).toHaveLength(0);
     const [snap] = await repo.listBackups(DIR);
-    expect(snap).toEqual({ dir: `${DIR}/backups`, stamp: "2026-01-01_080000", onThisComputer: false });
+    expect(snap).toEqual({ dir: `${DIR}/backups`, stamp: "2026-01-01_080000", onThisComputer: false, missing: [] });
 
     expect(await repo.restoreBackup(DIR, snap, `${DIR}/backups/pre-restore-test`)).toEqual({ notRestored: [] });
     expect(await repo.loadStudents(DIR, CLS)).toEqual([s1]);
@@ -667,7 +667,7 @@ describe("backups", () => {
   });
 
   it("rejects a restore of a missing snapshot", async () => {
-    await expect(repo.restoreBackup(DIR, { dir: `${DIR}/backups`, stamp: "nope", onThisComputer: false }, "/data/backups/safety")).rejects.toThrow(
+    await expect(repo.restoreBackup(DIR, { dir: `${DIR}/backups`, stamp: "nope", onThisComputer: false, missing: [] }, "/data/backups/safety")).rejects.toThrow(
       /not found/i,
     );
   });

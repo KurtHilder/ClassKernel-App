@@ -132,5 +132,7 @@ mode** takes you back to the app.
 ## If a save fails
 
 Every change saves to disk at once. If a save fails (for example, the folder is on a drive that has gone offline),
-a red banner says *"Couldn't save … to disk — your changes are only in memory"* with a **Try again** button. Fix
-the cause and press it before closing the app.
+a red banner says *"Couldn't save … to disk — your changes are only in memory"* with a **Try again** button. It names
+everything that isn't saved yet, and stays until all of it is. Fix the cause (close the file if it's open in Excel, say)
+and press it before closing the app. ClassKernel also tries again by itself with the next change you make, and if you
+close it while something still isn't saved, it asks first.

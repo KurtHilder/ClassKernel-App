@@ -762,3 +762,39 @@ test("the launch backup is kept on this computer, not in the data folder, and re
   await nav(page, "Attendance");
   await expect(page.locator(".att-seg").first().locator(".att-btn.A")).not.toHaveClass(/\bon\b/);
 });
+
+test("a file that's empty in the data folder is named, and Put back fills it again", async ({ page }) => {
+  await launch(page, 60);
+  const before = await onDrive(page, MARKS);
+  await writeOnDrive(page, MARKS, [[""]]);
+  await chip(page).click();
+  const notice = page.locator(".folder-banner", { hasText: "Empty in your data folder" });
+  await expect(notice).toContainText(MARKS);
+  await enterMarks(page); // the marks are all still here
+  await expect(page.locator(".mark-grid tbody tr.done td.col-total").first()).toHaveText(/\d/);
+  await notice.getByRole("button", { name: "Put back" }).click();
+  await expect(notice).toHaveCount(0);
+  expect(await onDrive(page, MARKS)).toBe(before);
+});
+
+test("a register that Excel saved is read as it was meant, and what can't be read is named", async ({ page }) => {
+  await launch(page, 60);
+  await markFirstAbsent(page);
+  await chip(page).click();
+  await expect(chip(page)).toHaveText("Sent just now");
+  const rows = await cellsOnDrive(page, ATTENDANCE);
+  const [names, first, second, ...rest] = rows.filter((c) => c.length > 1);
+  const excel = ([date, ...cells]: string[]) => [date.replace(/-/g, "/"), ...cells];
+  const status = names.indexOf("status");
+  const typed = (cells: string[], value: string) => excel(cells).map((c, i) => (i === status ? value : c));
+  await page.evaluate(
+    ([rel, text]) => window.__ckDemo!.editOnDrive(rel, text),
+    [ATTENDANCE, [names, typed(first, "absent"), typed(second, "sick"), ...rest.map(excel)].map((c) => c.join(";")).join("\r\n")],
+  );
+  await chip(page).click();
+  const notice = page.locator(".folder-banner", { hasText: "can't be read" });
+  await expect(notice.locator("li")).toHaveText([`${ATTENDANCE}, row 3: status “sick” isn't P, A, L or E, so the student isn't marked for that day.`]);
+  await expect(page.locator(".att-seg").first().locator(".att-btn.A")).toHaveClass(/\bon\b/);
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice).toHaveCount(0);
+});

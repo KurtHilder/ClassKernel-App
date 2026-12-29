@@ -13,7 +13,7 @@ mod backup_policy;
 mod fsops;
 mod links;
 
-use fsops::{copy_tree, err, is_within, prune_extra, write_via_temp};
+use fsops::{copy_tree, decode, err, is_needed, is_within, prune_extra, write_via_temp, NOT_COPIED};
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -31,9 +31,10 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T, String> + Sen
     tauri::async_runtime::spawn_blocking(f).await.map_err(err)?
 }
 
+/// A file as text, also one that Excel saved as ordinary CSV (fsops::decode).
 #[tauri::command]
 async fn read_text(path: String) -> Result<String, String> {
-    blocking(move || fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))).await
+    blocking(move || fs::read(&path).map(decode).map_err(|e| format!("{path}: {e}"))).await
 }
 
 /// read_text for a file that may not exist yet: one round trip instead of
@@ -41,8 +42,8 @@ async fn read_text(path: String) -> Result<String, String> {
 /// a cloud file that can't be read is never mistaken for a missing one.
 #[tauri::command]
 async fn read_text_opt(path: String) -> Result<Option<String>, String> {
-    blocking(move || match fs::read_to_string(&path) {
-        Ok(text) => Ok(Some(text)),
+    blocking(move || match fs::read(&path) {
+        Ok(bytes) => Ok(Some(decode(bytes))),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(format!("{path}: {e}")),
     })
@@ -95,6 +96,21 @@ async fn rename_path(from: String, to: String) -> Result<(), String> {
     blocking(move || fs::rename(&from, &to).map_err(err)).await
 }
 
+/// A backup that was made.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Snapshot {
+    path: String,
+    /// The app's own files that couldn't be read, so aren't in it, and why.
+    not_copied: Vec<NotCopied>,
+}
+
+#[derive(Serialize)]
+pub struct NotCopied {
+    file: String,
+    error: String,
+}
+
 /// Copy the data folder (minus backups/) into <backups>/<stamp>/ and prune old
 /// snapshots there: every one from today is kept, plus the newest from each of
 /// the `keep` most recent earlier days (see backup_policy.rs).
@@ -105,6 +121,9 @@ async fn rename_path(from: String, to: String) -> Result<(), String> {
 /// Otherwise they go in the data folder's own backups/, as they always did.
 /// Nothing is flushed there: on a cloud or network drive that could take long,
 /// and saves wait for that backup.
+///
+/// A file that can't be read is left out, and the others are still copied. If
+/// it's one of the app's own, not-copied.txt in the backup lists it.
 ///
 /// With `copy_to`, the same pass also refreshes this computer's copy of the
 /// data folder (without exports/), file by file, then removes what the folder
@@ -119,7 +138,7 @@ async fn snapshot_backup(
     copy_to: Option<String>,
     copy_guard: Option<String>,
     backups_dir: Option<String>,
-) -> Result<String, String> {
+) -> Result<Snapshot, String> {
     let local = app.path().app_local_data_dir().map_err(err)?;
     blocking(move || {
         let root = PathBuf::from(&data_dir);
@@ -142,12 +161,18 @@ async fn snapshot_backup(
         let guarded = copy_guard.as_deref().map(|g| Path::new(g).exists()).unwrap_or(false);
         let copy = copy_to.filter(|_| !guarded).map(PathBuf::from);
         const COPY_SKIP: &[&str] = &["exports"];
-        match &copy {
+        let mut unread = match &copy {
             Some(copy) => {
-                copy_tree(&root, &[(&dest, &[]), (copy, COPY_SKIP)], &["backups"], flush)?;
+                let unread = copy_tree(&root, &[(&dest, &[]), (copy, COPY_SKIP)], &["backups"], flush)?;
                 prune_extra(&root, copy, &["backups", "exports"], &[".source.json"])?;
+                unread
             }
             None => copy_tree(&root, &[(&dest, &[])], &["backups"], flush)?,
+        };
+        unread.retain(|(file, _)| is_needed(file));
+        if !unread.is_empty() {
+            let list: String = unread.iter().map(|(file, error)| format!("{file}\t{error}\r\n")).collect();
+            write_via_temp(&dest.join(NOT_COPIED).to_string_lossy(), list.as_bytes(), None)?;
         }
 
         let stamps: Vec<String> = fs::read_dir(&backups)
@@ -157,10 +182,14 @@ async fn snapshot_backup(
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect();
         let today = stamp.get(..10).unwrap_or(stamp.as_str());
-        for old in backup_policy::stamps_to_prune(&stamps, today, keep as usize) {
+        let is_complete = |stamp: &str| !backups.join(stamp).join(NOT_COPIED).exists();
+        for old in backup_policy::stamps_to_prune(&stamps, today, keep as usize, is_complete) {
             let _ = fs::remove_dir_all(backups.join(old));
         }
-        Ok(dest.to_string_lossy().into_owned())
+        Ok(Snapshot {
+            path: dest.to_string_lossy().into_owned(),
+            not_copied: unread.into_iter().map(|(file, error)| NotCopied { file, error }).collect(),
+        })
     })
     .await
 }
@@ -180,7 +209,11 @@ async fn copy_folder(app: tauri::AppHandle, src: String, dest: String, skip: Vec
             fs::remove_dir_all(&dest).map_err(err)?;
         }
         let skip: Vec<&str> = skip.iter().map(String::as_str).collect();
-        copy_tree(Path::new(&src), &[(&dest, &[])], &skip, true)
+        // Half of it is no use: what isn't in it would count as removed.
+        match copy_tree(Path::new(&src), &[(&dest, &[])], &skip, true)?.first() {
+            Some((file, error)) => Err(format!("{file}: {error}")),
+            None => Ok(()),
+        }
     })
     .await
 }

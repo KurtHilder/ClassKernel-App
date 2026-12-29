@@ -128,7 +128,7 @@ Put your **school name** and **your name** at the top of every page under
 - **Behaviour** as *Going well* and *To work on*, and questions answered in class.
 - **Attendance** and trips outside the classroom.
 - A **Teacher's comment** box: type straight onto the page. It is saved with the class (in
-  `report_comments.csv`) when you click away, and is there next time. Leave it empty and it prints as blank lines
+  `report_comments.csv`) when you click away or close the preview, and is there next time. Leave it empty and it prints as blank lines
   to handwrite on.
 - **Notes from our meeting**: blank lines for notes during the meeting.
 
