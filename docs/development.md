@@ -15,7 +15,7 @@ npm install
 npm run dev               # the UI in a browser, with an in-memory demo class (no Rust needed)
 npm test                  # unit tests (Vitest)
 npm run test:e2e          # browser tests: builds the app and clicks through it in Chromium
-npm run docs:screenshots  # retakes the user-guide pictures into docs/images/
+npm run docs:screenshots  # retakes the README's and the user guide's pictures into docs/images/
 npm run tauri dev         # the full desktop app
 npm run tauri build       # the Windows installer (NSIS .exe) in src-tauri/target/release/bundle/nsis/
 npm run build:tools       # the tools website (the tools without the class pages) in dist-tools/
@@ -57,7 +57,8 @@ Design points worth keeping:
   over the original, so a sync client never sees half a file and a power cut doesn't leave a damaged one. (Without the
   flush, the rename can reach the disk seconds before the contents do.) A save flushes the rename too, so what's saved
   stays saved. A drive that can't flush, as some network drives can't, works as if it hadn't been asked.
-  `snapshot_backup` copies the data folder into `backups/` at each launch and keeps the newest 14. It flushes each file
+  `snapshot_backup` copies the data folder into a backup at each launch, and keeps all of today's and the last from each
+  of the 14 most recent earlier days with one (`backup_policy.rs`). It flushes each file
   only when the backups are on this computer: on a cloud or network drive that could take long, and saves wait for it.
   A file it can't read doesn't stop it: the rest is copied, and the app is told which are missing (`Notice` in
   `appStore.ts`). This computer's first copy isn't worked in without one of its files.
@@ -151,23 +152,44 @@ would stop the SmartScreen warning when the installer is first run; the project 
   page on purpose). `tools-site.e2e.ts` does the same for the tools website, served on a second port. They run in CI
   beside the installer build (a failure shows on the pull request but doesn't stop the installer).
 
-## The user-guide screenshots
+## The screenshots
 
-The pictures in [`docs/images/`](images/) come from `scripts/screenshots/`: a Playwright script that drives the
-built app in demo mode (at the desktop app's default 1280 × 800 window, in a South African locale and time zone)
-and saves full-screen shots and close-ups of the buttons the guide describes. Re-run it after a change to the
-interface so the guide keeps matching the app:
+The pictures in [`docs/images/`](images/) come from `scripts/screenshots/`: Playwright scripts that drive the built app
+in demo mode (in a 1280 × 800 window, in a South African locale and time zone).
+
+- `guide.shots.ts` takes the user guide's: full-screen shots and close-ups of the buttons the guide describes.
+- `readme.shots.ts` takes the README's (`readme-*.png`), at twice the sharpness, with the parts of the page numbered.
+  `callouts` in `camera.ts` draws the numbers over the live page, each found by its button or label, so they move with
+  the interface. The README explains them in the same order in a list under each picture (the Lesson picture's is under
+  *Lesson*): change both together.
+
+Re-run them after a change to the interface so the pictures keep matching the app:
 
 ```bash
 npm run docs:screenshots
 ```
 
-It reuses a preview server already running on port 4173, or builds and starts one. The committed images were then
-reduced to 256 colours to keep the repository small; that step is optional (any PNG optimiser, e.g. `pngquant`,
-does it).
+It reuses a preview server already running on port 4173, or builds and starts one. To retake one set, add its name:
+`npm run docs:screenshots -- -g attendance`. Then reduce the new pictures to 256 colours with any PNG optimiser (e.g.
+`pngquant`): it can't be seen, and it makes them about a third of the size.
 
 ## CI and releases
 
 `.github/workflows/build.yml` runs on every push and pull request: the unit tests and a production build on Ubuntu,
 then the Windows NSIS installer on `windows-latest`, uploaded as a build artifact. Pushing a tag `v*` also attaches
 the `.exe` to a GitHub release.
+
+A new fork has none of this running, so it has no installer to download. To start it:
+
+1. Open the repository's **Actions** tab and enable the workflows. From then on every push is tested and builds an
+   installer, under **Artifacts** on the run's page.
+2. To publish a release, push a tag: `git tag v1.2.0`, then `git push origin v1.2.0`. The installer appears on the
+   Releases page.
+3. For **Check for updates** to find the fork's own releases, point `plugins.updater.endpoints` in
+   `src-tauri/tauri.conf.json` at the fork, with an update key of its own (see
+   [Releases and updates](#releases-and-updates)). Copies already installed have the old address, so they need the new
+   installer run by hand once.
+
+`.github/workflows/tools-site.yml` publishes the tools website from `main`, but only once Pages is switched on
+(**Settings → Pages → Source: GitHub Actions**). Until then its run fails, which doesn't affect the app. Think first
+before you switch it on: the site has no password, so the tools on it are open to everyone.

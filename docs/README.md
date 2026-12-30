@@ -6,6 +6,8 @@ saved as plain files in a folder you choose.
 
 ![ClassKernel's Home page](images/home.png)
 
+For a short tour with numbered pictures, see the [README](../README.md).
+
 ## User guide
 
 1. [Getting started](user-guide/01-getting-started.md) — install, choose a data folder, find your way around, privacy on the big screen
@@ -23,8 +25,8 @@ saved as plain files in a folder you choose.
 
 ## Quick start
 
-1. **Install** from the [Releases](https://github.com/J4ckR4bbit/ClassKernel/releases) page and choose a data folder
-   (ideally inside OneDrive or Google Drive).
+1. **Install** it (see [Install](../README.md#install) for where to get the installer) and choose a data folder (ideally
+   inside OneDrive or Google Drive).
 2. **New class** on Home → add students under **Settings → Students** (paste a list with **Import list…**).
 3. Draw the room under **Settings → Room layout**.
 4. **Seating** on the class's Home card, then **Randomise**. This starts the lesson and marks the class present.

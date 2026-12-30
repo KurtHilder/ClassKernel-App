@@ -289,11 +289,12 @@ it still runs and pauses.
 The stopwatch and the Periodic Table's quiz have their own **Space** (start or pause, and the next question).
 The test timer, the clock and the noise meter have none, so an exam timer can never be paused by a stray key.
 
-## On the tools website
+## On the ClassKernel Science website
 
-The tools website shows one tool at a time, without the classroom. **Space** runs and pauses the simulations there
-just as in the app, and the tools' own keys work as above. On the website's front page, **/** jumps to the search
-box. The app's own keys (**Alt** with a number, **Ctrl+K** and the rest) are for the app only.
+[ClassKernel Science](https://kurthilder.github.io/ClassKernel-Science/) has the tools without the classroom. The tools'
+own keys work there as [above](#in-the-tools), but **Space** doesn't run the simulations: use their buttons. On its front
+page, **/** jumps to the search box. The app's own keys (**Alt** with a number, **Ctrl+K** and the rest) are for the app
+only.
 
 ## Good to know
 

@@ -107,14 +107,11 @@ simulation. In a narrow window it is the round **ⓘ** button, filled while the 
 readings grow with the screen for the back of the room, and on a projector two wide pictures (induction's magnet and
 coil, for example) go one above the other where that makes them bigger.
 
-**In a browser.** Nineteen of the tools, from the test timer to the electrolytic cells, are also on the
-[ClassKernel tools website](https://j4ckr4bbit.github.io/ClassKernel/), for a computer without ClassKernel installed, in
-St Benedict's College's navy and gold. Its front page lists the tools under four headings — **Classroom**,
-**Assessment Tools**, **Physics** and **Chemistry** — side by side, with a search that finds a tool by its topic (*pH*,
-*momentum*, *Nernst*; press **/** to jump to it). Each tool has its own address to bookmark (for example
-`…/#/galvanic-cell`), and **←** goes back to the front page beside it. There, pictures are saved as downloads and the
-test timer's presets are remembered by that browser; nothing is uploaded. The 17 newest tools aren't on it: they are in
-the app, and on ClassKernel Science behind its access password.
+**In a browser.** All 36 tools (not the dashboards and parent reports) are also on the
+[ClassKernel Science](https://kurthilder.github.io/ClassKernel-Science/) website, for a computer without ClassKernel
+installed. Twelve are free to use there: Test Timer, Clock, Stopwatch, Graph Paper, Plot Data, Kinematic Graphs,
+Inclined Plane, Collisions, AC Generator, Periodic Table, Collision Theory and pH Curves. The other 24 need the site's
+access password.
 
 <br clear="right">
 
