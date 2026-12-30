@@ -9,6 +9,9 @@ type Table = "potentials" | "constants" | "formulae";
  * The data sheet's tables, searchable, with the reduction potentials
  * clickable: pick two half-reactions and the cell they make is worked out.
  */
+/** "c_b" with its b written as a subscript. */
+const withSubscripts = (formula: string) => formula.split(/_(\w)/).map((part, i) => (i % 2 ? <sub key={i}>{part}</sub> : part));
+
 export default function DataSheetView({ classView }: { classView: boolean }) {
   const [table, setTable] = useState<Table>("potentials");
   const [order, setOrder] = useState<"4a" | "4b">("4a");
@@ -66,8 +69,13 @@ export default function DataSheetView({ classView }: { classView: boolean }) {
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className={picked.includes(r.id) ? "picked" : ""} onClick={() => toggle(r)} data-id={r.id} role="button" tabIndex={0} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && toggle(r)}>
-                    <td className="ds-left">{r.left}</td>
+                  <tr key={r.id} className={picked.includes(r.id) ? "picked" : ""} onClick={() => toggle(r)} data-id={r.id}>
+                    <td className="ds-left">
+                      {/* For the keyboard and screen readers. A tap anywhere on the row does the same: the click goes up to it. */}
+                      <button className="ds-pick" aria-pressed={picked.includes(r.id)} aria-label={`${r.left} ⇌ ${r.right}, ${voltsText(r.E)}`}>
+                        {r.left}
+                      </button>
+                    </td>
                     <td className="ds-arrow">⇌</td>
                     <td className="ds-right">{r.right}</td>
                     <td className="ds-num">{voltsText(r.E)}</td>
@@ -125,7 +133,10 @@ export default function DataSheetView({ classView }: { classView: boolean }) {
           <tbody>
             {CONSTANTS.filter((c) => !needle || `${c.name} ${c.symbol}`.toLowerCase().includes(needle)).map((c) => (
               <tr key={c.symbol + c.name}>
-                <td>{c.name}</td>
+                <td>
+                  {c.name}
+                  {c.offSheet && <span className="muted"> (not on the IEB data sheet)</span>}
+                </td>
                 <td>{c.symbol}</td>
                 <td className="ds-num">{c.value}</td>
                 <td>{c.unit}</td>
@@ -148,14 +159,17 @@ export default function DataSheetView({ classView }: { classView: boolean }) {
             {FORMULAE.filter((f) => !needle || `${f.topic} ${f.formula} ${f.meaning}`.toLowerCase().includes(needle)).map((f) => (
               <tr key={f.formula}>
                 <td className="muted">{f.topic}</td>
-                <td className="ds-formula">{f.formula}</td>
-                <td>{f.meaning}</td>
+                <td className="ds-formula">{withSubscripts(f.formula)}</td>
+                <td>
+                  {f.meaning}
+                  {f.offSheet && <span className="muted"> (not on the IEB data sheet)</span>}
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {table !== "potentials" && <p className="muted ds-small">Values as printed on the data sheet; a wrong one is a one-line fix in src/plugins/chemistry/datasheet.ts.</p>}
+      {table !== "potentials" && <p className="muted ds-small">{table === "constants" ? "Values" : "Formulae"} as on the IEB data sheet, but for the marked rows.</p>}
     </div>
   );
 }

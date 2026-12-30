@@ -1,17 +1,21 @@
 // The induction tool's set-up and results, kept outside the view so leaving
 // the screen doesn't lose the observations or the trials. This computer
-// remembers the set-up (localStorage); the results last until the app closes.
+// remembers the set-up (localStorage); the results last until the browser tab
+// is closed.
 
 import { create } from "zustand";
-import { DROP_TURNS, Speed, Supply, Trial } from "./induction";
-import { knownStep } from "../shared/timeSteps";
+import { loadSaved, oneOf, remember } from "../../lib/saved";
+import { DROP_TURNS, MAGNETS, PUSH_RANGES, PUSH_TURNS, Speed, Supply, Trial } from "./induction";
+import { STEPS } from "../shared/timeSteps";
+import { readKept, sameShape } from "../shared/useKept";
 
 export type Tab = "push" | "drop" | "ring";
 
 export interface InductionParams {
-  /** EM-04: the magnet ("standard" or "strong"), the coil (150 or 300 turns), the pole facing the coil, how fast. */
+  /** EM-04: the magnet's strength (a MAGNETS id), the coil's turns (a PUSH_TURNS value), the galvanometer's range (a PUSH_RANGES value, V), the pole facing the coil, how fast. */
   pushMagnet: string;
   pushTurns: number;
+  pushRange: number;
   pole: "N" | "S";
   speed: Speed;
   /** EM-05: the coil, the magnet and the drop height (m, from the magnet's lower end to the coil's top). */
@@ -31,11 +35,14 @@ export interface Observation {
   action: string;
   /** The largest emf during it, V, with its sign (0 for none). */
   peak: number;
+  /** The range the galvanometer was on when it was read, V (EM-04 only). */
+  fullScale?: number;
 }
 
 export const DEFAULT_PARAMS: InductionParams = {
   pushMagnet: "standard",
-  pushTurns: 150,
+  pushTurns: 200,
+  pushRange: PUSH_RANGES[0],
   pole: "N",
   speed: "slow",
   dropTurns: DROP_TURNS[0],
@@ -49,23 +56,20 @@ export const DEFAULT_PARAMS: InductionParams = {
 
 const PARAMS_KEY = "classkernel.induction.params";
 
+/** The set-up remembered here. A value that is no longer offered (the old 150 turns) falls back to the default. */
 function loadParams(): InductionParams {
-  try {
-    const saved = JSON.parse(localStorage.getItem(PARAMS_KEY) ?? "{}") as Partial<InductionParams>;
-    const out = { ...DEFAULT_PARAMS };
-    for (const k of Object.keys(DEFAULT_PARAMS) as Array<keyof InductionParams>) {
-      const v = saved[k];
-      if (typeof v === typeof DEFAULT_PARAMS[k] && (typeof v !== "number" || Number.isFinite(v))) (out as Record<string, unknown>)[k] = v;
-    }
-    if (!DROP_TURNS.includes(out.dropTurns)) out.dropTurns = DROP_TURNS[0];
-    if (out.pushTurns !== 150 && out.pushTurns !== 300) out.pushTurns = 150;
-    out.height = Math.min(0.3, Math.max(0, out.height));
-    out.frequency = Math.min(2, Math.max(0.2, out.frequency));
-    out.step = knownStep(out.step);
-    return out;
-  } catch {
-    return { ...DEFAULT_PARAMS };
-  }
+  const p = loadSaved(PARAMS_KEY, DEFAULT_PARAMS, {
+    pushMagnet: (id) => MAGNETS.some((m) => m.id === id),
+    pushTurns: oneOf(PUSH_TURNS),
+    pushRange: oneOf(PUSH_RANGES),
+    pole: oneOf(["N", "S"]),
+    speed: oneOf(["slow", "fast"]),
+    dropTurns: oneOf(DROP_TURNS),
+    dropMagnet: (id) => MAGNETS.some((m) => m.id === id),
+    step: oneOf<number>(STEPS),
+    supply: oneOf(["dc", "ac"]),
+  });
+  return { ...p, height: Math.min(0.3, Math.max(0, p.height)), frequency: Math.min(2, Math.max(0.2, p.frequency)) };
 }
 
 export interface InductionState {
@@ -93,13 +97,17 @@ export interface InductionState {
 /** Each coil gets at most this many trials in the table. */
 export const TRIALS_PER_COIL = 3;
 
+type Results = Pick<InductionState, "pushLog" | "ringLog" | "trials">;
+const NO_RESULTS: Results = { pushLog: [], ringLog: [], trials: [] };
+/** One result of each kind, to hold what the tab kept against. */
+const LOG: Observation[] = [{ action: "", peak: 0 }];
+const RESULTS: Results = { pushLog: LOG, ringLog: LOG, trials: [{ turns: 0, peak: 0, magnetId: "", height: 0 }] };
+
 export const useInduction = create<InductionState>((set, get) => ({
   tab: "push",
   params: loadParams(),
   question: false,
-  pushLog: [],
-  ringLog: [],
-  trials: [],
+  ...readKept("induction", "results", NO_RESULTS, (kept) => sameShape(kept, RESULTS)),
 
   setTab: (tab) => set({ tab }),
   setParams: (patch) => set({ params: { ...get().params, ...patch } }),
@@ -117,10 +125,5 @@ export const useInduction = create<InductionState>((set, get) => ({
 }));
 
 useInduction.subscribe((s, before) => {
-  if (s.params === before.params) return;
-  try {
-    localStorage.setItem(PARAMS_KEY, JSON.stringify(s.params));
-  } catch {
-    // Not remembered on this computer; it still works until the app closes.
-  }
+  if (s.params !== before.params) remember(PARAMS_KEY, s.params);
 });

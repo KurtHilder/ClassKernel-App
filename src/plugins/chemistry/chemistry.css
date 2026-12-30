@@ -49,8 +49,14 @@
 .pt-grid.simplified .pt-mass { font-size: clamp(10px, 1.5cqw, 20px); }
 .pt-placeholder { display: flex; align-items: center; justify-content: center; font-size: clamp(7px, 0.75cqw, 12px); color: var(--text-dim); border: 1px dashed var(--border); border-radius: 4px; }
 .pt-fblock-label { border: none; justify-content: flex-end; padding-right: 6px; }
-@container (max-width: 1000px) { .pt-grid.full .pt-name { display: none; } }
+/* For a screen reader only. */
+.pt-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: pre; }
+/* No room for the name: it is still read out. */
+@container (max-width: 1000px) { .pt-grid.full .pt-name { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } }
 
+/* A value that the IEB data sheet doesn't give (PeriodicTable.tsx says so under the table). */
+.pt-off-sheet, .pt-sheet-note i { font-style: italic; }
+.pt-sheet-note { font-size: 13px; }
 .pt-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 14px; }
 .pt-legend-item { display: inline-flex; align-items: center; gap: 6px; padding: 2px 6px; border: 1px solid transparent; border-radius: var(--md-shape-s); background: none; color: var(--text); font-size: 14px; min-height: 30px; }
 .pt-legend-item.on { border-color: var(--md-primary); background: var(--accent-soft); }
@@ -147,6 +153,8 @@
 .ion-card-formula { font-size: 22px; font-weight: 700; }
 .ion-card-formula sup { font-size: 13px; }
 .ion-card-name { font-size: 13px; color: var(--text-dim); white-space: normal; }
+/* The cards stay pale in the dark theme, so their names stay dark. */
+:root[data-theme="dark"] .ion-card-name { color: #42474f; }
 .ions.class-view .ion-cards { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .ions.class-view .ion-card-formula { font-size: 30px; }
 .ions.class-view .ion-card-name { font-size: 16px; }
@@ -198,10 +206,16 @@
 .ds-note { margin: 0 0 6px; font-size: 13px; }
 .ds-table { width: 100%; font-size: 15px; }
 .ds-table td, .ds-table th { padding: 6px 10px; }
-.ds-table tbody tr[role="button"] { cursor: pointer; }
-.ds-table tbody tr[role="button"]:hover td { background: var(--row-hover); }
+.ds-table tbody tr[data-id] { cursor: pointer; }
+.ds-table tbody tr[data-id]:hover td { background: var(--row-hover); }
 .ds-table tr.picked td { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 600; }
 .ds-left { text-align: right; white-space: nowrap; }
+/* The row's own button: it reads as the text of the cell. */
+.ds-table button.ds-pick {
+  display: inline; min-height: 0; padding: 0; border: 0; border-radius: 2px; background: none; color: inherit; overflow: visible;
+  font: inherit; letter-spacing: inherit; line-height: inherit; text-align: inherit; white-space: inherit; transition: none;
+}
+.ds-table button.ds-pick::before { content: none; }
 .ds-arrow { text-align: center; width: 30px; color: var(--text-dim); }
 .ds-right { white-space: nowrap; }
 .ds-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

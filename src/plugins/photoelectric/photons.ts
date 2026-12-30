@@ -28,10 +28,16 @@ export function photonEnergy(frequency: number): number {
   return H * frequency;
 }
 
+import { formatFixed } from "../numbers";
+
 export type Band = "ultraviolet" | "visible" | "infrared";
+
+/** λ without the computer's error: 700 nm comes back from its frequency as 700,000 000 000 000 1. */
+const exact = (wavelengthNm: number) => Math.round(wavelengthNm * 1e6) / 1e6;
 
 /** Where a wavelength sits: visible light taken as 400–700 nm, as the course does. */
 export function band(wavelengthNm: number): Band {
+  wavelengthNm = exact(wavelengthNm);
   if (wavelengthNm < 400) return "ultraviolet";
   if (wavelengthNm > 700) return "infrared";
   return "visible";
@@ -39,6 +45,7 @@ export function band(wavelengthNm: number): Band {
 
 /** A colour name for visible light; the band's name otherwise. */
 export function colourName(wavelengthNm: number): string {
+  wavelengthNm = exact(wavelengthNm);
   const b = band(wavelengthNm);
   if (b !== "visible") return b;
   if (wavelengthNm < 450) return "violet";
@@ -55,6 +62,12 @@ export function colourName(wavelengthNm: number): string {
  * that says "you can't see this": lilac-grey for UV, brown-grey for IR.
  */
 export function wavelengthColour(wavelengthNm: number): string {
+  const b = band(wavelengthNm);
+  return b === "ultraviolet" ? "#9e8fb8" : b === "infrared" ? "#a1887f" : spectrumColour(wavelengthNm);
+}
+
+/** The same, fading out to 380 nm and 780 nm, for the strips of the spectrum, which run on a little past 400 nm and 700 nm. */
+export function spectrumColour(wavelengthNm: number): string {
   const l = wavelengthNm;
   if (l < 380) return "#9e8fb8";
   if (l > 780) return "#a1887f";
@@ -148,7 +161,7 @@ export function emission(frequency: number, workFunctionEv: number): Emission {
   const w = workFunctionEv * EV;
   // Equal to within rounding counts as at the threshold: emitted, with no kinetic energy to spare.
   const emitted = energy >= w * (1 - 1e-9);
-  const ekMax = emitted ? Math.max(0, energy - w) : 0;
+  const ekMax = emitted && energy - w > w * 1e-9 ? energy - w : 0;
   return { energy, workFunction: w, threshold: thresholdFrequency(workFunctionEv), emitted, ekMax, vMax: Math.sqrt((2 * ekMax) / ME) };
 }
 
@@ -285,4 +298,16 @@ export function filamentBrightness(wavelengthNm: number, temperature = FILAMENT_
     return 1 / (m ** 5 * (Math.exp((6.626e-34 * 2.998e8) / (m * 1.381e-23 * temperature)) - 1));
   };
   return planck(wavelengthNm) / planck(750);
+}
+
+/** A photocurrent in µA, as the meter shows it; one that is too small for its last decimal isn't called 0,0. */
+export function microamps(amps: number): string {
+  const i = amps * 1e6;
+  return i > 0 && i < 0.05 ? "< 0,05" : formatFixed(i, 1);
+}
+
+/** "= 1,2", or "< 0,05" for one that is too small, for the working. */
+export function currentEquals(amps: number): string {
+  const i = microamps(amps);
+  return i.startsWith("<") ? i : `= ${i}`;
 }

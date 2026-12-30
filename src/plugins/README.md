@@ -74,15 +74,17 @@ Add an entry to `PLUGINS` in `registry.ts`:
 ```ts
 {
   id: "graph-paper",              // stable — it is written into settings.csv
-  name: "Graph paper generator",
-  tagline: "Build printable axes and grids at an exact mm size.",
+  name: "Graph Paper",
+  tagline: "Printable axes and grids",       // a short plain phrase, no full stop
   description: "…what it does, and what it saves.",
   icon: "grid_on",                // a Material Symbol from components/Icon.tsx
   load: () => import("./graph-paper/GraphPaper").then((m) => m.default),
 }
 ```
 
-That is the whole registration. `load` is a dynamic import, so each plugin sits
+That is the whole registration. (`fullToolbox: true` keeps a tool off this
+repository's own tools website: ClassKernel Science, the site many of the tools
+come from, has it behind a password, and this one has none.) `load` is a dynamic import, so each plugin sits
 in its own chunk and costs nothing until it is opened.
 
 Never change an `id` after release: the enabled list in `settings.csv` is keyed
@@ -123,6 +125,15 @@ const outcome = await savePluginFile({
   `runClock`). Time that is measured, not simulated, keeps going by the clock: the
   stopwatch works out its time from when it started, so it is right again the
   moment it is shown. On the tools website a tool is always in front.
+- **A sensor or the microphone stops when the tool is hidden** (`useSensor` in
+  `shared/SensorKit.tsx`, the Pitch Meter). The noise meter is the exception: it
+  goes on as a pop-up that says it is listening.
+- **What is typed or measured goes through `useKept`** (`shared/useKept.ts`),
+  under the tool's id: a tool closed from the switcher and opened again is as it
+  was left, until the app closes. Give such a tool a **Reset**.
+- **Show to class opens teacher mode** in a simulation (`shared/TeacherMode.tsx`):
+  hand it the tool's own canvases, readouts, controls and buttons. It covers the
+  switcher, holds the app's keys and lets the tool's own (Space, ← and →) through.
 - **Space presses the run button.** Spread `SPACE_RUNS` (from
   `shared/spaceRuns.ts`) on a simulation's main button — Run / Pause, Drop it,
   Open tap — and Space presses it while the tool is in front, in its class view
@@ -168,14 +179,18 @@ const outcome = await savePluginFile({
 | `numbers.ts` | Classroom number formatting. |
 | `scale.ts` | Axis scales on round values, and their tick labels. |
 | `shared/FlipDigits.tsx` | The split-flap digits the timer and the clock share (styles in `shared/flip-digits.css`). |
-| `shared/canvas.ts` | Sizing a canvas to its box, the print canvas, lines, arrows, text with subscripts, and a seeded random-number generator — for the simulations (collisions, photoelectric effect, reaction rates). |
+| `shared/canvas.ts` | Sizing a canvas to its box, the print canvas, lines, arrows, text with subscripts, and a seeded random-number generator — for the simulations. |
 | `shared/graph.ts` | Graph axes the way a paper draws them (arrows, the x-axis through zero, labels with units) and plotting on them. |
 | `shared/SimControls.tsx` | The simulations' number fields (decimal comma, optional slider) and memo layout; styles and the shared two-pane layout in `shared/sim-controls.css`. |
-| `shared/TimeControls.tsx`, `shared/timeSteps.ts` | The time under a simulation's pictures, to choose a moment (a step back, a slider, a step on, the step size; the ← and → keys) and the step arithmetic — for the collisions, the magnet drop and the trampoline (styles in `shared/time-controls.css`). |
+| `shared/TimeControls.tsx`, `shared/timeSteps.ts` | The time under a simulation's pictures, to choose a moment (a step back, a slider, a step on, the step size; the ← and → keys) and the step arithmetic — for the collisions, the magnet drop, the trampoline, the wave machine and the motor (styles in `shared/time-controls.css`). |
 | `shared/toolActive.ts` | Whether a tool is the one in front (`useToolActive`): a hidden tool leaves the window's keys alone and its animation stands still. |
 | `shared/spaceRuns.ts` | Space for a simulation's run button (`SPACE_RUNS`, and `useSpaceRuns` for the frame around every tool). |
 | `shared/explanations.tsx` | The **Explanations** switch and the list of simulations it applies to (`shared/explanations.css` hides the notes). |
 | `shared/simulations.css` | How the simulations fit each screen: each picture no taller than the window, the readings big enough for the back of the room. |
+| `shared/TeacherMode.tsx`, `shared/teacher-layout.ts` | Teacher mode: the picture, a live graph, big readings and sliders, in two layouts (styles in `shared/teacher-mode.css`). |
+| `shared/useKept.ts` | What is typed into a tool, kept until the app closes. |
+| `shared/useRedraw.ts` | Draw only when something has changed. |
+| `shared/SensorKit.tsx`, `shared/sensors.ts`, `shared/qr.ts` | The phone-sensor tools: starting and stopping a sensor, and the QR code that opens the tool on ClassKernel Science on a phone. |
 | `shared/tool-layout.css` | The two-pane layout the graph tools and the noise meter share: controls left, sheet right. |
 | `src/components/TimerMini.tsx` | The test timer's corner pop-up — the one plugin with a piece outside the plugin pane. |
 | `src/components/PluginView.tsx` | Lazy loading, the error boundary, the deck of open tools (`ToolDeck`), and Space for the tool in front. |

@@ -14,13 +14,23 @@ export const EXPLAINED_TOOLS: ReadonlySet<string> = new Set([
   "collisions",
   "trampoline",
   "generator",
+  "dc-motor",
   "induction",
   "circuit-builder",
   "photoelectric",
+  "fields",
   "reaction-rates",
+  "chemical-equilibrium",
   "titration",
   "galvanic-cell",
   "electrolytic-cell",
+  "particle-model",
+  "limiting-reactants",
+  "gas-laws",
+  "molecular-shape",
+  "energy-track",
+  "refraction",
+  "wave-machine",
 ]);
 
 const KEY = "classkernel.explanations";

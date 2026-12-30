@@ -18,6 +18,9 @@ import {
   thresholdFrequency,
   thresholdWavelength,
   transition,
+  currentEquals,
+  microamps,
+  spectrumColour,
   wavelengthColour,
   wavelengthOf,
 } from "./photons";
@@ -38,6 +41,14 @@ describe("light", () => {
     expect(colourName(530)).toBe("green");
     expect(colourName(470)).toBe("blue");
     expect(colourName(250)).toBe("ultraviolet");
+  });
+
+  it("keeps 400 and 700 nm visible after the trip through the frequency and back", () => {
+    for (let nm = 100; nm <= 1000; nm++) {
+      const back = wavelengthOf(frequencyOf(nm));
+      expect([nm, band(back), colourName(back)]).toEqual([nm, band(nm), colourName(nm)]);
+    }
+    expect(colourName(wavelengthOf(frequencyOf(700)))).toBe("red");
   });
 
   it("draws red light red, green light green and UV as a grey", () => {
@@ -87,6 +98,13 @@ describe("the photoelectric effect", () => {
     const at = emission(f0, zinc.workFunction);
     expect(at.emitted).toBe(true);
     expect(at.ekMax).toBeCloseTo(0, 30);
+  });
+
+  it("leaves nothing over exactly at the threshold, whatever the work function", () => {
+    for (let k = 10; k <= 70; k++) {
+      const e = emission(thresholdFrequency(k / 10), k / 10);
+      expect([k / 10, e.emitted, e.ekMax, e.vMax, stoppingVoltage(e)]).toEqual([k / 10, true, 0, 0, 0]);
+    }
   });
 
   it("λ₀ is the longest wavelength that still ejects electrons", () => {
@@ -219,5 +237,19 @@ describe("a filament lamp's continuous spectrum (PE-04)", () => {
 
   it("is never the mystery tube: only the gases are", () => {
     expect(ELEMENTS.some((e) => e.continuous)).toBe(false);
+  });
+});
+
+describe("light the eye can't see, and a current too small to read", () => {
+  it("is drawn grey outside 400 to 700 nm, as the tool calls it invisible there", () => {
+    expect([wavelengthColour(390), wavelengthColour(399)]).toEqual(["#9e8fb8", "#9e8fb8"]);
+    expect([wavelengthColour(701), wavelengthColour(720)]).toEqual(["#a1887f", "#a1887f"]);
+    for (const l of [400, 550, 700]) expect(wavelengthColour(l)).toBe(spectrumColour(l));
+    expect(spectrumColour(720)).toMatch(/^rgb/);
+  });
+
+  it("isn't 0,0 µA while some electrons still reach the collector", () => {
+    expect([0, 3e-8, 5.1e-8, 1.24e-6].map(microamps)).toEqual(["0,0", "< 0,05", "0,1", "1,2"]);
+    expect([3e-8, 1.24e-6].map(currentEquals)).toEqual(["< 0,05", "= 1,2"]);
   });
 });

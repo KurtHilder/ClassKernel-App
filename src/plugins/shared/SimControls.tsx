@@ -3,18 +3,9 @@
 // Styles in sim-controls.css.
 
 import { Fragment, ReactNode, useState } from "react";
-import { formatNumber } from "../numbers";
+import { formatNumber, parseDecimal } from "../numbers";
 import { subscriptRuns } from "./canvas";
 import "./sim-controls.css";
-
-/** "1,5", "1.5", "−2", " 3 " → a number; anything else → null. */
-export function parseInput(text: string, allowNegative = false): number | null {
-  const cleaned = text.replace(/[\s ]/g, "").replace(",", ".").replace("−", "-");
-  const pattern = allowNegative ? /^-?(\d+\.?\d*|\.\d+)$/ : /^(\d+\.?\d*|\.\d+)$/;
-  if (!pattern.test(cleaned)) return null;
-  const n = Number(cleaned);
-  return Number.isFinite(n) ? n : null;
-}
 
 export function NumberField({
   label,
@@ -26,6 +17,7 @@ export function NumberField({
   slider = false,
   decimals = 3,
   allowNegative = false,
+  disabled = false,
   onChange,
 }: {
   label: ReactNode;
@@ -37,10 +29,11 @@ export function NumberField({
   slider?: boolean;
   decimals?: number;
   allowNegative?: boolean;
+  disabled?: boolean;
   onChange: (v: number) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const n = draft === null ? null : parseInput(draft, allowNegative);
+  const n = draft === null ? null : parseDecimal(draft, allowNegative);
   const bad = draft !== null && (n === null || n < min || n > max);
   const name = typeof label === "string" ? label : "";
   return (
@@ -54,19 +47,23 @@ export function NumberField({
             aria-label={`${name} in ${unit}`.trim()}
             aria-invalid={bad}
             className={bad ? "sim-bad" : ""}
+            disabled={disabled}
             value={draft ?? formatNumber(value, decimals).replace(/^-/, "−")}
             onChange={(e) => {
               setDraft(e.target.value);
-              const v = parseInput(e.target.value, allowNegative);
+              const v = parseDecimal(e.target.value, allowNegative);
               if (v !== null && v >= min && v <= max) onChange(v);
             }}
-            onBlur={() => setDraft(null)}
+            onBlur={() => {
+              if (n !== null && (n < min || n > max)) onChange(Math.min(max, Math.max(min, n)));
+              setDraft(null);
+            }}
           />
           <span className="muted sim-unit">{unit}</span>
         </span>
       </div>
       {slider && (
-        <input type="range" aria-label={`${name} slider`} min={min} max={max} step={step} value={value} onChange={(e) => onChange(parseFloat(e.target.value))} />
+        <input type="range" aria-label={`${name} slider`} min={min} max={max} step={step} value={value} disabled={disabled} onChange={(e) => onChange(parseFloat(e.target.value))} />
       )}
     </div>
   );
@@ -92,7 +89,9 @@ export function Memo({ steps }: { steps: MemoStep[] }) {
     <dl className="sim-steps">
       {steps.map((st, k) => (
         <Fragment key={`${k}-${st.head}`}>
-          <dt>{st.head}</dt>
+          <dt>
+            <Sub text={st.head} />
+          </dt>
           <dd>
             {st.lines.map((l, i) => (
               <div key={i}>

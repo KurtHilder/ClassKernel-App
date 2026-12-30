@@ -66,13 +66,20 @@ export async function enableTools(page: Page, ids: string[]) {
 }
 
 /**
- * Open a tool from its card on Home, by its exact name: "Generator" must not
- * also match "Graph paper generator".
+ * Open a tool from its card on Home, by its exact name: "Clock" must not also
+ * match "Stopwatch"'s text, or another tool's line.
  */
 export async function openTool(page: Page, name: string) {
   await nav(page, "Home");
   await page.locator(".tool-card").filter({ has: page.getByText(name, { exact: true }) }).click();
   await expect(page.locator(".top-bar-title")).toHaveText(name);
+}
+
+/** Switch a tool on by its exact name, if it isn't yet, and open it. */
+export async function switchOnAndOpen(page: Page, name: string) {
+  await settingsTab(page, "Tools");
+  await page.locator(".plugin-row").filter({ has: page.getByText(name, { exact: true }) }).locator("input.switch").check();
+  await openTool(page, name);
 }
 
 /** Every tool, in catalogue order. */
@@ -86,16 +93,54 @@ export const ALL_TOOLS = [
   "graph-paper",
   "practical-graph",
   "motion-graph",
+  "free-body-diagrams",
+  "energy-profiles",
+  "question-variants",
   "slope-simulator",
   "collisions",
   "trampoline",
+  "energy-track",
   "generator",
+  "dc-motor",
   "induction",
   "circuit-builder",
   "photoelectric",
+  "fields",
+  "refraction",
+  "wave-machine",
   "chemistry-reference",
   "reaction-rates",
+  "chemical-equilibrium",
   "titration",
   "galvanic-cell",
   "electrolytic-cell",
+  "particle-model",
+  "limiting-reactants",
+  "gas-laws",
+  "molecular-shape",
+  "tilt-meter",
+  "motion-sensor",
+  "magnetic-compass",
+  "pitch-meter",
+];
+
+/** The new simulations and sensors that ClassKernel Science keeps behind its password: in the app, not on this repository's tools website. */
+export const FULL_TOOLBOX = [
+  "free-body-diagrams",
+  "energy-profiles",
+  "question-variants",
+  "energy-track",
+  "dc-motor",
+  "fields",
+  "refraction",
+  "wave-machine",
+  "chemical-equilibrium",
+  "particle-model",
+  "limiting-reactants",
+  "gas-laws",
+  "molecular-shape",
+  "tilt-meter",
+  "motion-sensor",
+  "magnetic-compass",
+  "pitch-meter",
 ];

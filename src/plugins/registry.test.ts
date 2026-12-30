@@ -33,10 +33,26 @@ describe("plugin catalogue", () => {
     const runs = PLUGINS.map((p) => p.group).filter((g, i, all) => i === 0 || all[i - 1] !== g);
     expect(runs).toEqual(groups);
     const web = webToolGroups();
-    expect(web.map((g) => g.id)).toEqual(groups);
+    // The phone sensors are all in ClassKernel Science's full toolbox, so not here.
+    expect(web.map((g) => g.id)).toEqual(groups.filter((g) => g !== "sensors"));
     expect(web.flatMap((g) => g.tools)).toEqual(webTools());
     expect(web.find((g) => g.id === "classroom")?.tools.map((t) => t.id)).toContain("noise-meter");
     expect(web.find((g) => g.id === "assessment")?.tools.map((t) => t.id)).toEqual(["graph-paper", "practical-graph", "motion-graph"]);
+  });
+
+  it("keeps the line under each tool's name and each group's heading to a short plain phrase, with no full stop", () => {
+    const tools = PLUGINS.filter((p) => !p.needsClassData);
+    for (const line of [...tools.map((p) => p.tagline), ...TOOL_GROUPS.map((g) => g.blurb)]) {
+      expect(line.length, line).toBeLessThanOrEqual(36);
+      expect(line, line).not.toMatch(/[.;]$/);
+    }
+  });
+
+  it("leaves ClassKernel Science's locked tools off this tools website, which asks for no password", () => {
+    const kept = PLUGINS.filter((p) => p.fullToolbox).map((p) => p.id);
+    expect(kept).toHaveLength(17);
+    expect(webTools().filter((p) => kept.includes(p.id))).toEqual([]);
+    expect(webTools()).toHaveLength(19);
   });
 
   it("toggles one id at a time without disturbing the rest", () => {

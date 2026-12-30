@@ -11,8 +11,14 @@ import {
   drawPlot,
   fileNameFor,
   gradientUnit,
+  hasPairs,
+  parseReading,
   parseReadings,
 } from "./plot";
+import { drawPhonePlot } from "./phonePlot";
+import DecimalInput from "../shared/DecimalInput";
+import { useKept } from "../shared/useKept";
+import { usePhone } from "../shared/usePhone";
 import Icon from "../../components/Icon";
 import "../shared/tool-layout.css";
 import "./practical-graph.css";
@@ -38,21 +44,19 @@ const EXAMPLE = {
   labels: { title: "Potential difference against current", xLabel: "Current", xUnit: "A", yLabel: "Potential difference", yUnit: "V" },
 };
 
-/** Text to number, allowing the decimal comma a South African learner types. */
-function toNumber(text: string): number {
-  return Number(text.trim().replace(",", "."));
-}
-
 function rowsToReadings(rows: Row[]): Reading[] {
   const out: Reading[] = [];
   for (const r of rows) {
     if (!r.x.trim() || !r.y.trim()) continue;
-    const x = toNumber(r.x);
-    const y = toNumber(r.y);
-    if (Number.isFinite(x) && Number.isFinite(y)) out.push({ x, y });
+    const x = parseReading(r.x);
+    const y = parseReading(r.y);
+    if (x !== null && y !== null) out.push({ x, y });
   }
   return out;
 }
+
+/** Something is typed, but it isn't a number. */
+const unreadable = (text: string) => text.trim() !== "" && parseReading(text) === null;
 
 function TextField({
   label,
@@ -96,10 +100,11 @@ function CheckField({ label, checked, onChange }: { label: string; checked: bool
 export default function PracticalGraph() {
   const { showToast } = useAppPick("showToast");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [rows, setRows] = useState<Row[]>(BLANK_ROWS);
-  const [v, setV] = useState<PlotSettings>(DEFAULT_PLOT);
+  const [rows, setRows] = useKept<Row[]>("practical-graph", "readings", BLANK_ROWS);
+  const [v, setV] = useKept<PlotSettings>("practical-graph", "sheet", DEFAULT_PLOT);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const phone = usePhone();
 
   const set = <K extends keyof PlotSettings>(key: K, value: PlotSettings[K]) =>
     setV((prev) => ({ ...prev, [key]: value }));
@@ -111,9 +116,9 @@ export default function PracticalGraph() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || layout.tooLarge) return;
-    const timer = setTimeout(() => drawPlot(canvas, readings, v), 90);
+    const timer = setTimeout(() => (phone ? drawPhonePlot : drawPlot)(canvas, readings, v), 90);
     return () => clearTimeout(timer);
-  }, [readings, v, layout.tooLarge]);
+  }, [readings, v, phone, layout.tooLarge]);
 
   const setRow = (i: number, patch: Partial<Row>) =>
     setRows((prev) => {
@@ -132,18 +137,33 @@ export default function PracticalGraph() {
 
   // Paste a whole column pair straight from a spreadsheet.
   const handlePaste = (e: React.ClipboardEvent) => {
-    const text = e.clipboardData.getData("text");
+    const text = e.clipboardData.getData("text").trim(); // one cell from a spreadsheet ends in a new line too
     if (!/[\n\t;]/.test(text)) return; // a single value — let it paste normally
-    const parsed = parseReadings(text);
-    if (parsed.length === 0) return;
     e.preventDefault();
-    setRows([...parsed.map((p) => ({ x: String(p.x), y: String(p.y) })), { x: "", y: "" }]);
-    setStatus(`Read ${parsed.length} pairs from the clipboard`);
+    if (!hasPairs(text)) {
+      setStatus("Nothing pasted: each line needs two numbers, x then y, with a tab or ; between them");
+      return;
+    }
+    const parsed = parseReadings(text);
+    const shown = (n: number) => String(n).replace(".", ",").replace("-", "−");
+    setRows([...parsed.map((p) => ({ x: shown(p.x), y: shown(p.y) })), { x: "", y: "" }]);
+    const left = text.split(/\r?\n/).filter((line) => line.trim()).length - parsed.length;
+    setStatus(
+      `Read ${parsed.length} ${parsed.length === 1 ? "pair" : "pairs"} from the clipboard` +
+        (left ? `; left out ${left} ${left === 1 ? "line that isn't" : "lines that aren't"} two numbers` : ""),
+    );
   };
 
   const save = async () => {
-    const canvas = canvasRef.current;
-    if (!canvas || layout.tooLarge || layout.empty) return;
+    const shown = canvasRef.current;
+    if (!shown || layout.tooLarge || layout.empty) return;
+    // On a phone the picture on the page is laid out differently from the one to save, which gets a canvas of its own:
+    // in the page too, unseen, because a canvas outside it writes its letters a little differently.
+    const canvas = phone ? document.createElement("canvas") : shown;
+    if (phone) {
+      canvas.hidden = true;
+      shown.after(canvas);
+    }
     setBusy(true);
     setStatus("Saving…");
     try {
@@ -161,6 +181,7 @@ export default function PracticalGraph() {
       console.error("Practical graph save failed", e);
       setStatus(`Could not save the file: ${e}`);
     } finally {
+      if (phone) canvas.remove();
       setBusy(false);
     }
   };
@@ -168,6 +189,11 @@ export default function PracticalGraph() {
   const clear = () => {
     setRows(BLANK_ROWS);
     setStatus("");
+  };
+
+  const reset = () => {
+    clear();
+    setV(DEFAULT_PLOT);
   };
 
   // The example's labels go only where none are typed yet.
@@ -192,34 +218,39 @@ export default function PracticalGraph() {
               {busy ? "Saving…" : "Save PNG…"}
             </button>
             <button onClick={clear}>Clear</button>
+            <button onClick={reset}>Reset</button>
           </div>
           {status && <div className="pg-status muted">{status}</div>}
           <p className="muted pg-note">
             {layout.empty
               ? "Type or paste your readings below — two columns, x then y."
-              : `${readings.length} readings · saved at 300 dpi, ${formatNumber(v.widthMm)} × ${formatNumber(v.heightMm)} mm on the page.`}
+              : `${readings.length} readings · saved at 300 dpi, ${formatNumber(v.widthMm)} × ${formatNumber(v.heightMm)} mm on the page.${phone ? " On this small screen it is drawn narrower, so that you can read it." : ""}`}
           </p>
         </div>
 
         <div className="panel">
           <h3>Readings</h3>
-          <p className="muted pg-note">Paste two columns straight from a spreadsheet, or type them in.</p>
+          <p className="muted pg-note">
+            Paste two columns straight from a spreadsheet, or type them in. They stay until ClassKernel closes.
+          </p>
           <table className="data pg-table" onPaste={handlePaste}>
             <thead>
               <tr>
                 <th>{v.xLabel || "x"}</th>
                 <th>{v.yLabel || "y"}</th>
-                <th style={{ width: 36 }}></th>
+                <th style={{ width: 36 }}>
+                  <span className="sr-only">Remove</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i}>
                   <td>
-                    <input inputMode="decimal" value={r.x} onChange={(e) => setRow(i, { x: e.target.value })} />
+                    <input inputMode="decimal" aria-label={`Reading ${i + 1}, ${v.xLabel || "x"}`} aria-invalid={unreadable(r.x) || undefined} value={r.x} onChange={(e) => setRow(i, { x: e.target.value })} />
                   </td>
                   <td>
-                    <input inputMode="decimal" value={r.y} onChange={(e) => setRow(i, { y: e.target.value })} />
+                    <input inputMode="decimal" aria-label={`Reading ${i + 1}, ${v.yLabel || "y"}`} aria-invalid={unreadable(r.y) || undefined} value={r.y} onChange={(e) => setRow(i, { y: e.target.value })} />
                   </td>
                   <td>
                     <button className="small icon-only danger" title="Remove this reading" aria-label="Remove this reading" onClick={() => removeRow(i)}>
@@ -230,6 +261,11 @@ export default function PracticalGraph() {
               ))}
             </tbody>
           </table>
+          {rows.some((r) => unreadable(r.x) || unreadable(r.y)) && (
+            <p className="pg-problem" role="alert">
+              A reading outlined in red isn't a number, so it isn't plotted.
+            </p>
+          )}
         </div>
 
         <div className="panel">
@@ -246,13 +282,13 @@ export default function PracticalGraph() {
               <div>
                 <dt>Gradient</dt>
                 <dd>
-                  {formatSigFigs(fit.gradient)} {gradientUnitText}
+                  {formatSigFigs(fit.gradient).replace(/^-/, "−")} {gradientUnitText}
                 </dd>
               </div>
               <div>
                 <dt>y-intercept</dt>
                 <dd>
-                  {fit.throughOrigin ? "0 (forced)" : `${formatSigFigs(fit.intercept)} ${v.yUnit}`}
+                  {fit.throughOrigin ? "0 (forced)" : `${formatSigFigs(fit.intercept).replace(/^-/, "−")} ${v.yUnit}`}
                 </dd>
               </div>
               <div>
@@ -290,25 +326,11 @@ export default function PracticalGraph() {
           <CheckField label="Show gridlines" checked={v.showGrid} onChange={(on) => set("showGrid", on)} />
           <label className="pg-field">
             <span className="pg-field-label">Width (mm)</span>
-            <input
-              type="number"
-              min={60}
-              max={250}
-              value={v.widthMm}
-              style={{ width: 90 }}
-              onChange={(e) => set("widthMm", Math.min(250, Math.max(60, Number(e.target.value) || 60)))}
-            />
+            <DecimalInput min={60} max={250} value={v.widthMm} width={90} onChange={(n) => set("widthMm", n)} />
           </label>
           <label className="pg-field">
             <span className="pg-field-label">Height (mm)</span>
-            <input
-              type="number"
-              min={50}
-              max={250}
-              value={v.heightMm}
-              style={{ width: 90 }}
-              onChange={(e) => set("heightMm", Math.min(250, Math.max(50, Number(e.target.value) || 50)))}
-            />
+            <DecimalInput min={50} max={250} value={v.heightMm} width={90} onChange={(n) => set("heightMm", n)} />
           </label>
           <label className="pg-field">
             <span className="pg-field-label">Points</span>
@@ -331,7 +353,7 @@ export default function PracticalGraph() {
             </button>
           </div>
         ) : (
-          <canvas ref={canvasRef} className="pg-canvas" />
+          <canvas ref={canvasRef} className="pg-canvas" role="img" aria-label={`${v.title || "Graph"}: ${v.yLabel || "y"} against ${v.xLabel || "x"}, ${readings.length} readings`} />
         )}
       </div>
     </div>

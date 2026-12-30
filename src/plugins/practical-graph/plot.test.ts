@@ -9,7 +9,10 @@ import {
   fileNameFor,
   fitLine,
   fitSegment,
+  crossesZero,
   gradientUnit,
+  hasPairs,
+  parseReading,
   parseReadings,
   project,
 } from "./plot";
@@ -235,10 +238,41 @@ describe("the gradient's unit", () => {
     expect(gradientUnit("m", "s^2")).toBe("m·(s^2)⁻¹");
   });
 
-  it("is left off until both axes have a unit", () => {
-    expect(gradientUnit("N", "")).toBe("");
-    expect(gradientUnit("", "m")).toBe("");
-    expect(gradientUnit(" ", "m")).toBe("");
+  it("takes an axis without a unit as a pure number", () => {
+    expect(gradientUnit("N", "")).toBe("N");
+    expect(gradientUnit("", "m")).toBe("m⁻¹");
+    expect(gradientUnit(" ", "m/s")).toBe("(m/s)⁻¹");
+    expect(gradientUnit("m/s", " ")).toBe("m/s");
+    expect(gradientUnit("", "")).toBe("");
+  });
+});
+
+describe("one reading", () => {
+  it("reads a number however it's written", () => {
+    const ways: Array<[string, number]> = [
+      ["0,55", 0.55],
+      ["0.55", 0.55],
+      [" 2,5 ", 2.5],
+      [",5", 0.5],
+      ["1 200", 1200],
+      ["1\u00a0200", 1200], // a non-breaking space, as many spreadsheets write it
+      ["1\u202f200", 1200], // a narrow one
+      ["12 345,678", 12345.678],
+      ["1 234 567", 1234567],
+      ["-5", -5],
+      ["−1 150", -1150], // a true minus sign
+      ["– 5", -5], // the dash Word makes of one
+      ["1,2E-3", 0.0012],
+      ["1,2E−3", 0.0012],
+    ];
+    for (const [text, value] of ways) expect([text, parseReading(text)]).toEqual([text, value]);
+  });
+
+  it("says when it isn't a number, rather than guess", () => {
+    const spaces = ["1 2", "12 34", "1 2000", "1200 500", "1 200 5", "0,5 200", "200 400 60"];
+    for (const text of [...spaces, "", " ", "850x", "5 V", "1,2,3", "1.200,5", "−", "0x10", "Infinity"]) {
+      expect([text, parseReading(text)]).toEqual([text, null]);
+    }
   });
 });
 
@@ -269,5 +303,38 @@ describe("pasted readings", () => {
       { x: 0.1, y: 2.5 },
       { x: 0.2, y: 5 },
     ]);
+  });
+
+  it("keeps every reading with a thousands space or a true minus sign", () => {
+    for (const space of [" ", "\u00a0", "\u202f"]) {
+      expect(parseReadings(`0,5\t1${space}200\n1,0\t−2${space}400\n1,5\t850`)).toEqual([
+        { x: 0.5, y: 1200 },
+        { x: 1, y: -2400 },
+        { x: 1.5, y: 850 },
+      ]);
+    }
+  });
+
+  it("leaves out a line that can be read in two ways", () => {
+    // (1; 200) or (1 200; 5)?
+    expect(parseReadings("1 200 5\n0,5 1 200\n2 400")).toEqual([{ x: 2, y: 400 }]);
+  });
+
+  it("tells pairs from a single cell or column", () => {
+    for (const pairs of ["0,10\t0,55\n0,20\t0,98", "0,5 200\n1 400", "1;2", "0.5,12\n1,24"]) {
+      expect([pairs, hasPairs(pairs)]).toEqual([pairs, true]);
+    }
+    // Read as pairs, these would start with (0; 55) and (1; 200).
+    for (const single of ["0,55\r\n", "0,55\n0,98\n1,53", "1 200\n1 300", "Force\n200\n400", "Extension\tForce"]) {
+      expect([single, hasPairs(single)]).toEqual([single, false]);
+    }
+  });
+});
+
+describe("the line at zero", () => {
+  it("is drawn only when zero lies inside an axis", () => {
+    expect(crossesZero({ min: -5, max: 10 })).toBe(true);
+    expect(crossesZero({ min: 0, max: 10 })).toBe(false);
+    expect(crossesZero({ min: -10, max: 0 })).toBe(false);
   });
 });

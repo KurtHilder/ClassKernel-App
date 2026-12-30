@@ -7,8 +7,10 @@ import {
   Category,
   ELEMENTS,
   Element,
+  enOnSheet,
   gridPosition,
   massInBrackets,
+  massOnSheet,
   metalCharacter,
   simplifiedPosition,
 } from "./elements";
@@ -28,12 +30,12 @@ const HIGHLIGHTS: Array<{ key: Highlight; label: string; test: (e: Element) => b
   { key: "radioactive", label: "Radioactive", test: (e) => !!e.radioactive },
 ];
 
-/** The electronegativity as the data sheet prints it, or nothing. */
+/** The electronegativity the way the data sheet prints one, or nothing. */
 export function enText(e: Element): string {
   return e.en === undefined ? "" : formatFixed(e.en, 1);
 }
 
-/** The relative atomic mass as the data sheet prints it: "35,5", "(98)". */
+/** The relative atomic mass the way the data sheet prints one: "35,5"; in brackets where it is a mass number: "(222)". */
 export function massText(e: Element): string {
   const text = formatNumber(e.mass, 1);
   return massInBrackets(e) ? `(${text})` : text;
@@ -116,7 +118,7 @@ export default function PeriodicTable({
         </div>
       </div>
 
-      <div className={`pt-grid ${view}`} role="grid" aria-label={view === "full" ? "Periodic table" : "Simplified periodic table"}>
+      <div className={`pt-grid ${view}`} role="group" aria-label={view === "full" ? "Periodic table" : "Simplified periodic table"}>
         {ELEMENTS.map((e) => {
           const position = view === "full" ? gridPosition(e) : simplifiedPosition(e);
           if (!position) return null;
@@ -127,17 +129,22 @@ export default function PeriodicTable({
               className={`pt-cell shown ${dimmed(e) ? "dim" : ""} ${marks.map((m) => `mark-${m}`).join(" ")} ${selected?.z === e.z ? "selected" : ""}`}
               style={{ gridColumn: position.column, gridRow: position.row, background: cellColour(e, colourBy) }}
               onClick={() => onSelect(e)}
-              aria-label={`${e.name}, ${e.symbol}, atomic number ${e.z}`}
               title={`${e.name} (${e.z})`}
               data-z={e.z}
             >
+              {/* A screen reader reads what the square shows, with a word for each number. */}
               <span className="pt-top">
+                <span className="pt-say">Atomic number </span>
                 <span className="pt-z">{e.z}</span>
-                <span className="pt-en">{enText(e)}</span>
+                {e.en !== undefined && <span className="pt-say">, electronegativity </span>}
+                <span className={`pt-en ${enOnSheet(e) ? "" : "pt-off-sheet"}`}>{enText(e)}</span>
+                <span className="pt-say">, </span>
               </span>
               <span className="pt-symbol">{e.symbol}</span>
+              <span className="pt-say">, </span>
               <span className="pt-name">{e.name}</span>
-              <span className="pt-mass">{massText(e)}</span>
+              <span className="pt-say">, relative atomic mass </span>
+              <span className={`pt-mass ${massOnSheet(e) ? "" : "pt-off-sheet"}`}>{massText(e)}</span>
               {e.diatomic && highlights.has("diatomic") && <span className="pt-badge">₂</span>}
             </button>
           );
@@ -187,6 +194,9 @@ export default function PeriodicTable({
             Show all
           </button>
         )}
+        <span className="muted pt-sheet-note">
+          <i>In italics:</i> a mass or electronegativity that the IEB data sheet doesn't give
+        </span>
       </div>
     </div>
   );

@@ -8,10 +8,11 @@
    stylesheet, which loads after this one, when the tool is first opened.
 
    The simulations' outer boxes: .sim-tool (collisions, induction, the
-   photoelectric effect, reaction rates, the trampoline), .slope-sim,
+   photoelectric effect, reaction rates, the trampoline and most of the newer
+   ones), .slope-sim,
    .generator, .titration, .galvanic-cell (the electrolytic cell is one too)
    and .circuit-builder. Their pictures are canvases each tool sizes to its
-   box's width (and, shown to the class, to its height too), so a picture is
+   box's width, so a picture is
    made smaller by making its box narrower. */
 
 /* ---------- each picture no taller than the window ----------
@@ -27,29 +28,66 @@
   .app-shell .plugin-body { --pic-room: max(260px, 100svh - 140px); }
 }
 .app-shell .plugin-body :is(
-  .sl-board:not(.class-view) > :is(.sl-sketch-box, .sl-fbd-box),
-  :is(.collisions, .photoelectric, .reaction-rates, .induction) .sim-board:not(.class-view) > .sim-canvas-box,
-  .gen-board:not(.class-view) > :is(.gen-app-box, .gen-graph-box)
+  .sl-board > :is(.sl-sketch-box, .sl-fbd-box),
+  :is(.collisions, .photoelectric, .reaction-rates, .chemical-equilibrium, .fields, .particle-model, .limiting-reactants, .dc-motor, .gas-laws, .molecular-shape, .energy-track, .refraction, .wave-machine, .induction) .sim-board > .sim-canvas-box,
+  .gen-board > :is(.gen-app-box, .gen-graph-box)
 ) {
   width: 100%; margin-inline: auto;
 }
-.app-shell .plugin-body .sl-board:not(.class-view) > .sl-sketch-box { max-width: calc(var(--pic-room) / 0.56); }
-.app-shell .plugin-body .sl-board:not(.class-view) > .sl-fbd-box { max-width: calc(var(--pic-room) / 0.42); }
-.app-shell .plugin-body .collisions .sim-board:not(.class-view) > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.33); }
-.app-shell .plugin-body .collisions .sim-board:not(.class-view) > .sim-canvas-box + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.64); }
-.app-shell .plugin-body .gen-board:not(.class-view) > .gen-app-box { max-width: calc(var(--pic-room) / 0.6); }
+.app-shell .plugin-body .sl-board > .sl-sketch-box { max-width: calc(var(--pic-room) / 0.56); }
+.app-shell .plugin-body .sl-board > .sl-fbd-box { max-width: calc(var(--pic-room) / 0.42); }
+.app-shell .plugin-body .collisions .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.33); }
+.app-shell .plugin-body .collisions .sim-board > .sim-canvas-box ~ .sim-canvas-box { max-width: calc(var(--pic-room) / 0.64); }
+.app-shell .plugin-body .gen-board > .gen-app-box { max-width: calc(var(--pic-room) / 0.6); }
 /* The graphs are shorter with fewer of them shown: as wide as all three allow. */
-.app-shell .plugin-body .gen-board:not(.class-view) > .gen-graph-box { max-width: calc(var(--pic-room) / 0.69); }
+.app-shell .plugin-body .gen-board > .gen-graph-box { max-width: calc(var(--pic-room) / 0.69); }
 /* The apparatus and its graph, or the energy levels and the spectrum: the taller shape for both. */
-.app-shell .plugin-body .photoelectric .sim-board:not(.class-view) > .sim-canvas-box { max-width: calc(var(--pic-room) / 0.56); }
-.app-shell .plugin-body .reaction-rates .sim-board:not(.class-view) > .sim-canvas-box { max-width: calc(var(--pic-room) / 0.48); }
-.app-shell .plugin-body .induction .sim-board:not(.class-view, .em-board-drop) > .sim-canvas-box { max-width: calc(var(--pic-room) / 0.48); }
+.app-shell .plugin-body .photoelectric .sim-board > .sim-canvas-box { max-width: calc(var(--pic-room) / 0.56); }
+/* The photocell, its readouts and its graph on the screen together; hydrogen's levels above their spectrum. */
+.app-shell .plugin-body .photoelectric .sim-board.pe-board-photo > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) * 0.46 / 0.5); }
+.app-shell .plugin-body .photoelectric .sim-board.pe-board-photo > .sim-canvas-box ~ .sim-canvas-box { max-width: calc(var(--pic-room) * 0.42 / 0.56); }
+.app-shell .plugin-body .photoelectric .sim-board.pe-board-hydrogen > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) * 0.58 / 0.56); }
+.app-shell .plugin-body .reaction-rates .sim-board > .sim-canvas-box { max-width: calc(var(--pic-room) / 0.48); }
+/* The syringe (or the beaker) above its two graphs. */
+.app-shell .plugin-body .chemical-equilibrium .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.4); }
+.app-shell .plugin-body .chemical-equilibrium .sim-board > .sim-canvas-box + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.44); }
+/* The board of charges or masses, its readouts under it, above its two graphs. */
+.app-shell .plugin-body .fields .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) * 0.8 / 0.67); }
+.app-shell .plugin-body .fields .sim-board > .sim-canvas-box + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.43); }
+/* The particles above their graph. */
+.app-shell .plugin-body .particle-model .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.46); }
+.app-shell .plugin-body .particle-model .sim-board > .sim-canvas-box + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.4); }
+/* The magnet and coil (or the ring) above its trace, with the readouts between, all on the screen at once. */
+.app-shell .plugin-body .induction .sim-board.em-board-push > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) * 0.45 / 0.38); }
+.app-shell .plugin-body .induction .sim-board.em-board-push > .sim-canvas-box ~ .sim-canvas-box { max-width: calc(var(--pic-room) * 0.36 / 0.26); }
+.app-shell .plugin-body .induction .sim-board.em-board-ring > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) * 0.38 / 0.4); }
+.app-shell .plugin-body .induction .sim-board.em-board-ring > .sim-canvas-box ~ .sim-canvas-box { max-width: calc(var(--pic-room) * 0.42 / 0.48); }
+/* The reaction (or the motor) above its graph. */
+.app-shell .plugin-body .limiting-reactants .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.56); }
+.app-shell .plugin-body .limiting-reactants .sim-board > .sim-canvas-box + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.46); }
+.app-shell .plugin-body .dc-motor .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.6); }
+.app-shell .plugin-body .dc-motor .sim-board > .dm-graph-picker + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.46); }
+.app-shell .plugin-body .gas-laws .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.6); }
+.app-shell .plugin-body .gas-laws .sim-board > .gl-graph-picker + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.46); }
+/* The model above its electronegativity chart. */
+.app-shell .plugin-body .molecular-shape .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.6); }
+.app-shell .plugin-body .molecular-shape .sim-board > .sim-canvas-box + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.34); }
+/* The track above its graph. */
+.app-shell .plugin-body .energy-track .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.6); }
+.app-shell .plugin-body .energy-track .sim-board > .et-graph-picker + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.4); }
+/* The rays above their graph. */
+.app-shell .plugin-body .refraction .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.6); }
+.app-shell .plugin-body .refraction .sim-board > .sim-canvas-box:not(:first-child) { max-width: calc(var(--pic-room) / 0.4); }
+/* The rope above its graph. */
+.app-shell .plugin-body .wave-machine .sim-board > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 0.6); }
+.app-shell .plugin-body .wave-machine .sim-board > .wm-graph-picker + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.4); }
+.app-shell .plugin-body .induction .sim-board:not(.em-board-drop) > .sim-canvas-box { max-width: calc(var(--pic-room) / 0.48); }
 /* The drop: the tall tube beside its graph. */
-.app-shell .plugin-body .induction .em-board-drop:not(.class-view) > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 1.53); }
-.app-shell .plugin-body .induction .em-board-drop:not(.class-view) > .sim-canvas-box + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.8); }
-.app-shell .plugin-body .titration:not(.class-view) .ti-graph { max-width: calc(var(--pic-room) / 0.57); }
+.app-shell .plugin-body .induction .em-board-drop > .sim-canvas-box:first-child { max-width: calc(var(--pic-room) / 1.53); }
+.app-shell .plugin-body .induction .em-board-drop > .sim-canvas-box + .sim-canvas-box { max-width: calc(var(--pic-room) / 0.8); }
+.app-shell .plugin-body .titration .ti-graph { max-width: calc(var(--pic-room) / 0.57); }
 /* The cells fit their drawing inside the stage, so the stage is held to the room, as the circuit builder's is. */
-.app-shell .plugin-body .gc-stage:not(.class-view) { max-height: var(--pic-room); }
+.app-shell .plugin-body .gc-stage { max-height: calc(var(--pic-room) - 30px); } /* and its padding and border */
 
 /* ---------- stacked (a tablet, a phone): the memo after the settings ----------
    At 900 pixels and narrower the two columns stack (styles.css): Run and the
@@ -57,11 +95,11 @@
    read, so it goes last: a setting is changed just under the picture it
    changes. */
 @media (max-width: 900px) {
-  .app-shell .plugin-body :is(.sim-tool, .slope-sim, .generator, .titration, .galvanic-cell, .circuit-builder):not(.class-view)
+  .app-shell .plugin-body :is(.sim-tool, .slope-sim, .generator, .titration, .galvanic-cell, .circuit-builder)
     > :is(.sim-main, .sl-main, .gen-main, .ti-main, .gc-main, .cb-main) {
     display: contents;
   }
-  .app-shell .plugin-body :is(.sim-board, .sl-board, .sl-graph-panel, .gen-board, .ti-bench, .gc-stage, .cb-stage):not(.class-view) {
+  .app-shell .plugin-body :is(.sim-board, .sl-board, .sl-graph-panel, .gen-board, .ti-bench, .gc-stage, .cb-stage) {
     order: 1;
   }
   .app-shell .plugin-body :is(.sim-notes, .sl-memo, .gen-notes, .ti-memo, .gc-analysis, .cb-memo) {
@@ -97,92 +135,4 @@
   .app-shell .plugin-body :is(.sim-tool, .slope-sim, .generator, .titration, .galvanic-cell, .circuit-builder) :is(.sim-check, .sl-check, .gen-check, .cb-check, .gc-check, .ti-check) {
     min-height: 40px; margin-block: 2px;
   }
-}
-
-/* ---------- shown to the class: the readings big enough for the back of the room ----------
-   26 px on a small projector, growing with the screen to 40 px. */
-.app-shell .plugin-body :is(.sim-board.class-view .sim-readout-value, .sl-board.class-view .sl-readout-value:not(.small-value), .gen-board.class-view .gen-readout-value, .titration.class-view .ti-readout-value:not(.small-value)) {
-  font-size: clamp(26px, 1.2vw + 12px, 40px);
-}
-.app-shell .plugin-body :is(.sl-board.class-view .sl-readout-value.small-value, .titration.class-view .ti-readout-value.small-value) {
-  font-size: clamp(15px, 0.6vw + 8px, 24px);
-}
-.app-shell .plugin-body :is(.sim-board.class-view .sim-readout-label, .sl-board.class-view .sl-readout-label, .gen-board.class-view .gen-readout-label, .titration.class-view .ti-readout-label) {
-  font-size: clamp(12px, 0.5vw + 6px, 18px);
-}
-
-/* Shown to the class, two wide pictures go one above the other, each the full width, rather than
-   side by side at half of it, where that makes them bigger: always for induction's magnet and
-   coil; on a 4 : 3 screen (a projector) or one held upright, for collisions and reaction rates;
-   on a screen held upright, for the photoelectric effect and the generator. */
-.app-shell .plugin-body .induction .sim-board.class-view:not(.em-board-drop) {
-  grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
-}
-@media (max-aspect-ratio: 4/3) {
-  .app-shell .plugin-body :is(.collisions, .reaction-rates) .sim-board.class-view {
-    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
-  }
-}
-@media (orientation: portrait) {
-  .app-shell .plugin-body .photoelectric .sim-board.class-view {
-    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
-  }
-  .app-shell .plugin-body .gen-board.class-view {
-    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto;
-  }
-  .app-shell .plugin-body .gen-board.class-view > .gen-app-box { grid-column: 1; grid-row: 1; }
-  .app-shell .plugin-body .gen-board.class-view > .gen-graph-box { grid-column: 1; grid-row: 2; }
-  .app-shell .plugin-body .gen-board.class-view > .gen-readouts { grid-column: 1; grid-row: 3; }
-}
-
-/* The cells' bar is as wide as its buttons: from the middle of the screen it would otherwise
-   have only half the width, and on a tablet the buttons' words would break onto two lines. */
-.app-shell .plugin-body .gc-class-bar { width: max-content; max-width: calc(100% - 16px); flex-wrap: wrap; justify-content: center; }
-.app-shell .plugin-body .gc-class-bar button { white-space: nowrap; }
-
-/* ---------- shown to the class on a small screen ----------
-   Narrow (a phone) or short (a phone held sideways, a short window): the bar
-   of buttons in the page, under everything else, wrapping onto a second row
-   rather than running off the screen; the paddings and the readings smaller. */
-@media (max-width: 700px), (max-height: 500px) {
-  .app-shell .plugin-body :is(.sim-board, .sl-board, .gen-board).class-view {
-    gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-  }
-  .app-shell .plugin-body :is(.sim-class-bar, .sl-class-bar, .gen-class-bar) {
-    position: static; transform: none; grid-column: 1 / -1;
-    flex-wrap: wrap; justify-content: center; white-space: normal;
-  }
-  /* The circuit and the cells keep the bar over the bottom of the stage: room for it (two rows of it on a phone held upright). */
-  .app-shell .plugin-body :is(.cb-stage, .gc-stage).class-view { padding: 10px 12px calc(62px + env(safe-area-inset-bottom)); }
-  .app-shell .plugin-body :is(.cb-class-bar, .gc-class-bar) {
-    left: 8px; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom)); transform: none; width: auto; max-width: none;
-    flex-wrap: wrap; justify-content: center; white-space: normal;
-  }
-  .app-shell .plugin-body :is(.sim-class-bar, .sl-class-bar, .gen-class-bar, .cb-class-bar, .gc-class-bar, .ti-class-bar) button { white-space: nowrap; }
-  .app-shell .plugin-body .titration.class-view { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
-  .app-shell .plugin-body :is(.sim-board.class-view .sim-readout-value, .sl-board.class-view .sl-readout-value:not(.small-value), .gen-board.class-view .gen-readout-value, .titration.class-view .ti-readout-value:not(.small-value)) {
-    font-size: 19px;
-  }
-  .app-shell .plugin-body :is(.sim-board.class-view .sim-readout-label, .sl-board.class-view .sl-readout-label, .gen-board.class-view .gen-readout-label, .titration.class-view .ti-readout-label) {
-    font-size: 11px;
-  }
-  .app-shell .plugin-body :is(.sim-board.class-view .sim-readouts, .sl-board.class-view .sl-readouts, .gen-board.class-view .gen-readouts) { gap: 2px 18px; }
-}
-
-/* Held upright: one picture above the other, sharing the height, rather than two thin columns;
-   the titration's burette above its graph, scrolling. */
-@media (max-width: 700px) and (orientation: portrait) {
-  .app-shell .plugin-body :is(.cb-stage, .gc-stage).class-view { padding-bottom: calc(116px + env(safe-area-inset-bottom)); }
-  .app-shell .plugin-body :is(.sim-board, .sl-board, .gen-board).class-view {
-    display: flex; flex-direction: column;
-  }
-  .app-shell .plugin-body :is(.sim-board, .sl-board, .gen-board).class-view > * { flex: none; }
-  .app-shell .plugin-body :is(.sim-board, .sl-board, .gen-board).class-view > :is(.sim-canvas-box, .sl-sketch-box, .sl-fbd-box, .gen-app-box, .gen-graph-box) {
-    flex: 1 1 0; min-height: 0;
-  }
-  .app-shell .plugin-body :is(.sim-board.class-view .sim-readouts, .sl-board.class-view .sl-readouts, .gen-board.class-view .gen-readouts) { justify-content: center; }
-  .app-shell .plugin-body .titration.class-view { overflow-y: auto; }
-  .app-shell .plugin-body .titration.class-view :is(.ti-main, .ti-bench) { height: auto; }
-  .app-shell .plugin-body .titration.class-view .ti-bench { grid-template-columns: minmax(0, 1fr); }
-  .app-shell .plugin-body .titration.class-view .ti-apparatus { max-height: 50vh; max-height: 50svh; }
 }

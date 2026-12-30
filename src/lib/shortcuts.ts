@@ -69,8 +69,8 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     items: [
       { keys: [["Ctrl", "Tab"]], does: "Back to the screen before, the classroom or a tool, just as you left it; again to come back" },
       { keys: [["Ctrl", "W"]], does: "Close the tool in front" },
-      { keys: [["Space"]], does: "Run or pause the simulation in front (in the titration, open or close the tap)" },
-      { keys: [["Esc"]], does: "Leave a tool's Show to class view" },
+      { keys: [["Space"]], does: "Run or pause the simulation in front (in pH Curves, open or close the tap)" },
+      { keys: [["Esc"]], does: "Leave a tool's Show to class view or teacher mode" },
     ],
   },
   {
@@ -150,14 +150,14 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: [["Space"]], does: "Stopwatch: start or pause" },
       { keys: [["L"]], does: "Stopwatch: lap" },
       { keys: [["R"]], does: "Stopwatch: restart" },
-      { keys: [["←"], ["→"]], does: "Collisions, trampoline and magnet drop: step back or on while paused" },
-      { keys: [["Ctrl", "Z"]], does: "Circuit builder: undo" },
-      { keys: [["Ctrl", "Y"], ["Ctrl", "Shift", "Z"]], does: "Circuit builder: redo" },
-      { keys: [["Delete"], ["Backspace"]], does: "Circuit builder: remove what is selected" },
-      { keys: [["R"]], does: "Circuit builder: turn the selected part, or the one you are placing" },
-      { keys: [["Esc"]], does: "Circuit builder: stop placing and clear the selection" },
-      { keys: [["A"], ["B"], ["C"], ["D"], ["E"], ["F"]], does: "Quiz (chemistry reference): choose an answer" },
-      { keys: [["Space"], ["Enter"]], does: "Quiz (chemistry reference): the next question" },
+      { keys: [["←"], ["→"]], does: "Collisions, Trampoline, Wave Machine, DC Motor and the magnet drop: step back or on" },
+      { keys: [["Ctrl", "Z"]], does: "Circuits: undo" },
+      { keys: [["Ctrl", "Y"], ["Ctrl", "Shift", "Z"]], does: "Circuits: redo" },
+      { keys: [["Delete"], ["Backspace"]], does: "Circuits: remove what is selected" },
+      { keys: [["R"]], does: "Circuits: turn the selected part, or the one you are placing" },
+      { keys: [["Esc"]], does: "Circuits: stop placing and clear the selection" },
+      { keys: [["A"], ["B"], ["C"], ["D"], ["E"], ["F"]], does: "Quiz (Periodic Table): choose an answer" },
+      { keys: [["Space"], ["Enter"]], does: "Quiz (Periodic Table): the next question" },
     ],
   },
 ];
@@ -173,15 +173,16 @@ const NOT_TYPED = new Set(["button", "checkbox", "radio", "range", "color", "fil
 /**
  * Whether something is up that has the keys to itself: a dialog, a full-screen
  * preview (a parent report, Form F), the random student picker, or the copy
- * that stops everything while it runs.
+ * that stops everything while it runs. A tool's teacher mode isn't one of these:
+ * its own keys (Space, ← and →) work in it, and classViewUp holds the app's.
  */
 export function overlayUp(): boolean {
-  return document.querySelector('[aria-modal="true"], [role="dialog"], [role="alertdialog"], .picker-overlay') !== null;
+  return document.querySelector('[aria-modal="true"]:not(.teacher-mode), [role="dialog"]:not(.teacher-mode), [role="alertdialog"], .picker-overlay') !== null;
 }
 
 /** Whether a tool in front is shown to the class, which keeps the screen until Esc. */
 export function classViewUp(): boolean {
-  return document.querySelector(".tool-pane:not([hidden]) .class-view") !== null;
+  return document.querySelector(".tool-pane:not([hidden]) :is(.class-view, .teacher-mode)") !== null;
 }
 
 /**

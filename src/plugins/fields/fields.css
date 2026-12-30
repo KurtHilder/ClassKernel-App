@@ -1,0 +1,51 @@
+/* Fields' own pieces; the layout is the simulations' shared one (shared/sim-controls.css). */
+
+.fields .fi-heading { display: block; margin: 10px 0 6px; font-weight: 600; }
+
+/* A charge or mass: its value, and a button to take it off the board. */
+.fields .fi-body { display: flex; align-items: flex-start; gap: 8px; }
+.fields .fi-body > .sim-field { flex: 1; min-width: 0; }
+.fields .fi-remove { flex: none; min-width: 40px; min-height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+
+.fields .fi-positions { margin: 6px 0 2px; font-size: 13px; }
+.fields .fi-positions summary { cursor: pointer; font-weight: 600; margin-bottom: 6px; }
+.fields .fi-xy { border-top: 1px solid var(--border); padding-top: 6px; margin-top: 6px; }
+.fields .fi-xy > .sim-field-label { display: block; font-weight: 600; margin-bottom: 4px; }
+
+/* The board: a hand over what can be dragged. */
+.fi-grab { cursor: grab; }
+.fi-grabbing { cursor: grabbing; }
+
+/* The direction is words, not a number: smaller, so it fits beside the rest. */
+.fields .fi-direction .sim-readout-value { font-size: 15px; max-width: 260px; }
+
+/* Teacher mode (shared/teacher-mode.css): the board, where the lesson is, beside its graphs and given more of the
+   width; above them where the stage is too narrow for that (a 4 : 3 projector with the side panel). */
+.fi-tm { width: 100%; height: 100%; min-height: 0; container-type: size; }
+.fi-tm-row { width: 100%; height: 100%; display: flex; gap: 12px; }
+.fi-tm-box { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.fi-tm-box > canvas { display: block; background: #fff; border-radius: var(--md-shape-s); }
+.fi-tm-board { flex: 1.45 1 0; }
+.fi-tm-graphs { flex: 0.75 1 0; }
+@container (aspect-ratio < 1.3) {
+  .fi-tm-row { flex-direction: column; }
+  .fi-tm-board { flex: 1.6 1 0; }
+  .fi-tm-graphs { flex: 1 1 0; }
+}
+/* Numbers like 1,90 × 10⁻⁶ N don't fit half the panel: one readout to a row, each on one line. */
+.tm-readouts:has(.fi-sci) { grid-template-columns: minmax(0, 1fr); }
+.fi-sci { white-space: nowrap; }
+.fi-tm-label { font-size: 13px; color: var(--md-on-surface-variant); margin: 4px 0 6px; }
+/* Narrow screens (a phone): the board above its graphs, each big enough to read, and the view scrolls. */
+@media (max-width: 899px) {
+  .tm-side .tm-stage:has(.fi-tm) { height: auto; min-height: auto; }
+  .tm-side .tm-stage:has(.fi-tm) > .tm-picture-box { flex: none; }
+  /* A phone held sideways: the board beside its graphs, as high as the board is at that width. */
+  .tm-side .fi-tm { height: calc(43vw + 8px); }
+}
+@media (max-width: 600px) {
+  .tm-side .fi-tm { height: auto; container-type: normal; }
+  .tm-side .fi-tm-row { flex-direction: column; }
+  .tm-side .fi-tm-board { flex: none; height: 68vw; }
+  .tm-side .fi-tm-graphs { flex: none; height: 170vw; }
+}

@@ -66,8 +66,8 @@ While tools are open in the switcher at the top (see [Teaching tools](09-teachin
 | --- | --- |
 | **Ctrl+Tab** | Back to the screen before, the classroom or a tool, just as you left it. Press it again to come back. |
 | **Ctrl+W** | Close the tool in front |
-| **Space** | Run or pause the simulation in front (in the titration, open or close the tap) |
-| **Esc** | Leave a tool's **Show to class** view |
+| **Space** | Run or pause the simulation in front (in pH Curves, open or close the tap) |
+| **Esc** | Leave a tool's **Show to class** view or teacher mode |
 
 ### Lesson page and teaching mode
 
@@ -149,14 +149,14 @@ While the tool is in front.
 | **Space** | Stopwatch: start or pause |
 | **L** | Stopwatch: lap |
 | **R** | Stopwatch: restart |
-| **←** / **→** | Collisions, trampoline and magnet drop: step back or on while paused |
-| **Ctrl+Z** | Circuit builder: undo |
-| **Ctrl+Y** or **Ctrl+Shift+Z** | Circuit builder: redo |
-| **Delete** or **Backspace** | Circuit builder: remove what is selected |
-| **R** | Circuit builder: turn the selected part, or the one you're placing |
-| **Esc** | Circuit builder: stop placing and clear the selection |
-| **A**, **B**, **C**, **D**, **E** or **F** | Quiz (chemistry reference): choose an answer |
-| **Space** or **Enter** | Quiz (chemistry reference): the next question |
+| **←** / **→** | Collisions, Trampoline, Wave Machine, DC Motor and the magnet drop: step back or on |
+| **Ctrl+Z** | Circuits: undo |
+| **Ctrl+Y** or **Ctrl+Shift+Z** | Circuits: redo |
+| **Delete** or **Backspace** | Circuits: remove what is selected |
+| **R** | Circuits: turn the selected part, or the one you're placing |
+| **Esc** | Circuits: stop placing and clear the selection |
+| **A**, **B**, **C**, **D**, **E** or **F** | Quiz (Periodic Table): choose an answer |
+| **Space** or **Enter** | Quiz (Periodic Table): the next question |
 
 ## Moving around the app
 
@@ -210,7 +210,7 @@ six seconds, or until you open another class. **Ctrl+Z** presses that button for
 
 It takes back only that one change: anything else done since, on this computer or another, stays.
 
-**Ctrl+Z** does nothing once the message has gone, and it leaves a tool's own undo alone: in the circuit builder it
+**Ctrl+Z** does nothing once the message has gone, and it leaves a tool's own undo alone: in Circuits it
 undoes your last change to the circuit. While you're typing in a box, it undoes your typing, as it always does.
 
 ## Taking the register from the keyboard
@@ -260,17 +260,24 @@ it. It works in:
 
 | Tool | Space |
 | --- | --- |
-| Block on a slope | Run, Pause, Carry on |
-| Collisions and impulse | Run, Pause |
-| Trampoline and teddy | Run, Pause |
-| Generator | Turn it, Stop |
-| Electromagnetic induction (magnet drop) | Drop it, Pause, Carry on |
-| Circuit builder (while it runs) | Pause, Carry on |
-| Reaction rates | Run, Pause |
-| Galvanic cell animator | Run the cell, Pause |
-| Electrolytic cell | Switch on, Switch off |
-| Titration simulator | Open tap, Close tap |
-| Photoelectric effect and spectra | Light on, Light off; Run the discharge tube, Stop |
+| Inclined Plane | Run, Pause, Carry on |
+| Collisions | Run, Pause |
+| Trampoline | Run, Pause |
+| Energy on a Track | Let go, Pause, Carry on |
+| AC Generator | Turn it, Stop |
+| DC Motor | Pause, Carry on |
+| Faraday's Law (magnet drop) | Drop it, Pause, Carry on |
+| Circuits (while it runs) | Pause, Carry on |
+| Photoelectric Effect | Light on, Light off; Run the discharge tube, Stop |
+| Wave Machine | Pause, Carry on |
+| Collision Theory | Run, Pause |
+| Chemical Equilibrium | Run, Pause, Carry on |
+| pH Curves | Open tap, Close tap |
+| Galvanic Cells | Run the cell, Pause |
+| Electrolytic Cells | Switch on, Switch off |
+| Particle Model | Run, Pause |
+| Limiting Reactants | React (or Build the crews), then Start again |
+| Molecular Shape | Spin, Stop turning |
 
 It works in **Show to class** too, so you can run the simulation without leaving the class's view. The tool must
 be the one in front: a simulation waiting behind the classroom ignores **Space**.
@@ -279,7 +286,7 @@ If you moved to a button with **Tab**, **Space** presses *that* button instead, 
 of the page to give **Space** back to the simulation. A button you clicked with the mouse doesn't keep **Space**:
 it still runs and pauses.
 
-The stopwatch and the chemistry reference's quiz have their own **Space** (start or pause, and the next question).
+The stopwatch and the Periodic Table's quiz have their own **Space** (start or pause, and the next question).
 The test timer, the clock and the noise meter have none, so an exam timer can never be paused by a stray key.
 
 ## On the tools website

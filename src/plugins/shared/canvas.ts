@@ -36,6 +36,34 @@ export function sizeCanvas(canvas: HTMLCanvasElement, sceneW: number, sceneH: nu
   return ctx;
 }
 
+/**
+ * Size the canvas on the page for a preview of a picture that is saved `width × height` pixels big at 300 dpi. It looks
+ * as big as the saved picture's own canvas would, but where the screen has more pixels than that the canvas gets them
+ * too, or the lines would be soft. Returns how many times more, to draw at that scale.
+ */
+export function sizePreview(canvas: HTMLCanvasElement, width: number, height: number): number {
+  // Never bigger on the page than its own pixels and its 1-pixel border.
+  canvas.style.maxWidth = `min(100%, ${width + 2}px)`;
+  canvas.style.maxHeight = `min(100%, ${height + 2}px)`;
+  canvas.width = width;
+  canvas.height = height;
+  const sharper = Math.max(1, (canvas.clientWidth * (window.devicePixelRatio || 1)) / width);
+  if (sharper > 1) {
+    canvas.width = Math.round(width * sharper);
+    canvas.height = Math.round(height * sharper);
+  }
+  return sharper;
+}
+
+/**
+ * Whether a graph's box is too narrow for a graph drawn for a laptop, as on a
+ * phone: its lettering would be 4 or 5 pixels high. The graph then takes the
+ * shape it has in teacher mode's side sheet, where the lettering is bigger.
+ */
+export function isNarrow(canvas: HTMLCanvasElement | null): boolean {
+  return (canvas?.parentElement?.clientWidth ?? Infinity) < 560;
+}
+
 /** A white canvas of `sceneW × sceneH` scene units at `scale` pixels a unit, for saving. */
 export function printCanvas(sceneW: number, sceneH: number, scale: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
   const canvas = document.createElement("canvas");
@@ -81,6 +109,12 @@ export function text(ctx: CanvasRenderingContext2D, s: string, x: number, y: num
   ctx.textAlign = align;
   ctx.textBaseline = "middle";
   ctx.fillText(s, x, y);
+}
+
+/** The width of the widest of these labels in this size, scene units: the room a graph's numbers need. */
+export function widest(ctx: CanvasRenderingContext2D, labels: string[], size: number): number {
+  ctx.font = `400 ${size}px ${FONT}`;
+  return Math.max(0, ...labels.map((s) => ctx.measureText(s).width));
 }
 
 /**

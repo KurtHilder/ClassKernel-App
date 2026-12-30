@@ -14,25 +14,42 @@ that is off from there switches it on.
 | --- | --- |
 | [Class & student dashboards](08-dashboards-and-reports.md#class--student-dashboards) | How the class and each student are doing. |
 | [Parent reports](08-dashboards-and-reports.md#parent-reports) | One-page A4 reports for parent evenings. |
-| [Test timer](#test-timer) | A big countdown with reading and writing time. |
+| [Test Timer](#test-timer) | A big countdown with reading and writing time. |
 | [Clock](#clock) | A full-screen classroom clock. |
 | [Stopwatch](#stopwatch) | A lab stopwatch with laps. |
-| [Graph paper generator](#graph-paper-generator) | Printable grids and axes at an exact size. |
-| [Practical graph plotter](#practical-graph-plotter) | Readings in, graph and gradient out. |
-| [Motion graph builder](#motion-graph-builder) | x–t, v–t and a–t graphs that always agree. |
-| [Block on a slope](#block-on-a-slope) | Will it slide? A slope question run, with its free-body diagrams. |
-| [Collisions and impulse](#collisions-and-impulse) | Two trolleys collide: momentum, kinetic energy and the impulse. |
-| [Trampoline and teddy](#trampoline-and-teddy) | A child lets go of a teddy mid-bounce: free fall, graphed. |
-| [Generator](#generator) | Turn the coil; Φ, ΔΦ/Δt and the emf are drawn against time. |
-| [Electromagnetic induction](#electromagnetic-induction) | A magnet in a coil, dropped through coils, and two coils on an iron ring. |
-| [Circuit builder](#circuit-builder) | Build an exam-style circuit, run it and read the meters. |
-| [Photoelectric effect and spectra](#photoelectric-effect-and-spectra) | Photons in, photoelectrons out; hydrogen's energy levels and line spectrum. |
-| [Reaction rates](#reaction-rates) | Collision theory in a beaker, with the Maxwell–Boltzmann curve. |
-| [Galvanic cell animator](#galvanic-cell-animator) | An animated cell whose reading follows the Nernst equation. |
-| [Electrolytic cell](#electrolytic-cell) | Switch on the supply: what forms at each electrode, and how much. |
-| [Chemistry reference](#chemistry-reference) | The periodic table, with every element's details a tap away. |
-| [Titration simulator](#titration-simulator) | A burette, a flask, an indicator and the pH curve. |
-| [Class noise meter](#class-noise-meter) | Warns the class when it's too loud. |
+| [Graph Paper](#graph-paper) | Printable grids and axes at an exact size. |
+| [Plot Data](#plot-data) | Readings in, graph and gradient out. |
+| [Kinematic Graphs](#kinematic-graphs) | x–t, v–t and a–t graphs that always agree. |
+| [Free-Body Diagrams](#free-body-diagrams) | Forces on up to three objects, for a question or its memo. |
+| [Energy Profiles](#energy-profiles) | Exothermic or endothermic, with E<sub>a</sub>, ΔH and a catalysed path. |
+| [Question Variants](#question-variants) | One question, several versions with new numbers, and the memo. |
+| [Inclined Plane](#inclined-plane) | Will it slide? A slope question run, with its free-body diagrams. |
+| [Collisions](#collisions) | Two trolleys collide: momentum, kinetic energy and the impulse. |
+| [Trampoline](#trampoline) | A child lets go of a teddy mid-bounce: free fall, graphed. |
+| [Energy on a Track](#energy-on-a-track) | A cart on a track you shape: conserved energy, and friction's work. |
+| [AC Generator](#ac-generator) | Turn the coil; Φ, ΔΦ/Δt and the emf are drawn against time. |
+| [DC Motor](#dc-motor) | Forces on a coil, and the split ring that keeps it turning. |
+| [Faraday's Law](#faradays-law) | A magnet in a coil, dropped through coils, and two coils on an iron ring. |
+| [Circuits](#circuits) | Build an exam-style circuit, run it and read the meters. |
+| [Photoelectric Effect](#photoelectric-effect) | Photons in, photoelectrons out; hydrogen's energy levels and line spectrum. |
+| [Fields](#fields) | Coulomb's law and Newton's law of gravitation: forces and fields added as vectors, and g on the planets. |
+| [Refraction and TIR](#refraction-and-tir) | Snell's law, the critical angle and TIR; the semicircular block practical; a fibre and a prism. |
+| [Wave Machine](#wave-machine) | Waves on a rope: v = fλ, superposition of pulses, reflection, and standing waves. |
+| [Collision Theory](#collision-theory) | Collision theory in a beaker, with the Maxwell–Boltzmann curve. |
+| [Chemical Equilibrium](#chemical-equilibrium) | Le Chatelier's principle, K<sub>c</sub>, and the concentration–time and rate–time graphs. |
+| [Galvanic Cells](#galvanic-cells) | An animated cell whose reading follows the Nernst equation. |
+| [Electrolytic Cells](#electrolytic-cells) | Switch on the supply: what forms at each electrode, and how much. |
+| [Particle Model](#particle-model) | G08–G09: the three states, heating and cooling curves, diffusion and gas pressure, as particles. |
+| [Limiting Reactants](#limiting-reactants) | G11: which reactant runs out first, as particles, moles or grams. |
+| [Gas Laws](#gas-laws) | G11: Boyle's law, Charles' law and the pressure law, as a virtual practical. |
+| [Molecular Shape](#molecular-shape) | G11: VSEPR shapes, bond angles and polar molecules, as a model you can turn. |
+| [Periodic Table](#periodic-table) | The periodic table, with every element's details a tap away. |
+| [pH Curves](#ph-curves) | A burette, a flask, an indicator and the pH curve. |
+| [Noise Meter](#noise-meter) | Warns the class when it's too loud. |
+| [Tilt Meter](#tilt-meter) | The phone on a ramp: the angle at which a block slips, and μ<sub>s</sub> = tan θ. |
+| [Motion Sensor](#motion-sensor) | The phone's acceleration against time: lifts, free fall and trolleys. |
+| [Magnetic Compass](#magnetic-compass) | The phone's compass under a wire: a current swings the needle. |
+| [Pitch Meter](#pitch-meter) | Pitch in hertz; a swung buzzer's highest and lowest pitch give its speed. |
 
 Each tool opens full-page. Tools are built into the app, so they work offline like everything else, and the graph
 tools save through the normal Windows *Save as* dialog.
@@ -45,8 +62,8 @@ too (a test's marks half entered, the seating plan you chose). While a tool is o
 
 - **Classroom · *page*** goes back to the classroom page you were on (so does the **←** at the left of the top bar, and
   **Ctrl+Tab**).
-- Each open tool has its own button; tap it to bring that tool back. Its **×** closes it (its settings are still
-  remembered for next time, as before); **Ctrl+W** closes the tool in front.
+- Each open tool has its own button; tap it to bring that tool back. Its **×** closes it, and **Ctrl+W** closes the tool
+  in front. Its settings are remembered for next time; see **What stays** below for what you typed or measured in it.
 - **+** opens the **Tools** list, with a search (*pH*, *momentum*, *Nernst*; **Enter** opens the first match).
   **Ctrl+K** opens it from any screen.
 
@@ -57,12 +74,29 @@ names are in their tooltips). The expanded navigation drawer marks the open tool
 say **Open**. Teaching mode leaves the tools open underneath, and they are as you left them when you come back.
 
 A simulation in the background stands still until you bring it back, then carries on from where it was (so does the
-titration's open tap), so the tools waiting behind don't slow the computer down; the stopwatch and the test timer keep
+open tap in pH Curves), so the tools waiting behind don't slow the computer down; the stopwatch and the test timer keep
 timing. While a tool is shown to the class, **Ctrl+Tab** leaves it on the screen: **Esc** hands the screen back first.
 Switching a tool off in **Settings → Tools** closes it.
 
-**Space** runs and pauses the simulation in front (it opens and closes the titration's tap, and drops the magnet),
+**Space** runs and pauses the simulation in front (it opens and closes the tap in pH Curves, and drops the magnet),
 in **Show to class** too. See [Running simulations with Space](12-keyboard-shortcuts.md#running-simulations-with-space).
+
+**What stays.** Set-ups, the circuit you were working on and the test timer's saved timers are remembered on this
+computer. What you type into an assessment tool, **pH Curves** or one of the two cells stays until the app closes, even
+if you close the tool and open it again. So do the readings you record in **Refraction and TIR**, **Gas Laws** and
+**Faraday's Law**, what you measure with the **Tilt Meter** and the **Motion Sensor**, and the **Stopwatch**. The tool's
+own **Reset** or **Clear** button starts afresh.
+
+**Number boxes.** Type the decimal with a comma or a point (`2,5` or `2.5`). A number outside the tool's limits is
+outlined in red, and becomes the nearest one allowed when you leave the box: 95° on the Inclined Plane becomes 90°.
+
+**The phone-sensor tools** (Tilt Meter, Motion Sensor, Magnetic Compass and Pitch Meter) use a phone's own
+accelerometer, compass and microphone for practicals. In the app each shows a **QR code**: point a phone's camera at it
+and tap the link, and the same tool opens on the
+[ClassKernel Science](https://kurthilder.github.io/ClassKernel-Science/) website. The phone needs the internet and that
+site's access password the first time, and then asks whether the page may use its sensors: tap **Allow**. The readings
+stay on the phone; nothing comes back into the app. The Pitch Meter also works here, with this computer's microphone.
+Going to another page or tool switches it off.
 
 **Explanations.** In each simulation, **Explanations** in the top bar shows or hides the short grey notes under the
 settings that say what each one does, once you know them. The settings, the readings and the memo stay, and so does a
@@ -73,17 +107,18 @@ simulation. In a narrow window it is the round **ⓘ** button, filled while the 
 readings grow with the screen for the back of the room, and on a projector two wide pictures (induction's magnet and
 coil, for example) go one above the other where that makes them bigger.
 
-**In a browser.** Every tool except the dashboards and parent reports is also on the
+**In a browser.** Nineteen of the tools, from the test timer to the electrolytic cells, are also on the
 [ClassKernel tools website](https://j4ckr4bbit.github.io/ClassKernel/), for a computer without ClassKernel installed, in
 St Benedict's College's navy and gold. Its front page lists the tools under four headings — **Classroom**,
-**Assessment tools**, **Physics** and **Chemistry** — side by side, with a search that finds a tool by its topic (*pH*,
+**Assessment Tools**, **Physics** and **Chemistry** — side by side, with a search that finds a tool by its topic (*pH*,
 *momentum*, *Nernst*; press **/** to jump to it). Each tool has its own address to bookmark (for example
 `…/#/galvanic-cell`), and **←** goes back to the front page beside it. There, pictures are saved as downloads and the
-test timer's presets are remembered by that browser; nothing is uploaded.
+test timer's presets are remembered by that browser; nothing is uploaded. The 17 newest tools aren't on it: they are in
+the app, and on ClassKernel Science behind its access password.
 
 <br clear="right">
 
-## Test timer
+## Test Timer
 
 A big countdown for tests and timed tasks.
 
@@ -91,7 +126,7 @@ A big countdown for tests and timed tasks.
 
 **Setting up**
 
-- **Reading time** and **Writing time** in minutes. Set either to 0 to leave that phase out.
+- **Reading time** and **Writing time** in minutes; `2,5` is two and a half. Set either to 0 to leave that phase out.
 - **Display style**: **Countdown circle**, **Hourglass** (falling pixels) or **Flip clock**.
 - **Chime** at each phase change and when time is up.
 - **Saved timers**: **Save current settings** stores the setup as a preset (e.g. *10 read · 40 write*); choose one
@@ -117,6 +152,9 @@ The screen shows the phase (*Reading time*, *Writing time*, then *Time's up*), t
 **On other screens** the timer keeps running as a small pop-up in the bottom-right corner (inside the side panel in
 teaching mode). It has a pause button, and tapping it (or its open button) returns to the full timer. When time is
 up the pop-up turns red and stays until you close it.
+
+**It keeps to the clock.** If the laptop goes to sleep, a phase still ends when it should, and the next one counts from
+that moment. A laptop that is asleep can't chime, though.
 
 ![The test timer's pop-up](../images/timer-mini.png)
 
@@ -152,13 +190,14 @@ A seven-segment LED-style stopwatch to hundredths of a second, for practicals an
 | **Fullscreen** | | Fills the screen. |
 
 Laps are listed newest first, with each lap's time and the running total; the **fastest** and **slowest** laps are
-marked. The stopwatch keeps running if you leave the screen. Nothing is saved.
+marked. The stopwatch keeps running if you go to another screen or close the tool. When the app closes, the time and the laps
+are gone.
 
-## Graph paper generator
+## Graph Paper
 
 Builds graph paper and axes at an exact size, for worksheets and tests.
 
-![The graph paper generator](../images/graph-paper.png)
+![Graph Paper](../images/graph-paper.png)
 
 | Section | Settings |
 | --- | --- |
@@ -172,28 +211,30 @@ The preview updates as you change things. The size line at the top (e.g. *100 mm
 **Save PNG…** saves a 300 dpi image that drops into Word at exactly that size. **Reset** goes back to the defaults.
 A sheet too large to draw says so instead of saving.
 
-## Practical graph plotter
+## Plot Data
 
 Type or paste a table of readings and get the plotted graph, a least-squares line of best fit, and its gradient.
 
-![The practical graph plotter](../images/practical-graph.png)
+![Plot Data](../images/practical-graph.png)
 
 | Section | What to do |
 | --- | --- |
-| **Readings** | Type x and y values, or paste two columns straight from a spreadsheet. Decimal commas (`0,02`) are fine. A spare empty row is always kept at the bottom; **✕** removes a reading. With no readings yet, **Try an example** fills in an Ohm's law practical to see what it does. |
+| **Readings** | Type x and y values, or paste two columns straight from a spreadsheet. Decimal commas (`0,02`) and spaces between the thousands (`1 200`) are fine. A reading that isn't a number is outlined in red and isn't plotted; after a paste, the top panel says how many lines were read and how many were left out. A spare empty row is always kept at the bottom; **✕** removes a reading. With no readings yet, **Try an example** fills in an Ohm's law practical to see what it does. |
 | **The line** | **Draw the line of best fit**, **Force it through the origin**, and **Print the gradient under the graph**. The **gradient**, **y-intercept** and **R²** show here as you type. |
-| **Labels** | The title, each axis's name and its unit (e.g. *Extension*, `m`). The gradient's unit is built from them (`N/m`). |
+| **Labels** | The title, each axis's name and its unit (e.g. *Extension*, `m`). The gradient's unit is built from them (`N·m⁻¹`). |
 | **The sheet** | Start both axes at zero, gridlines, the printed width and height in mm, and the colours of the points and the line. |
 
-**Save PNG…** saves a 300 dpi image at the printed size, for a practical write-up or a memo. **Clear** empties the
-readings.
+A long title or axis name goes on to a second line, and on a small sheet the lettering gets a little smaller to fit.
 
-## Motion graph builder
+**Save PNG…** saves a 300 dpi image at the printed size, for a practical write-up or a memo. **Clear** empties the
+readings; **Reset** puts the labels, the line and the sheet back to how they started too.
+
+## Kinematic Graphs
 
 Describe a journey a stage at a time and get the **position–time**, **velocity–time** and
 **acceleration–time** graphs worked out from it, so the three can never contradict each other.
 
-![The motion graph builder](../images/motion-graph.png)
+![Kinematic Graphs](../images/motion-graph.png)
 
 **The journey**
 
@@ -212,24 +253,145 @@ Describe a journey a stage at a time and get the **position–time**, **velocity
 **The sheet** — dashed lines at each stage boundary, gridlines, a title, the width, the height of each graph, and
 the curve colour.
 
-**Save PNG…** saves a 300 dpi image; **Reset** goes back to the example journey.
+**Save PNG…** saves a 300 dpi image; **Reset** goes back to the example journey. On a phone the picture on the page is
+drawn narrower, so that you can read it; the saved image keeps the width you set.
 
-## Block on a slope
+## Free-Body Diagrams
+
+Free-body diagrams for a test or its memo: each object is a dot, with its forces drawn as labelled arrows from it.
+Up to three objects sit side by side, so a question with two blocks joined by a string gets both diagrams on one
+sheet.
+
+![Free-Body Diagrams: the box pulled at 30°, with the applied force's components dashed](../images/free-body.png)
+
+**Start from** a ready-made set-up, worked out with g = 9,8 m·s⁻²: *A lift*, *A box pulled at an angle*, *A hanging
+mass over a pulley* or *Two blocks joined by a string*. The note under the menu gives its numbers (for example
+F<sub>N</sub> = 73 N, F<sub>f</sub> = 14,6 N), and every set-up obeys F<sub>net</sub> = ma. **Reset** goes back to it.
+
+**The objects**
+
+- Each object has a **name** (it goes under its diagram) and up to eight forces. **+ Force** adds a force; **+ Object**
+  adds an object, up to three; **✕** removes either.
+- For each force, choose **which force** it is (weight, normal force, friction, tension, applied force or other),
+  its **size** in N and its **direction**: up, down, right, left, or slanted (up and right, and so on) at an angle
+  to the horizontal. The **label** is filled in from the kind of force (F<sub>g</sub>, F<sub>N</sub>,
+  F<sub>f</sub>, T, F); type your own to change it, with `F_g` for a subscript and `F_{net}` for a longer one.
+- A slanted force can show its **Components**, dashed, as the two shorter sides of a right-angled triangle
+  (*F cos 30°* and *F sin 30°*).
+- Forces that point the same way are drawn side by side, not on top of each other, and the dot is drawn a little
+  bigger so that each of them leaves the dot. The top panel lists each object's net force, or says it is balanced.
+
+![Two blocks joined by a string: tension and friction both point left on the 5 kg block, side by side from a bigger dot](../images/free-body-two-blocks.png)
+
+**The labels**
+
+- **Question: no values** labels the arrows only; **Memo: with values** adds each force's size (*F<sub>N</sub> =
+  73 N*).
+- **Symbols** or **Words** (*weight*, *normal force*). Words take more room, so with components a crowded diagram
+  is better in symbols.
+- **One scale for every object**: the longest force on the sheet sets every arrow's length, so the forces on
+  different objects can be compared. Off, each diagram fills its own box.
+
+**The sheet** — a title, the width of **each diagram** in mm (the line under it gives the whole sheet's width), and
+**A colour for each force** (black otherwise, as in a paper).
+
+**Save PNG…** saves a 300 dpi image at that width. The question version's file name ends in *-question*, so the two
+versions can be saved side by side.
+
+## Energy Profiles
+
+Potential energy against the course of reaction, drawn from three energies: the reactants, the activated complex
+and the products. The E<sub>a</sub> and ΔH arrows, and a catalysed path, follow from the same numbers.
+
+![Energy Profiles: an exothermic reaction with the catalysed path dashed](../images/energy-profile.png)
+
+**The reaction**
+
+- **Exothermic** or **Endothermic**: swaps the reactants' and products' energies.
+- The **Reactants**, **Activated complex** and **Products** energies, in kJ. The top panel says what they give
+  (e.g. *Exothermic: energy is released, ΔH < 0. ΔH = −140 kJ; E<sub>a</sub> = 130 kJ.*).
+- **Catalysed path (dashed)** adds a lower hump with its own **Catalysed peak**.
+- If the numbers can't make a profile (a peak below the reactants or the products, or a catalysed peak that isn't
+  lower), the top panel says what to fix and **Save PNG…** waits until it is fixed.
+
+**The figure**
+
+- **Question: no arrows** keeps the energies on the axis and leaves the arrows for the class to draw. **Memo: all
+  marked** draws them, with their values.
+- Or choose each part: the **E<sub>a</sub> arrow** (one for each path when there is a catalyst), the **ΔH arrow**,
+  **Values on the arrows**, **Energies on the axis** (with dashed guide lines) and **Label the activated complex**.
+
+**The labels** — the reactants and products (e.g. `N_2 + 3H_2` for subscripts), the two axis labels (*Potential
+energy (kJ)* and *Course of reaction* to start with) and the unit on the arrows.
+
+**The sheet** — a title, the width in mm, and the curve's colour.
+
+**Save PNG…** saves a 300 dpi image; a figure without arrows saves as *…-question.png*. **Reset** goes back to the
+example.
+
+## Question Variants
+
+Write a calculation question once, with blanks where the numbers go, and get several versions of it with different
+numbers: one per row of desks, so neighbours can't copy. The memo after them works out each version's answers.
+Everything downloads as one Word document.
+
+![Question Variants: the question, its numbers and answers, and the versions as they will print](../images/question-variants.png)
+
+**Start from** an example: *Newton's second law*, *Vertical projectile*, *Current and power*, *Moles and gas volume*
+or *Concentration of a solution*. Choosing one replaces the question; **Reset** puts the chosen one back as it was.
+
+**The question**
+
+- A **title** (e.g. *Question 3*) and the question's text, one line per paragraph. Put `{m}` wherever a number goes.
+  A line break (Shift+Enter) in text pasted from Word or PowerPoint starts a new paragraph too.
+- A line starting `3.1` keeps its number at the margin, and `(3)` at the end of a line puts the marks on the right.
+  `CO_2` gives a subscript and `10^3` a power.
+
+**The numbers**
+
+- One row per blank: its **name** (as in the braces), the range it is drawn **from** and **to**, the **step**, and
+  its **unit**. A step of 0,5 gives values such as 4,0 and 4,5, shown with as many decimals as the step.
+- A blank in the question without a row gets a **+ {m}** button to add it. Until everything adds up, the list at
+  the top says what to fix (a missing number, a formula that doesn't work out) instead of showing the versions.
+- To keep a number the same in every version (a molar mass, say), make *from* and *to* the same.
+
+**The answers**
+
+- One card per answer: the **question number** (3.1), a **symbol** (a), the **formula**, the **unit** and how to
+  **round** it (decimals or significant figures).
+- Write formulas with the numbers' names: `F / m`, `0,5 m v^2`, `sqrt(2 g h)`. Decimal commas are fine; separate a
+  function's inputs with `;` (for example `max(a; b)`). Trigonometry works in degrees: `F cos(30)`.
+- A later answer can use an earlier one by its symbol (`a × t`). The data sheet's constants can be used by name:
+  `g`, `G`, `c`, `h`, `k`, `e`, `m_e`, `N_A`, `V_m` and `pi`.
+- Answers are worked out from the unrounded values and only rounded at the end.
+
+**The versions** — **How many** (2 to 10) and **Each version on its own page**. **New numbers** draws a fresh set
+for every version.
+
+The preview on the right is the document as it will print: each version, then *Memo* with a table of every
+version's numbers and answers, then each version's working (*a = F / m = 24 / 5 = 4,8 m·s⁻²*).
+**Download Word document…** saves it as a .docx (e.g. *question-3-4-versions.docx*) to edit further in Word.
+
+## Inclined Plane
 
 An inclined-plane question on the board: set it up, ask the class whether the block will move, then run it. The
 block stays put while static friction can hold it, or slides — speeding up, slowing down, stopping — exactly as
 F<sub>net</sub> = ma says, with its free-body diagrams beside it.
 
-![Block on a slope: the sketch, the readings and the free-body diagrams](../images/slope-simulator.png)
+![Inclined Plane: the sketch, the readings and the free-body diagrams](../images/slope-simulator.png)
 
 **Setting it up**
 
 - **Block on its own** or **With a hanging mass** (a light string over a frictionless pulley at the top of the slope).
-- The **angle** θ, the block's **mass** (and the hanging mass), **μₛ** and **μₖ**, or **Frictionless**. Numbers take a
-  comma or a point.
+- The **angle** θ (0° to 90°), the block's **mass** (and the hanging mass), **μₛ** and **μₖ**, or
+  **Frictionless**. Numbers take a comma or a point.
 - An **applied force F** (block on its own): its size, up or down the slope, and its **angle to the slope** —
   positive tilts it away from the surface (a pull, drawn from the front of the block), negative into it (a push,
-  drawn onto the back); **Make it horizontal** sets a horizontal push.
+  drawn onto the back, or onto the block's outer face when it is nearly straight into the slope); **Make it horizontal**
+  sets a horizontal push.
+- **At 90° the slope is a wall.** Nothing presses the block against it, so F<sub>N</sub> = 0 and there is no friction,
+  whatever μₛ and μₖ are: the block falls freely. To press it against the wall, use **Make it horizontal** and give F a
+  size. Then F<sub>N</sub> = F, and static friction holds the block if μₛF is at least mg.
 - **The start**: where the block starts on the slope, its **starting velocity** (up the slope positive — give it a
   push) and the slope's length.
 
@@ -242,7 +404,10 @@ F<sub>net</sub> = ma says, with its free-body diagrams beside it.
   nothing but its weight, the normal force and friction, at tan θ = μₛ — whatever the mass.
 - **Cut the string** (with a hanging mass), mid-run: the block carries on alone and the hanging mass falls freely.
 - The run stops at the bottom or top of the slope, when the hanging mass reaches the floor or the pulley, or after
-  the block has been at rest for two seconds.
+  the block has been at rest for two seconds. When it stops at an end, v and a read 0, and under v it keeps the speed
+  it arrived with, e.g. *Hit the floor at 2,63 m·s⁻¹* (hidden in Question mode). Once the hanging mass has landed,
+  the free-body diagrams show everything at rest: the floor holds the hanging mass up, and the string pulls only if
+  static friction can't hold the block on its own (then friction is at its maximum and the string takes the rest).
 
 **The free-body diagrams**, drawn the way the SAG asks: the block as a dot, every force an arrow pointing away from
 it, **drawn to scale** so the relative sizes are right. *The block* shows the forces as they act; *Resolved along the
@@ -263,13 +428,14 @@ frictionless slope; tilt it until it slips; given a push up the slope (it stops 
 angle; pushed up at constant velocity (F<sub>net</sub> = 0); pulled up by a hanging mass; a hanging mass held by friction;
 cut the string.
 
-**Question mode** hides every number, the memo and the sizes on the diagrams; **Show to class** fills the screen
-with the sketch and the readings beside the diagrams. **Save the sketch…** saves the situation as a black-and-white
+**Question mode** hides every number, the memo and the sizes on the diagrams; **Show to class** opens
+[teacher mode](#teacher-mode): the sketch beside the diagrams or the v–t graph, with sliders for the angle, the mass and
+μ. **Save the sketch…** saves the situation as a black-and-white
 300 dpi PNG for a question paper (F and the angles labelled; with question mode on, F without its size), and **Save
 the diagrams…** the free-body diagrams for a memo. g = 9,8 m·s⁻². The set-up is remembered on this computer;
 nothing is saved to your data.
 
-## Collisions and impulse
+## Collisions
 
 Two trolleys on a frictionless horizontal track — A on the left, B on the right — for the momentum, impulse and
 Newton's third law work in Paper 1. They collide (or a spring pushes them apart), and the tool draws what happens and
@@ -297,6 +463,12 @@ it (*Slow motion through the collision*) — and move apart, each with a velocit
 springs for a bounce, putty pads when they stick, and a thread holds the spring compressed before an explosion.
 **Reset** starts again.
 
+**Choosing the moment.** Under the graphs, **−1 ms** and **+1 ms** step the run back or on and pause it there
+(**Run** carries on from that moment); hold one down to keep going, or use the **←** and **→** keys. The slider moves
+through the whole run, and the step size can be **1 ms**, **10 ms** or **0,1 s**. The **Time** reading and the sketch
+give the time to the millisecond, and the graphs are drawn up to it: step through the contact a millisecond at a time
+and the shaded impulse grows under the force graph. When the numbers can't happen, there is nothing to step through.
+
 **The graphs**, drawn as it runs: velocity and momentum against time for A and B — the total momentum a flat line —
 and the force on each during the contact, equal and opposite, with the area under B's curve (the impulse, Δp) shaded
 and the average force Δp/Δt dashed beside it. **Compare at double the contact time** keeps the first force graph
@@ -310,16 +482,12 @@ graphs round, the velocities you type included.
 
 **Question mode** hides what happens after the collision (the velocities, Σp and Eₖ after, the numbers on the graphs
 and the memo);
-**Choosing the moment.** Under the graphs, **−1 ms** and **+1 ms** step the run back or on and pause it there
-(**Run** carries on from that moment); hold one down to keep going, or use the **←** and **→** keys. The slider moves
-through the whole run, and the step size can be **1 ms**, **10 ms** or **0,1 s**. The **Time** reading and the sketch
-give the time to the millisecond, and the graphs are drawn up to it: step through the contact a millisecond at a time
-and the shaded impulse grows under the force graph. When the numbers can't happen, there is nothing to step through.
+**Show to class** opens [teacher mode](#teacher-mode): the track above its graphs, with the time controls under them,
+sliders for the masses and velocities, and a line on what is happening.
+**Save the sketch…** and **Save the graphs…** save black-and-white 300 dpi PNGs. The set-up is remembered on this
+computer; nothing is saved to your data.
 
-**Show to class** puts the track and the graphs side by side across the screen, with the time controls under them. **Save the sketch…** and **Save the
-graphs…** save black-and-white 300 dpi PNGs. The set-up is remembered on this computer; nothing is saved to your data.
-
-## Trampoline and teddy
+## Trampoline
 
 A child bouncing on a trampoline lets go of a teddy, for the vertical projectile motion work in Paper 1 (G12). The
 child and the teddy are drawn side by side and graphed together, before and after letting go, and the memo works the
@@ -364,11 +532,37 @@ mat sinks, the average acceleration and the mat's greatest force). **Exam points
 the velocity on letting go, the acceleration at the top, the shapes of the graphs and the sign convention.
 
 **Question mode** hides the memo, the numbers on the graphs' axes and, once the teddy is let go, the velocities, its
-height and the highest point it reaches; **Show to class** puts the picture and the graphs side by side across the
-screen, with the time controls under them. **Save the picture…** and **Save the graphs…** save black-and-white 300 dpi
+height and the highest point it reaches; **Show to class** opens [teacher mode](#teacher-mode): the picture beside
+the graphs, with the time controls under them. **Save the picture…** and **Save the graphs…** save black-and-white 300 dpi
 PNGs. g = 9,8 m·s⁻², air resistance ignored. The set-up is remembered on this computer; nothing is saved to your data.
 
-## Generator
+## Energy on a Track
+
+A cart let go from rest on a track, for G10 and G12. Pick a track (**A valley**, **Two valleys**, **A ramp and a flat**
+or **A hill too high?**), or drag any of its seven points up or down to make your own, and drag the cart to where it's
+let go (the gold marker). **Let go**, **Pause** and **Back to the start** run it; **Slow motion** plays it at a quarter
+of real speed.
+
+- **G10: no friction.** Eₚ = mgh turns into Eₖ = ½mv² and back, and the mechanical energy Eₘ = Eₚ + Eₖ stays the
+  same, so the cart rises back to the height it was let go from, and no higher: it can't get over a hill higher than
+  that. A heavier cart has more of both energies but moves just the same.
+- **G12: with friction.** Set μ, and friction does negative work: each swing ends lower until friction holds the cart
+  still where the slope is gentle enough. The working applies **W_nc = ΔEₖ + ΔEₚ** from the release to now.
+
+![G12: friction's work, falling energies and the cart at rest](../images/energy-track.png)
+
+- **The picture**: the cart's height above the ground (h = 0, Eₚ = 0) and its velocity along the track.
+- **The graphs**: **energy bars** (Eₚ, Eₖ, Eₘ and in G12 |W_nc|, with a dashed line at the Eₘ it started with);
+  **energy–position** (the track's shape as Eₚ = mgh, a level Eₘ with no friction or a falling one with it, and Eₖ
+  the gap between them at the cart); and **energy–time**.
+- **The readings**: h, v, Eₚ, Eₖ, and Eₘ (G10) or friction's work W_nc (G12).
+- **Question mode** hides every answer: v, Eₖ, Eₘ and W_nc are **?**, without their bars, the dashed line or their curves.
+
+g = 9,8 m·s⁻². Friction is μmg·cos θ along the track, so it takes μmg for every metre the cart moves sideways (the part
+of the normal force that curves the cart's path is left out), and the cart bounces off the buffers at the ends without
+losing energy.
+
+## AC Generator
 
 An AC or DC generator drawn the way the papers draw it, and the three graphs they ask about — the flux, its rate
 of change and the emf against time — drawn as the coil turns.
@@ -408,25 +602,90 @@ shape-only sketches.
 the commutator do.
 
 The SAG examines these relationships **qualitatively**; the numbers are there to compare runs. **Save the
-generator…** and **Save the graphs…** save black-and-white 300 dpi PNGs; **Show to class** puts the generator and the
-graphs side by side across the screen. The set-up is remembered on this computer; nothing is saved to your data.
+generator…** and **Save the graphs…** save black-and-white 300 dpi PNGs; **Show to class** opens [teacher mode](#teacher-mode):
+the generator beside its graphs, with the angle, the emf, Φ, ΔΦ/Δt and the peak emf in big numbers, and sliders for the
+speed, B, the area and N. The set-up is remembered on this computer; nothing is saved to your data.
 
-## Electromagnetic induction
+## DC Motor
+
+A DC motor for G12, drawn the way the papers draw it: a coil between N and S on a dashed axis, a split-ring
+commutator with two brushes, and the brushes wired through a switch to a battery. Beside it, the coil seen along its
+axis from the commutator end: its sides P and Q marked ⊙ or ⊗ with the current, the force on each side, and which way
+the coil turns.
+
+![The DC motor running, with the right-hand rule for side P](../images/dc-motor.png)
+
+**Close the switch** and the current in the coil's sides feels a force, **F = NBIL** on each side (BIL on each wire, N
+wires along a side). The **ammeter** up the right-hand side of the circuit shows whether a current flows. It is a
+centre-zero meter: its needle swings right for the current the battery first drives, and left when the battery is
+reversed, and its reading is beside it (hidden in Question mode). The two forces are equal and opposite, so they turn the coil. Every half turn, just as the coil's
+plane passes perpendicular to the field, the **split ring** reverses the current, so the forces swap and the coil
+keeps turning the same way.
+
+The settings:
+
+- **The battery**: the voltage (0 V to 12 V), the coil's resistance, and **Battery reversed**.
+- **The magnet**: the field B (0 T to 0,5 T) and **Swap the poles**.
+- **The coil**: the turns N (1 to 100) and the side length L (2 cm to 10 cm; the coil is square).
+- **Load and friction**: a load on the shaft and the friction, both against the turning. Too big a load and the
+  motor stalls.
+- **Back emf** (off at first): the turning coil is also a generator, and its emf opposes the battery, so the current
+  falls as the motor speeds up. This goes beyond the SAG.
+- **Show**: the current, the forces, and a **hand rule** for side P, either the **right-hand rule** (fingers along the
+  field, thumb along the current, the palm pushes with the force) or **Fleming's left-hand rule** (first finger:
+  field; second finger: current; thumb: force).
+
+**Reverse the battery** or **Swap the poles** and it turns the other way; do both and it doesn't. With the coil's
+plane perpendicular to the field the forces line up through the axis: started there, it won't turn (the dead spot).
+
+**The graphs**, chosen above the graph:
+
+- **Torque–angle**: the turning effect against the angle turned from the start (with the plane along the field). It
+  never changes sign: largest with the plane along the field, zero with it perpendicular. The torque with slip rings
+  is dashed beside it, reversing every half turn. A gold dot shows where the coil is now.
+- **Speed–time** and **Current–time**: the motor speeding up to a steady speed, with a ripple every half turn. With
+  back emf on, the current falls as it speeds up.
+
+The readings: the current, the force on one side, the torque, the speed in rpm, the angle turned and the time. **The working**
+sets out I = V / R (or (V − ε) / R), F = NBIL with the numbers, the direction, the turning effect at this angle and what
+the split ring does.
+
+**The time.** **Slowed down** sets how much slower than the motor the picture runs: 10, 25, 50 (at first), 100 or
+250 times. **Pause** stops the motor in time, and **Carry on** runs it on. Under the picture, the time controls step
+the run on or back **1 ms**, **10 ms** or **0,1 s** at a time (or the ← and → keys; hold a button to keep going), and
+the slider goes to any moment of the last 20 s of the run. Stepping back goes through the run as it was; change a
+setting there, or close the switch, and it runs on anew from that moment. The **Time** reading is the motor's own
+time since Start again.
+
+**It is a model of a real small motor.** It turns a few thousand times a minute, so the picture is slowed down; the
+speeds, the times and the graphs are the real ones.
+
+## Faraday's Law
 
 The G12 induction practicals — EM-04, EM-05 (the formal assessment) and EM-06 — on the board, in three tabs. The
 memo explains each observation with Faraday's and Lenz's laws in the SAG's words.
 
+![Faraday's Law: a magnet and a coil](../images/induction.png)
+
 **Magnet & coil** (EM-04)
 
-- A bar magnet and a 150-turn coil joined to a **centre-zero galvanometer**. **Drag the magnet** in and out of the coil,
-  or let the buttons move it at a steady speed: **Push it in**, **Pull it out**, **Hold it still** — **slowly** or
-  **fast**.
-- Change one thing at a time: the **N-pole** or the **S-pole facing the coil**, **the stronger magnet**, or **the coil
-  with more turns** (300).
+- A bar magnet and a coil joined to a **centre-zero galvanometer**. **Drag the magnet** in and out of the coil,
+  or let the buttons move it the same way each time: **Push it in** or **Pull it out**, **slowly** or **fast**. **Stop the
+  magnet** freezes it where it is, and is only enabled while a push or pull runs.
+- The **position slider** under the picture moves the magnet from 30 cm to the left of the coil to its centre. Slide
+  it faster for a bigger emf; stop it and the emf is 0.
+- Change one thing at a time: the **N-pole** or the **S-pole facing the coil**, **Magnet strength** (Weak, Medium or
+  Strong; Medium at the start), or **Turns on the coil** (100, 200, 300, 400, 500 or 1 000; 200 at the start).
+- The **galvanometer range** is **150 mV** or **1 500 mV**, switched by hand.
 - Each button press is logged in a table like the book's: the action, which way the needle went (left or right) and
-  how far (small, medium, large), and the largest emf. While a current flows, the **induced poles** appear at the
-  coil's ends — the end facing the magnet repels it as it comes in and attracts it as it leaves — and the notes say
-  why, for the last action.
+  how far (small, medium, large), and the largest emf. A push or pull stopped part-way says so, and the log then says
+  where the magnet was held still: inside, part-way into, or outside the coil. While a current flows, the **induced
+  poles** appear at the coil's ends — the end facing the magnet repels it as it comes in and attracts it as it leaves
+  — and the notes say why, for the last action.
+- The **⊕ charges** go up or down the front of the coil, showing the conventional current (the way positive charge
+  would move, not electrons). There are 2 for 100 turns, rising to 7 for 1 000. More charges means more turns, not a
+  bigger current; a bigger current moves them faster (not to scale). They are hidden in Question mode.
+- The current is taken as proportional to the emf: the coil's resistance is fixed in the model.
 - Under the picture, the emf against time over the last 5 s, and the magnet's speed, the flux linkage NΦ and the emf.
 
 **Drop** (EM-05)
@@ -461,18 +720,18 @@ memo explains each observation with Faraday's and Lenz's laws in the SAG's words
   logged with its explanation.
 
 **Question mode** hides the numbers, the induced poles and the explanations but leaves the needle and the traces, for
-the class to observe and explain. **Show to class** fills the screen with the picture, the graph and the buttons that
-matter. **Save the picture…**, **Save the graph…** and, for the drop, **Save the results graph…** save black-and-white
+the class to observe and explain. **Show to class** opens [teacher mode](#teacher-mode) on each practical: the picture beside its
+trace, big readings, and the buttons that matter in the bar. **Save the picture…**, **Save the graph…** and, for the drop, **Save the results graph…** save black-and-white
 300 dpi PNGs. The set-up is remembered on this computer; the logs and trials last until the app closes; nothing is
 saved to your data.
 
-## Circuit builder
+## Circuits
 
 Draw a circuit the way the exam papers do — black and white, the IEC symbols, wires at right angles — then run it:
 the ammeters and voltmeters show their readings, each lamp glows with the power it uses and each LED with its current,
 the resistors warm up from blue to red, and the current moves round the wires.
 
-![The circuit builder running: the ammeter reads and each lamp glows with its power](../images/circuit-builder.png)
+![Circuits running: the ammeter reads and each lamp glows with its power](../images/circuit-builder.png)
 
 **Building** (the **Build** button)
 
@@ -485,7 +744,7 @@ the resistors warm up from blue to red, and the current moves round the wires.
   a junction dot; a wire end or terminal joined to nothing is circled in red.
 - **Select** a part to move it (drag), **Turn** it (R), put its **label** on the other side or **Delete** it (Del);
   tap a wire to select it up to the next junction. **Erase** removes whatever you drag over. **Ctrl+Z** undoes,
-  **Ctrl+Y** redoes; the arrow buttons move the whole circuit.
+  **Ctrl+Y** redoes; the arrows move the whole circuit.
 - The selected part's panel sets its label (digits after a letter print as a subscript: R1 → R₁), its value and
   whether the value is printed beside it (12 Ω, emf = 12 V; r = 1 Ω, 2 A). A resistor or a rheostat also has a
   **power rating** (10 W, or 25 W for a rheostat, until you change it); an LED has a **colour**: red, yellow, green,
@@ -505,16 +764,18 @@ the resistors warm up from blue to red, and the current moves round the wires.
 - A **fuse** blows when the current is over its rating and stays blown until you tap it to replace it.
 - **Show the current moving** animates conventional current (orange dots, + to −) or, ticked, electron flow (blue,
   − to +), faster where the current is bigger. It moves even when Windows is set to show fewer animations.
-- **Question mode** turns every reading into “?” for the class to predict; **Show to class** fills the screen, with
-  **Pause**, the clock and the speed in the bar along the bottom.
+- **Question mode** turns every reading into “?” for the class to predict, and hides the warnings (a short
+  circuit, a blown fuse…) until you show the readings again; **Show to class** opens [teacher mode](#teacher-mode):
+  the meters are the readouts, a tapped resistor or the cell gets a slider, and **Pause**, the clock and the speed are
+  in the bar along the bottom.
 
 **Time and heat** (the bar under the circuit while it runs, and the **Heat** panel)
 
 ![The heating example, five minutes after switch-on at a hundred times the speed: R1 converts the most power and is the hottest](../images/circuit-builder-heat.png)
 
 - **Time runs** from switch-on, with every part at room temperature (20 °C); the clock shows the seconds since.
-  **Pause** stops it and **Carry on** carries on; **Space** presses whichever is showing. **Start again** goes back
-  to switch-on, with everything cold; so does going from Build to Run, loading an example or opening a circuit.
+  **Pause** stops it and **Carry on** carries on. **Start again** goes back to switch-on, with everything cold; so
+  does going from Build to Run, loading an example or opening a circuit.
 - **Speed**: ×0,01, ×0,1, ×1, ×10 or ×100. A lamp's filament warms in about a tenth of a second (slow time right
   down to watch it); a resistor takes a minute or two (speed it up).
 - **Heat colours** (on until you untick them) colour each resistor and rheostat by its temperature, like a thermal
@@ -529,7 +790,8 @@ the resistors warm up from blue to red, and the current moves round the wires.
   resistor and lamp keeps its resistance however hot it gets. LEDs and diodes are never ohmic.
 
 **The memo** under the circuit: every meter's reading; for each cell the current, the terminal voltage worked as
-V = ε − Ir with the lost volts, the external resistance V ÷ I and the power; and R, V, I and P for every other part,
+V = ε − Ir with the lost volts (V = ε + Ir if a stronger cell drives it backwards), the external resistance
+V ÷ I and the power; and R, V, I and P for every other part,
 with each resistor's temperature, each lamp's and LED's brightness, and each switch, fuse and diode's state, all at
 the moment on the clock. Warnings name a short circuit, a blown fuse, a burnt-out or overloaded LED, a resistor over
 its power rating, loose ends or a missing cell.
@@ -559,10 +821,9 @@ with nichrome's temperature coefficient, 0,0004 K⁻¹. A fuse still blows the m
 on a printed paper), without the grid, the glow, the heat colours or the current — tick *Put the meter readings in
 the picture* for a memo version. **Save circuit…** writes the circuit, Non-ohmic on or off, to a small `.json` file
 and **Open circuit…** reads one back (one saved with a lamp ticked as a filament lamp opens with Non-ohmic on). This
-computer remembers the circuit you were working on, the speed and the heat colours; nothing goes into your data
-folder.
+computer remembers the circuit you were working on, the speed and the heat colours; nothing is saved to your data.
 
-## Photoelectric effect and spectra
+## Photoelectric Effect
 
 Photons and electrons, for the last topic of Paper 1, in two tabs. Every number is worked with the data sheet's
 constants — h = 6,6 × 10⁻³⁴ J·s, c = 3 × 10⁸ m·s⁻¹, mₑ = 9,1 × 10⁻³¹ kg, 1 eV = 1,6 × 10⁻¹⁹ J — so it matches what a
@@ -613,13 +874,154 @@ candidate gets.
   with no gaps, brighter towards the red. **Mystery tube** adds an unnamed spectrum (always a gas) for the class to
   identify; **Reveal** names it.
 
-**Question mode** hides the photon energy, Eₖ(max), v_max, the stopping voltage, the current, the battery's value
-and the memos; **Show to class** fills the screen
-with the pictures and a small bar of buttons. **Save the photocell…**, **Save the graph…**, **Save the levels…** and
+**Question mode** hides the photon energy, Eₖ(max), v_max, the stopping voltage, the current, the battery's value,
+the graphs' notes and the memos; **Show to class** opens
+[teacher mode](#teacher-mode): the photocell above its graph with sliders for the light and the battery, or hydrogen's
+levels with the fall in big numbers. **Save the photocell…**, **Save the graph…**, **Save the levels…** and
 **Save the spectrum…** save black-and-white 300 dpi PNGs. Photons and electrons keep moving even when Windows is set to
 show fewer animations. The set-up is remembered on this computer; nothing is saved to your data.
 
-## Reaction rates
+## Fields
+
+Electric and gravitational fields for Paper 1, in two tabs, **Electric** and **Gravitational**, for the questions
+that add forces and fields as vectors. Every number is worked with the data sheet's constants,
+k = 9,0 × 10⁹ N·m²·C⁻² and G = 6,7 × 10⁻¹¹ N·m²·kg⁻², and given to three significant figures, so it matches what a
+candidate gets.
+
+![Three charges at right angles: the forces on Q₂, added tail to head, with the field lines](../images/fields.png)
+
+**The board.**
+
+- **The grid**: 1 square = 5 cm unless you change it.
+- **The charges or masses**: up to four. Positive charges are red and negative ones blue; masses are grey (the Earth
+  blue).
+- **Moving them**: drag a charge or mass, or P, and it snaps to half squares. You can also type the positions under
+  *Positions*. **Add a charge** (or **Add a mass**) puts another on the board; its bin takes it off.
+- **Field lines**: traced from the field itself, so they bend as things move. They run from + to − for charges, and
+  inwards for masses. Each charge or mass sends out lines in proportion to its size, at least two.
+- **Distances**: dimensioned as on a paper's diagram, with a slanted one dashed.
+
+**The set-ups**
+
+- **Electric**: *One charge*, *Two unlike charges*, *Two like charges*, *Three charges in a line* and *Three charges
+  at right angles*.
+- **Gravitational**: *Two masses*, *Three masses in a line*, *Three masses at right angles*, *The Earth and the Moon*
+  (1 square = 5 × 10⁷ m) and *On a planet*.
+- **Start again** puts the set-up back as it started.
+
+**Work out** the field at P, or the force on any one charge or mass. Each contribution is drawn from the point it
+acts on, in its own colour and to one scale. They are added tail to head (dashed), and the net is in black. Charges
+are in μC or nC; masses in kg.
+
+**The readings**: the net force or field, its direction in words ("at 71,6° above the horizontal, to the right") and
+its x and y components.
+
+**The memo** works it as a learner would:
+
+- **For each contribution**: r (by Pythagoras when it is on a slant), the law with the values substituted (the
+  charges without their signs) and the answer, with attraction or repulsion and its direction.
+- **The net**: along a line, with signs ("Take right as positive"). Otherwise by components, Pythagoras and tan θ,
+  with the direction in words. Where the fields cancel, it names the neutral point.
+
+![The memo for three charges at right angles](../images/fields-memo.png)
+
+**The graphs**: the first contribution against r and against 1/r², with the distance now marked (r), and ½r and 2r
+where they fit. Half as far, four times as strong; twice as far, a quarter. Against 1/r² it is a straight line through
+the origin. *The graphs are for* picks another contribution.
+
+**On a planet**
+
+- **The set-up**: choose Mercury to Neptune or the Moon, the object's mass, and its height above the surface. Type
+  the height, or drag the block in steps of R/2, up to 3R above the surface.
+- **The board** is to scale, with dashed circles 2R, 3R and 4R from the centre. The weight arrow is to scale too.
+- **The readings**: g where the object is, its weight, its mass (which doesn't change), and r = R + h as a multiple
+  of R.
+- **The memo**: g = GM/r², w = mg, how much smaller g is further out, the planet compared with the Earth, and why
+  the mass stays the same.
+- **The graphs**: g against r from R to 4R, and g on the surface of each planet.
+
+![Mars, with the object one radius above the surface: twice as far from the centre, so a quarter of g](../images/fields-planet.png)
+
+**Display**: the field lines, the vectors (or the weight), the distances (or the height) and the numbers on the
+graphs' axes can each be switched off.
+
+**Exam points** give the definitions for each tab: an electric field, electric field strength and Coulomb's law; or
+Newton's law of universal gravitation, a gravitational field, and weight and mass. Three points are on both tabs:
+adding vectors, the inverse-square law and Newton's third law.
+
+**It is a model.** The Earth's mass and radius are the usual values, which aren't on the IEB data sheet; the other
+planets' come from NASA's planetary fact sheet. For the giant planets, R is to the cloud tops, and each planet's spin is
+ignored. On the Earth's surface g is the data sheet's 9,8 m·s⁻². Everywhere else it is worked out from GM/r².
+
+**Question mode** hides the vectors, the field lines, the answers, the memo and the marks on the graphs. The charges,
+masses and distances stay, so the board is the question. **Show to class** opens [teacher mode](#teacher-mode): the board beside
+the graphs, the net force or field in big numbers, a slider for each charge, and its direction in words. **Save the picture…** and **Save the graphs…** save black-and-white 300 dpi PNGs of what
+is shown, so with Question mode on they save a question's diagram. The set-ups are remembered on this computer; nothing
+is saved to your data.
+
+## Refraction and TIR
+
+Light crossing from one medium into another, for G11 optics, in four set-ups chosen at the top of the settings.
+
+- **A boundary.** Choose the medium the light starts in and the one it goes into (air 1,00, water 1,33, Perspex 1,49,
+  glass 1,50 or diamond 2,42), and set the angle of incidence, or drag on the picture to aim the ray. It refracts by
+  Snell's law, n₁ sin θ₁ = n₂ sin θ₂, towards the normal or away from it; a fainter ray shows the light that reflects,
+  as bright as Fresnel's equations make it. Going into a less dense medium, the critical angle is drawn dashed, and
+  past it all the light reflects: total internal reflection. The graph is θ₂ against θ₁, or sin θ₂ against sin θ₁ (a
+  straight line), with the TIR region shaded.
+- **Semicircular block.** The practical: a ray aimed at the centre of the block, on a protractor. Send the light in
+  through **the flat face**, set an angle, press **Record a reading**, and repeat: the readings table gives both angles
+  (to the nearest degree, as off a protractor), their sines and n, and the graph plots sin θ(air) against
+  sin θ(glass) with a line through the origin whose gradient is n. Send it in through **the curved side** to find the
+  critical angle. Changing the block's refractive index clears the readings.
+- **Optical fibre.** Light enters the end of a fibre at the entry angle and zigzags along the core by TIR, or meets the
+  wall at less than the critical angle and leaks out into the cladding. Change the core's and the cladding's n; the
+  graph shows the angle at the wall against the entry angle, with the acceptance angle marked.
+- **Prism.** White light enters a 60° glass prism and leaves as a spectrum on a card, violet deviated most and red
+  least; choose one colour instead and it isn't split. The graph is the refractive index against wavelength. The
+  spread is drawn 4 times bigger than it really is (a check box turns that off), as it's hard to see otherwise.
+  The readouts and the working always give the real values; only the picture and the graph use the bigger spread.
+
+![Snell's law at a boundary between air and glass](../images/refraction.png)
+
+The readings change with the set-up (the angles, the critical angle, how much light reflects, the gradient, whether
+the fibre keeps the light in, the deviations), and the working is under **The working**. The prism is crown glass,
+its refractive index from Cauchy's formula.
+
+## Wave Machine
+
+A rope 10 m long, for G10 waves, in four modes. **Pause**, **Carry on** and **Back to the start** run it, and
+**Slowed down** plays it in real time or 2, 4 or 10 times slower. Under the picture, the time controls step the run
+on or back **0,5 s** (at first), **0,1 s**, **10 ms** or **1 ms** at a time (or the ← and → keys), and the slider goes to any moment of the
+last 20 s. Stepping back goes through the run as it was; send a pulse from there, or carry on, and it runs on anew
+from that moment. A new frequency, speed, amplitude or harmonic starts the run kept to step through again from that
+moment. The **Time** reading is the time since Back to the start. A red particle, which you can move along the rope, shows that the
+rope only moves up and down (or back and forth) while the wave travels on.
+
+Behind the rope lies a **grid**, to scale: a line every 0,5 m along the rope and every 0,1 m up and down, with the
+displacement numbered every 0,5 m at the left. A metre up is drawn longer than a metre along, so read each way off its
+own scale. A longitudinal wave has only the lines along the spring. Untick **A grid behind the wave** under Show for a
+plain picture, here and in the saved PNG.
+
+- **Waves.** A continuous wave sent from the left end: **transverse**, with its crests and troughs, or
+  **longitudinal**, along a spring, with its compressions (C) and rarefactions (R). Change the frequency, the wave
+  speed and the amplitude, and λ = v/f and the amplitude are marked on the rope. The rope carries on past the right
+  end, so nothing reflects.
+- **Pulses.** **Send from the left**, **Send from the right** or **Send both**, each with its own amplitude (negative
+  sends a pulse below the rope). Where they overlap, the displacement is the sum of theirs, drawn with each pulse
+  dashed: constructive or destructive interference. Afterwards each carries on unchanged.
+- **Reflection.** **Send a pulse** towards **a fixed end** (tied to a wall: it comes back inverted, a phase change of
+  180°) or **a free end** (a ring that slides on a pole: it comes back the same way up).
+- **Standing waves**, an extension beyond the G10 work: a rope fixed at both ends, for the first six harmonics, with
+  its nodes (N) and antinodes (A), λ = 2L/n and f = nv/2L, and the two travelling waves that add up to it, dashed.
+
+![Two pulses meeting on the rope: their displacements add](../images/wave-machine.png)
+
+The graph is **displacement–position** (a snapshot of the rope) or **displacement–time** for the red particle over
+the last ten seconds, with its period marked. A longitudinal wave's coils are drawn moving less than the amplitude
+when they would otherwise cross.
+
+## Collision Theory
 
 Collision theory for the Grade 11 and 12 rates work in Paper 2: a metal reacting with an acid (like magnesium in
 hydrochloric acid) — or hydrogen peroxide decomposing on a catalyst — seen as particles, with the two graphs the
@@ -670,18 +1072,94 @@ particles with Eₖ ≥ Eₐ now, the rate over the last 5 s and what is left of
 the activation energy is scaled down so the shaded tail is big enough to see; a real reaction is far more sensitive to
 temperature than this beaker. The notes say so too.
 
-**Question mode** hides the explanations and where the gas graph will level off; **Show to class** puts the beaker and
-the graphs side by side. **Save the particles…** and **Save the graphs…** save black-and-white 300 dpi PNGs. The
+**Question mode** hides the explanations and where the gas graph will level off; **Show to class** opens
+[teacher mode](#teacher-mode): the beaker above its graphs, with sliders for the temperature and the concentration,
+the surface area (or the catalyst) beside them, the collision counts as big readings, and a line on what the one change from the
+dashed run did (or a warning when more than one condition differs). **Save the particles…** and **Save the graphs…** save black-and-white 300 dpi PNGs. The
 conditions are remembered on this computer; nothing is saved to your data.
 
-## Galvanic cell animator
+## Chemical Equilibrium
+
+Chemical equilibrium for Grade 12 Paper 2: a reversible reaction in a closed system, seen as particles reacting both
+ways, with the concentration–time and rate–time graphs the papers ask learners to draw and read. Change one thing at a
+time and the notes explain what happens by Le Chatelier's principle.
+
+![N₂O₄ ⇌ 2NO₂ in a closed syringe: NO₂ added at 20 s, then the volume halved at 34 s, with both graphs](../images/chemical-equilibrium.png)
+
+**The reactions**
+
+- **N₂O₄(g) ⇌ 2NO₂(g)**, ΔH = +57,2 kJ·mol⁻¹: the gas turns browner as NO₂ forms.
+- **H₂(g) + I₂(g) ⇌ 2HI(g)**, ΔH = −9,5 kJ·mol⁻¹: purple iodine vapour, and 2 mol of gas on each side, so a change in
+  pressure shifts nothing.
+- **N₂(g) + 3H₂(g) ⇌ 2NH₃(g)**, ΔH = −92 kJ·mol⁻¹: the Haber process, with the compromise of temperature, pressure and
+  a catalyst in the exam points.
+- **Cobalt chloride**, [Co(H₂O)₆]²⁺ + 4Cl⁻ ⇌ [CoCl₄]²⁻ + 6H₂O, endothermic: pink ⇌ blue in a beaker in a water bath.
+  Water is the solvent, so it is left out of K<sub>c</sub>.
+
+The gases are in a **closed syringe** whose plunger moves when the volume changes, beside a thermometer. Each particle
+stands for a fixed amount (the key says how much); a green ring marks a forward reaction and an orange dashed ring a
+reverse one, so at equilibrium both keep happening.
+
+**Change it**, while it runs or paused:
+
+- **Add** or **remove** a reactant or product;
+- **Heat** or **cool** it;
+- **Halve** or **double the volume** (the pressure);
+- **Add a catalyst** (or remove it);
+- for cobalt chloride, **add concentrated HCl** (more Cl⁻), **add water** (dilution) or **add silver nitrate** (AgCl
+  precipitates, taking Cl⁻ out).
+
+Each change is marked on both graphs with a numbered dashed line, and the key under the graphs says what each was.
+**Skip to equilibrium** runs on at once; let it settle before the next change, as the exam questions do.
+
+**The graphs**
+
+- **Concentration against time**: one line per substance, labelled at its end. Adding a substance makes its line jump;
+  a change of volume makes every line jump at once; a change of temperature bends the lines without a jump.
+- **Reaction rate against time**: the forward rate (solid) and the reverse rate (dashed) meet when it reaches
+  equilibrium. The rate axis has no numbers, as in the textbooks, because the time scale is the model's.
+
+**The notes** for each change say, in exam terms:
+
+- **Le Chatelier**: which reaction is favoured, and why (for a change made before equilibrium: that the principle
+  doesn't apply yet, so compare Q<sub>c</sub> with K<sub>c</sub>);
+- **K<sub>c</sub>**: that it changes only with temperature, or how Q<sub>c</sub> compares with K<sub>c</sub> straight
+  after the change;
+- **Concentration–time** and **rate–time**: what each graph does, worked out from the run's own numbers;
+- **What you see**: the colour change, where there is one.
+
+![The notes after the volume was halved](../images/chemical-equilibrium-notes.png)
+
+**The K<sub>c</sub> memo.** Once it is at equilibrium, the memo works K<sub>c</sub> out as a learner would: a table of
+the mole ratio, initial amounts, change, equilibrium amounts and concentrations (c = n/V), from the amounts straight
+after the latest change and one equilibrium concentration read from the graph, then the K<sub>c</sub> expression with
+the values substituted. The memo's answer is the one its own three-figure numbers give, so it can differ from
+K<sub>c</sub> in the readings in the last figure. K<sub>c</sub> is given without units.
+
+![The K<sub>c</sub> memo: the table and the substitution](../images/chemical-equilibrium-memo.png)
+
+**Readings** under the pictures: each substance's concentration and amount, K<sub>c</sub> at this temperature,
+Q<sub>c</sub> now, the pressure (for the gases) and when it reached equilibrium.
+
+**It is a model.** The K<sub>c</sub> and ΔH values for the three gas reactions are textbook values; the cobalt
+chloride ones are illustrative. The activation energies are smaller than the real ones, so each run settles in seconds
+on screen. The shapes of the graphs are right; the times are not. The notes say so too.
+
+**Question mode** hides the explanations, K<sub>c</sub>, Q<sub>c</sub>, the memo and what each numbered change was:
+the graphs are the question. **Show to class** opens [teacher mode](#teacher-mode): the syringe (or the beaker) above
+its graphs, with the changes as buttons and sliders for the volume and the temperature, each concentration, K<sub>c</sub>
+and Q<sub>c</sub> as big readings, and Le Chatelier's principle on the line after each change. **Save the picture…** and **Save the graphs…** save black-and-white 300 dpi PNGs. On a phone the two graphs go
+one above the other. The starting amounts, volume and temperature are remembered on this computer; nothing is
+saved to your data.
+
+## Galvanic Cells
 
 An animated galvanic cell for the board, for the Grade 12 electrochemistry work: two beakers, their electrodes, the
 salt bridge and the wire with a voltmeter. Electrons move along the wire from the anode to the cathode, ions move
 in the solutions and through the salt bridge, and the voltmeter reading is worked out from the standard electrode
 potentials and the **Nernst equation**, so it answers every "what happens to the reading if…" question honestly.
 
-![The galvanic cell animator](../images/galvanic-cell.png)
+![Galvanic Cells](../images/galvanic-cell.png)
 
 **The half-cells**
 
@@ -691,6 +1169,9 @@ potentials and the **Nernst equation**, so it answers every "what happens to the
   works that out, so either can go on either side, and **Swap sides** mirrors the picture.
 - Under each is a slider and a box for every concentration (mol·dm⁻³, from 10⁻⁴ to 2) and, for hydrogen, the gas
   pressure (kPa). The same half-cell on both sides at different concentrations makes a **concentration cell**.
+- With a hydrogen electrode in one beaker, **Hydrogen electrode as the reference (IEB)** makes it the anode whatever
+  stands beside it, as when a standard electrode potential is measured: against zinc the voltmeter reads −0,76 V, and
+  the memo says that a negative reading means the reaction as written isn't spontaneous. Nothing flows then.
 
 **Conditions**
 
@@ -719,8 +1200,10 @@ the chosen half-cells back at standard conditions. The electrons and ions keep m
 show fewer animations: here the movement is what the class is watching.
 
 **Question mode** hides the reading (the voltmeter shows **?**), the anode / cathode labels, the electron and ion
-directions and the memo, for the class to predict first. **Show to class** fills the screen with the picture and a
-small bar of buttons (Run, Question mode, Close — or Esc).
+directions and the memo, for the class to predict first. **Show to class** opens [teacher mode](#teacher-mode): the
+cell as big as the screen allows, with the voltmeter's reading, E°cell, the anode and the cathode as big readings,
+sliders for the concentrations, the temperature and the load, and a line on which half-cell is the cathode and why
+(and, once it runs, which way the electrons go and why the reading falls).
 
 **The memo** under the picture gives the working the way it is marked: both E° values and which is reduced, the
 two half-reactions and the balanced net equation, E°cell = E°cathode − E°anode, the cell notation (anode on the
@@ -729,10 +1212,10 @@ form at 25 °C), and the points to make: electron flow, the salt bridge's job, w
 the stronger oxidising and reducing agents, what happens as the cell runs and what doesn't change the EMF. If the
 concentrations have turned a cell round compared with standard conditions, it says so.
 
-**Save PNG…** saves the picture as it is — answers shown or hidden — for a worksheet or a memo. Nothing is saved to
-your data.
+**Save PNG…** saves the picture as it is — answers shown or hidden — for a worksheet or a memo. Nothing is
+saved to your data.
 
-## Electrolytic cell
+## Electrolytic Cells
 
 An electrolytic cell for the board, for the Grade 12 electrochemistry work: a DC supply with an ammeter, one beaker
 and two electrodes. The tool works out what is reduced at the cathode and oxidised at the anode from the standard
@@ -772,22 +1255,25 @@ anode, gas bubbles off, metal plates out (the cathode thickens, a spoon takes on
 thins, a blue Cu²⁺ solution fades, iodine browns the solution, impure copper leaves sludge under the anode, and a
 molten metal collects (sodium floats, lead sinks). **Set the current** (0,1 A to 5 A) — it stays steady, whatever
 voltage that takes — or **Set the voltage** (0 to 12 V) and raise it slowly: nothing happens until the supply passes
-the **decomposition voltage** (the cell's −E°cell plus the overpotential of the gases), and then bubbles appear and
-the current grows with the voltage. The memo's *Where it begins* gives that voltage; the overpotentials are typical
-values, for illustration. **Speed** ×1 (real time), ×60 (a minute a second) or ×600; **Switch off after** a set number of
+the **decomposition voltage** (the cell's −E°cell, or 0 if E°cell is positive, plus the overpotential of the gases), and
+then the current starts (with bubbles where a gas forms) and grows with the voltage. The memo's *Where it begins* gives
+that voltage; the overpotentials are typical values, for illustration. **Speed** ×1 (real time), ×60 (a minute a second)
+or ×600; **Switch off after** a set number of
 minutes stops it exactly there, for a "2,00 A for 30 minutes" question. **Reset** starts the same cell again. Like the
 galvanic cell, everything moves even when Windows is set to show fewer animations.
 
 **Question mode** hides the anode and cathode labels, the half-reactions, which way the electrons and ions go, the
 gas names and the memo — but the bubbles and the plating still show, for the class to observe and explain.
-**Show to class** fills the screen with the picture and a small bar of buttons (Switch on, Question mode, Close — or
-Esc).
+**Show to class** opens [teacher mode](#teacher-mode): the cell as big as the screen allows, with the time, the
+current, the charge passed and what each electrode has made as big readings, the set-up, electrolyte, electrodes and
+supply in the panel, and a line on what is reduced and oxidised, and why.
 
 **The memo** under the picture: what is in the cell; at each electrode, every species that could react with its E°,
 which one does and why (the chloride exception explained when it applies), and the half-reaction; the net equation
-(or "no net reaction" for refining and plating); E°cell = E°cathode − E°anode, negative, and so the least voltage the
-supply must give; **Faraday's law** for the charge that has passed — Q = It, n(e⁻) = Q / F, and the mass of metal
-plated or the volume of gas at STP at each electrode (F = 96 500 C·mol⁻¹, Vm = 22,4 dm³·mol⁻¹); and the points to
+(or "no net reaction" for refining and plating); E°cell = E°cathode − E°anode (negative, and so the least voltage the
+supply must give; positive for an active anode more reactive than the metal plating out: spontaneous); **Faraday's law**
+for the charge that has passed — q = It (while the current hasn't changed), n(e⁻) = q / F, and the mass of metal plated
+or the volume of gas at STP at each electrode (F = 96 500 C·mol⁻¹, Vm = 22,4 dm³·mol⁻¹); and the points to
 make: the electrode signs compared with a galvanic cell, where the electrons and ions go, the energy change, inert
 electrodes, why water and not Na⁺ is reduced from brine, the uses of the chlor-alkali products, the colour and mass
 changes, the sludge in refining, and why an object to be plated must be the cathode.
@@ -795,7 +1281,219 @@ changes, the sludge in refining, and why an object to be plated must be the cath
 **Save PNG…** saves the picture as it is — answers shown or hidden, with the ammeter showing the current — for a
 worksheet or a memo. Nothing is saved to your data.
 
-## Chemistry reference
+## Particle Model
+
+The particle model of matter for G08–G09, as moving particles: the three states, heating and cooling curves,
+diffusion and gas pressure, in four tabs. The words are plain, for learners meeting the model for the first time.
+Each tab has **What is happening** (one live sentence), **Key points** (definitions in plain words) and **Ask the
+class**: two to four questions, each with its answer folded away.
+
+![The three states, with the forces between the particles and one particle's path](../images/particle-model.png)
+
+**States.** The same water particles as a solid (ice), a liquid (water) and a gas (steam), side by side:
+
+- **Solid**: a regular pattern, the particles vibrating about fixed places;
+- **Liquid**: close together but jumbled, sliding past each other at the bottom of the box;
+- **Gas**: far apart, moving fast in straight lines until they hit something.
+
+The options:
+
+- **Trace one particle** draws one particle's path in red: a wobble, a wander, long straight lines.
+- **Show the forces between the particles** joins neighbours with lines. They are thick and steady in the solid (strong
+  forces). In the liquid they are thin, and fewer, and keep breaking and re-forming as the particles slide past each
+  other. There are none in the gas.
+- **Try to squash them** presses a lid down on each box: the gas squashes to half its volume, and the solid and the
+  liquid don't.
+
+A table in the notes compares the three: arrangement, spacing, movement, forces, shape, volume, whether it flows and
+whether it can be squashed.
+
+**Heating and cooling.** 100 g of **water**, **ethanol** or **stearic acid** in a sealed box on a heater, with a
+thermometer beside it.
+
+![Water heated from −20 °C: melting at 0 °C, then boiling at 100 °C](../images/particle-model-heating.png)
+
+- **What sets the curve.** The specific heat capacities and the latent heats, so each slope and each flat part has the
+  right length: water's boiling plateau is about seven times its melting one.
+- **What you see.** The particles leave the pattern from its edges as it melts. When it boils, bubbles form in the
+  liquid and particles escape from its surface. The particles move faster as it warms.
+- **The graph.** Temperature against time (in minutes of model time), with each stretch named ("liquid",
+  "melting at 0 °C", …) and the melting and boiling points dashed.
+- **The heater.** **Heat**, **Off** or **Cool**, at ×10, ×30 or ×60. Cool takes energy out at the same steady rate,
+  so a cooling curve has its condensing and freezing plateaus at the same temperatures.
+- **Starting again.** **Start as a solid** begins at the bottom of the range, ready to heat. **Start as a gas** (as a
+  liquid, for stearic acid) begins at the top, ready to draw a cooling curve.
+
+The readings: the temperature, what it is doing (melting, boiling, freezing…), how much is solid, liquid and gas, and
+the time.
+
+**Diffusion.** Three set-ups, each at a temperature from 0 °C to 100 °C (hotter mixes faster), at ×1, ×2 or ×4:
+
+- **Two gases and a partition**: brown bromine on the left, air on the right. **Lift the partition** and they mix. The
+  graph shows the share of the bromine particles on the right against time, rising to half.
+- **Ink in water**: a drop of ink spreads slowly down through closely packed water particles, much more slowly than a
+  gas.
+- **NH₃ and HCl in a tube**: cotton wool at each end, and the particles knocked along the tube by the air. Where they
+  meet, a white ring of NH₄Cl forms, nearer the HCl end, because the lighter NH₃ particles move faster. A ruler gives
+  the ring's distance from the NH₃ end.
+
+**Keep to compare** keeps a run's graph, dashed, and sets up the next run from the same start: the gases as they were
+when the partition was lifted, or the same drop of ink. Change the temperature, then lift the partition (or press
+**Run**, for the ink): only the temperature is different, so it is a fair test. The temperature's effect on the gases
+is exaggerated so that one pair of runs shows it: the gas particles move over six times as fast at 100 °C as at 0 °C,
+while real ones move only about 17 % faster. Warm water really does make ink spread several times faster.
+
+![Bromine mixing with air from the same start at 25 °C (dashed) and at 80 °C](../images/particle-model-diffusion.png)
+
+![The white ring of NH₄Cl, nearer the HCl end](../images/particle-model-tube.png)
+
+**Gas pressure.** A syringe joined to a gauge in kPa. The pressure comes from the particles' own hits on the walls,
+averaged over about two seconds, and reads about 100 kPa at the start. You can:
+
+- change the **temperature** (0 °C to 100 °C);
+- change the **volume**, from 40 cm³ to 100 cm³, with the slider or by dragging the plunger;
+- **Add some gas** or **Let some out**.
+
+The graph shows the pressure against time, so each change is a step. The notes say why: faster particles hit the walls
+more often and harder; in a smaller volume they hit them more often; more particles make more hits.
+
+![The syringe pushed in to half its volume: about twice the pressure](../images/particle-model-pressure.png)
+
+**It is a model.** Its limits are in the notes:
+
+- **Size and number.** The particles are drawn far bigger than real ones, and far fewer.
+- **Data.** The values for ethanol and stearic acid are approximate.
+- **The heater.** Each substance's power is chosen so a run takes about ten minutes of model time.
+- **Cooling.** It cools at a steady rate, the textbook shape. A real test tube cools more slowly as it nears room
+  temperature.
+- **Speed.** The diffusion set-ups are sped up: real ink takes minutes to hours.
+- **The ring.** Its place in the tube comes from the model. In a real tube it depends on the tube and the solutions,
+  but it is always nearer the HCl end.
+- **Pressure.** The model is flat (two-dimensional), with its scale set so the gas starts at about 100 kPa. Its
+  particles hit only the walls, not each other: an ideal gas.
+
+**Question mode** hides the names (the three boxes become A, B and C), what it is doing, the gauge's needle, the
+pressure and the ring's distance, the explanations and the answers; the questions stay. **Show to class** opens
+[teacher mode](#teacher-mode): the particles above the tab's graph, with its readings big, its sliders in the panel and
+its main buttons on the bar. **Save the picture…** and **Save the graph…** save black-and-white
+300 dpi PNGs. The tab, the substance, the set-up and the options are remembered on this computer; nothing is saved to your data.
+
+## Limiting Reactants
+
+Limiting and excess reactants for G11, as particles that meet and react. Two tabs, **Rowing crews** and **Reactions**.
+Each has a **Predict** step: say which reactant (or part) runs out first, then press **React** and see.
+
+**Rowing crews** is a warm-up with no chemistry in it. A crewed double scull needs **1 boat, 2 rowers and 4 oars**.
+Set how many of each you have (up to 12), predict which runs out first, and **Build the crews**: one crew at a time,
+the parts move to the middle and become a crewed boat on the right. What is left over stays, outlined in gold. The
+recipe is like a balanced equation, and the part you have fewest of isn't always the one that runs out.
+
+![The rowing warm-up: 4 boats, 7 rowers and 12 oars make 3 crews; the oars run out first](../images/limiting-reactants-rowing.png)
+
+**Reactions**, in three groups:
+
+- **Simple gases**: 2H₂ + O₂ → 2H₂O, N₂ + 3H₂ ⇌ 2NH₃ and CH₄ + 2O₂ → CO₂ + 2H₂O;
+- **Metals and acids**: Mg + 2HCl → MgCl₂ + H₂ and Zn + 2HCl → ZnCl₂ + H₂;
+- **Precipitation and salts**: AgNO₃ + NaCl → AgCl + NaNO₃ and 2Na + Cl₂ → 2NaCl.
+
+Give the amounts as **particles** (exact molecules, up to 12 of each), **moles** or **grams**. With moles or grams the
+picture is scaled, and says so ("each drawn particle stands for 0,1 mol"). Press **React** and the particles meet in
+the equation's ratio, one set at a time, and become the products; the excess is left over, outlined.
+
+![Mg with HCl in grams: HCl runs out first, and 2,28 g of Mg is left over](../images/limiting-reactants.png)
+
+- **The bar chart**: the amount of each substance before (open bars) and after (filled bars), with the excess hatched.
+- **The readings**: the amounts, the limiting reactant, the product formed (in mol and g), what is left over and, if
+  you give the actual yield, the **percentage yield** (over 100 %, it says to check your reading).
+- **The working**, step by step as in a memo: n = m/M for each reactant, the mole ratio, which is limiting, the moles
+  and mass of product, the excess left and the % yield.
+
+The molar masses use the relative atomic masses on the IEB data sheet. Hydrochloric acid is drawn as HCl units, and
+ionic compounds as formula units, to keep the counting simple; the notes say so.
+
+## Gas Laws
+
+A virtual practical for the gas laws, G11. A syringe of gas stands in a water bath on a hot plate, its nozzle sealed to
+a **pressure sensor**, with the gas's particles moving inside (faster when it is warmer). Pick the law, and the
+apparatus holds the right thing the same:
+
+- **Boyle's law**: the bath keeps the temperature; **push or pull the plunger** (the volume) and read the pressure.
+- **Charles' law**: the plunger **slides freely**, so the pressure stays at 101,3 kPa; **heat the bath** and read the
+  volume.
+- **Pressure law**: the plunger is **clamped**, so the volume can't change; heat the bath and read the pressure.
+
+The picture names the **independent**, **dependent** and **controlled variables**, as a practical write-up does.
+Press **Record a reading** to add the gas now to the table (up to 12 readings); **Take back the last** and **Clear the
+readings** tidy it. Change a controlled variable between readings and it warns: *not a fair test*. Tick **Small errors
+in the readings** for readings that are a little off, as a real practical's are (the same way each time, so a lesson
+can be repeated).
+
+![Charles' law: six readings from 0 °C to 100 °C, and the V–θ line extended back to −273 °C](../images/gas-laws.png)
+
+- **The graphs**: for Boyle's law p against V (a curve) and p against 1/V (a straight line through the origin); for
+  the others V or p against θ in °C, whose line extended meets the axis at about **−273 °C**, and against T in kelvin,
+  through the origin. Each has a line of best fit through the readings and a gold dot for the gas now; tick **The ideal
+  gas's line** for the law's own line, faintly.
+- **The readings**: p, V, the temperature in K, and the quantity the law keeps the same (pV, V/T or p/T), which stays
+  put as you change things.
+- **The working**: T = θ + 273, the law from the first reading to now (a prediction to check against the apparatus),
+  and the amount of gas from **pV = nRT**, with R = 8,31 J·K⁻¹·mol⁻¹. Change what the law holds the same, and the
+  working says that the law can't be used from the first reading.
+
+The Particle Model's **Gas pressure** tab shows the same ideas as particles, for G08–G09.
+
+## Molecular Shape
+
+The shapes of molecules and their polarity, G11, from VSEPR. The molecule is a **ball-and-stick model**: drag it to
+turn it, or let it **Spin**; **Reset the view** puts it back.
+
+- **Molecules**: pick from the list, grouped by shape: CO₂, BeCl₂ and HCN (linear); BF₃ and CH₂O (trigonal planar);
+  CH₄, CCl₄, CH₃Cl and CHCl₃ (tetrahedral); NH₃ and PCl₃ (trigonal pyramidal); H₂O and OF₂ (angular, or bent); PCl₅
+  (trigonal bipyramidal) and SF₆ (octahedral).
+- **Build one**: set the **bonding pairs** (1 to 6) and **lone pairs** on a made-up central atom A, with X for each
+  bonded atom and E for a lone pair, so water is AX₂E₂. Lone pairs go up to four electron pairs in all. Untick **Polar
+  bonds** to make X as electronegative as A.
+
+![Water: two bonding pairs and two lone pairs make it angular, and its bond dipoles add to a net dipole](../images/molecular-shape.png)
+
+- **The model**: the lone pairs as lobes on the central atom, with their two electrons; the bond angle; **δ+** and
+  **δ−** on each atom; a crossed arrow beside each polar bond, from δ+ to δ−; and, in the corner, the **net dipole**
+  turning with the model, or *the dipoles cancel*. Double and triple bonds are drawn as two and three sticks.
+- **The panel beside it**: the electron pairs on the central atom (groups of electrons, where a bond is double or triple), how they're arranged, the shape, the bond angle,
+  whether the bonds are polar and whether the molecule is.
+- **The chart**: the atoms' electronegativities from the data sheet, and each kind of bond's ΔEN on the polarity scale:
+  non-polar (pure) only at 0, as the IEB has it, so C–H (0,4) is slightly polar; above 2,1 ionic, a textbook rule.
+- **The working**: the central atom's valence electrons, the bonding pairs (a double or triple bond counts once), the
+  lone pairs as (valence − electrons in bonds) ÷ 2, the shape, each bond's polarity, and why the molecule is or isn't
+  polar.
+
+The bond angles are the measured ones (NH₃ 107°, H₂O 104,5°, PCl₃ 100°, OF₂ 103°), but for CH₂O, CH₃Cl and CHCl₃
+they are VSEPR's 120° and 109,5°; a made-up molecule's are VSEPR's
+estimates. The Chemistry tool judges its bonds by the same electronegativity rule.
+
+## Teacher mode
+
+**Show to class** in every Physics simulation (Inclined Plane, Collisions, Trampoline, Energy on a Track, AC Generator,
+DC Motor, Faraday's Law, Circuits, Photoelectric Effect, Fields, Refraction and TIR, Wave Machine) and every Chemistry
+simulation (Particle Model, Limiting Reactants, Gas Laws, Molecular Shape, Collision Theory, Chemical Equilibrium,
+pH Curves, Galvanic Cells, Electrolytic Cells) opens **teacher mode**: the animation as big as the screen allows,
+beside one live graph, big readings, big sliders and one line on what is happening (hidden in Question mode). Two
+layouts, with a switch in the bar at the bottom:
+
+- **Side panel** (the first time): the graph, the readings and the controls in one panel on the left.
+- **Floating**: the animation fills the screen, with two panels over it, **Graph and readouts** and **Controls**. Drag a
+  panel by its title (or focus the title and use the arrow keys), or fold it away to its title. Each tool remembers
+  where its panels were.
+
+![Teacher mode's side panel in Limiting Reactants](../images/teacher-mode-side.png)
+
+![Teacher mode's floating panels in DC Motor, on the speed–time graph](../images/teacher-mode-floating.png)
+
+Move a slider and its track turns gold, and the readings it changes flash a gold underline, so the class sees what the
+change did. **Esc** or **Close** goes back to the controls. On a narrow screen the panel goes under the animation, and
+floating panels aren't offered.
+
+## Periodic Table
 
 A chemistry reference for the board, built in modules that sit as tabs across the top: the **periodic table**,
 **substances and their bonds**, the **polyatomic ions**, a **quiz**, the **data sheet**'s tables and an
@@ -806,8 +1504,9 @@ A chemistry reference for the board, built in modules that sit as tabs across th
 **The periodic table**
 
 - Each block is laid out as the **data sheet** prints it — atomic number top left, electronegativity top right,
-  symbol, relative atomic mass (Cl 35,5; Cu 63,5; masses in brackets for elements with no stable isotope) — so the
-  board matches the exam paper.
+  symbol, relative atomic mass (Fe 56; Cl 35,5; a mass number in brackets for most elements with no stable isotope) —
+  so the board matches the exam paper. A mass or electronegativity that the IEB data sheet doesn't give (the
+  lanthanides, actinides and heaviest elements; electronegativities from caesium on) is in *italics*.
 - **Colour by**: **Group** (alkali metals, alkaline earth metals, transition metals, post-transition metals,
   metalloids, non-metals, halogens, noble gases, lanthanides, actinides), **State at 25 °C** or **Metal / non-metal**.
   The colours are a colour-blind-safe set and the key always names them; tap a key entry to show only that set.
@@ -833,7 +1532,7 @@ board:
   like, what it is used for, what it does in the lab.
 
 The deeper properties are kept for hydrogen to barium and the simplified table's extras; the lanthanides, actinides
-and the heaviest elements show the data-sheet values and their configuration only. Values come from the data sheet,
+and the heaviest elements show their mass, electronegativity and configuration only. Values come from the data sheet,
 the NIST Atomic Spectra Database (ionisation energies) and the CRC Handbook (melting and boiling points), and a
 **Check** line flags the few worth confirming against a printed table. Every value sits in one editable file,
 `src/plugins/chemistry/elements.ts`, so a teacher who finds one wrong can correct it.
@@ -853,7 +1552,7 @@ the NIST Atomic Spectra Database (ionisation energies) and the CRC Handbook (mel
 - **Show δ+ and δ−** puts the partial charges on each polar bond; **Show electronegativities** prints each atom's
   value under it.
 - The **bond table** lists every bond type with how many there are, the **average bond enthalpy** (kJ·mol⁻¹), the
-  electronegativity difference and its type (non-polar covalent up to 0,4, polar covalent up to 2,1, ionic above),
+  electronegativity difference and its type (non-polar covalent only at 0, polar covalent up to 2,1, ionic above),
   and the energy to break every bond in a mole — the numbers a ΔH-from-bond-enthalpies question needs. A salt
   adds a row for its ionic lattice.
 
@@ -865,8 +1564,8 @@ Substances live in `src/plugins/chemistry/substanceData.ts`, the enthalpy table 
 
 ![A polyatomic ion's pop-up](../images/polyatomic-ions.png)
 
-- The ions as cards grouped by charge — the cations, then the 1−, 2− and 3− anions — with the SAG's table of
-  common polyatomic ions marked and the extras that come up in practicals (thiocyanate, iodate, manganate…) edged
+- The ions as cards grouped by charge — the cations, then the 1−, 2− and 3− anions — with the 16 on the
+  SAG's list marked and the extras that come up in practicals (chromate, thiocyanate, peroxide…) edged
   with a dash. Filter to the **Syllabus table**, the cations or one charge.
 - Tap an ion for its pop-up: the formula and charge, its molar mass and valence electron count; a **Lewis diagram**
   with the lone pairs as dots and the **formal charge** circled on the atoms that carry it (they add up to the ion's
@@ -877,7 +1576,7 @@ Substances live in `src/plugins/chemistry/substanceData.ts`, the enthalpy table 
   structure drawn. Where resonance spreads a double bond over several equal bonds (nitrate, carbonate, ethanoate),
   one form is drawn and the notes say so.
 
-The `syllabus` flag in `src/plugins/chemistry/ions.ts` marks the SAG table as best known; check it against your copy.
+The `syllabus` flag in `src/plugins/chemistry/ions.ts` marks the ions on the SAG's list.
 
 **Quiz**
 
@@ -893,7 +1592,8 @@ The `syllabus` flag in `src/plugins/chemistry/ions.ts` marks the SAG table as be
 - **Reduction potentials**: Table 4A in order of E°, or 4B alphabetically, searchable. Tap two rows and the cell
   they make is worked out: which is the cathode, the two half-reactions with their multipliers, E°cell =
   E°cathode − E°anode, and the stronger oxidising and reducing agents.
-- **Constants** and the chemistry **formulae** as the data sheet prints them, searchable.
+- **Constants** and the chemistry **formulae** as the data sheet prints them, searchable. The Earth's mass and radius
+  and *R*, and the formulae for pH, *K*c, Δ*H*, pV = nRT and rate, are there too, marked as not on the IEB data sheet.
 
 **Equations**
 
@@ -908,12 +1608,12 @@ The `syllabus` flag in `src/plugins/chemistry/ions.ts` marks the SAG table as be
   **oxidation numbers** in every substance by the school rules.
 - **Question mode** shows the unbalanced equation only until you reveal it.
 
-## Titration simulator
+## pH Curves
 
 A titration on the board: a burette over a conical flask on a white tile, the pH graph beside it, and the memo
 underneath.
 
-![The titration simulator](../images/titration.png)
+![pH Curves](../images/titration.png)
 
 **Setting up**
 
@@ -939,8 +1639,9 @@ underneath.
 - The **graph** of pH against volume added is drawn as a probe would trace it, up to the volume run in; **Show the
   whole curve** reveals it all. The indicator's range is a band across it and the equivalence points are dashed
   lines (unless Unknown is on).
-- **Refill & restart** empties the flask back to its sample and refills the burette. **Show to class** fills the
-  screen with the bench and the graph.
+- **Refill & restart** empties the flask back to its sample and refills the burette. **Show to class** opens
+  [teacher mode](#teacher-mode): the bench beside the graph, with the pH, [H₃O⁺] and [OH⁻] as big readings, the tap
+  and the add buttons on the bar, and a line on what is in excess and what the indicator shows.
 
 **Titres, as at the bench.** **Record the titre** writes the burette's initial and final readings (to the nearest
 0,05 cm³) into the titres table; **Next titration** gives a fresh flask and tops the burette up to a new starting
@@ -954,14 +1655,14 @@ equivalence volume with the pH there and which indicators would show it, and the
 The pH is worked out from the full charge balance of everything in the flask, so strong, weak, polyprotic and
 mixed cases all behave, including the two end points of sodium carbonate and the buffer region of a weak acid.
 Ka and Kb values are the CRC Handbook's at 25 °C; they sit in one editable file, `src/plugins/titration/chemistry.ts`.
-The titration keeps going if you leave the screen; nothing is saved.
+If you close the tool, the titration is still there when you open it again, with the tap closed, until the app closes.
 
-## Class noise meter
+## Noise Meter
 
 Listens through the computer's microphone and shows the class how loud the room is against a limit you set.
 **Nothing is recorded or saved**; the microphone is only open while the meter runs.
 
-![The class noise meter](../images/noise-meter.png)
+![Noise Meter](../images/noise-meter.png)
 
 **Reading the display**
 
@@ -992,3 +1693,114 @@ in teaching mode) showing the % and dB(A) in the same colours, with **Stop** and
 stacks with the test timer's pop-up. Switching the tool off in Settings also stops it.
 
 ![The noise meter's pop-up](../images/noise-mini.png)
+
+## Tilt Meter
+
+The phone as a clinometer, for measuring the coefficient of static friction: raise a ramp until a block slips, and
+μ<sub>s</sub> = tan θ.
+
+![The tilt meter, with three trials kept](../images/tilt-meter.png)
+
+**Reading it**
+
+- The big figure is the phone's angle to the horizontal, with **tan θ** under it, and a **spirit level** whose bubble
+  moves to the higher edge. Lay the phone flat, screen up (or screen down: it reads the same).
+- **Set zero on the bench** takes out the bench's own slope and the phone's camera bump: zero it lying on the bench,
+  then lay it on the ramp the same way round. **Clear zero** goes back to the phone's own flat.
+
+**The trials**
+
+- **Largest angle since the last trial** keeps the steepest the ramp reached, so the reading at the moment the block
+  slipped isn't lost when the ramp is lowered again.
+- **Keep this trial** adds it to the table, with μ<sub>s</sub> = tan θ, and starts the next trial. **Redo this trial**
+  clears it without keeping it. **✕** removes a kept trial.
+- With two or more trials, the **Average** row gives the mean angle and the mean of the trials' μ<sub>s</sub> (up to
+  10 trials). **Clear the trials** empties the table for the next group.
+
+**Why tan θ.** Just before the block slips, static friction is at its maximum, μ<sub>s</sub>F<sub>N</sub>, and balances
+mg sin θ, while F<sub>N</sub> = mg cos θ. So μ<sub>s</sub> = sin θ / cos θ = tan θ, whatever the block's mass.
+
+## Motion Sensor
+
+The phone's accelerometer, graphed: a lift's acceleration and the apparent weight of a person in it, free fall, or a
+trolley.
+
+![A ride up in a lift: speeding up, steady, slowing down](../images/motion-sensor.png)
+
+**What to measure**
+
+- **Up and down**: the acceleration up or down, whichever way the phone is held, and the **apparent weight** of a
+  person of the mass you type (60 kg to start with): N = m(g + a), with g = 9,8 m·s⁻², upwards positive. Lay the phone
+  flat on the lift's floor or hold it very still. While the phone is in **free fall** (tossed gently onto a bed or a
+  cushion), the display says so.
+- **Along the phone**: the acceleration along the phone's length, with its top as the positive direction, for a
+  trolley. **The phone faces backwards** turns the sign round when its top points the other way.
+
+**Running it**
+
+- **Start** zeroes the sensor over the first half-second: keep the phone still until *Zeroing* goes.
+- While it runs, the graph shows the last 10 seconds. **Stop** shows the whole run (up to the last minute), with the
+  largest and smallest acceleration, the run's length and how many readings a second the phone gave (about 60). The run
+  stays until the next **Start**, or until the app closes.
+- **Save PNG…** saves the graph as a 300 dpi picture. **Save CSV…** saves the readings (t, a, and in a lift the apparent
+  weight) with semicolons and decimal commas, ready for a South African spreadsheet or **Plot Data**.
+
+A collision lasts a few hundredths of a second, only a few readings: the graph shows its shape, not an exact peak.
+
+## Magnetic Compass
+
+The phone's compass for Oersted's experiment: a current in a wire above or below the phone swings its needle.
+
+![The needle swung 34° by the current](../images/magnetic-compass.png)
+
+**The experiment**
+
+1. Keep steel, magnets and other phones away. Lay the phone flat and press **Start**: the dial shows magnetic north and
+   the phone's heading.
+2. Turn the phone until the needle points to its top, lay a straight wire north–south across it, and press **Set
+   zero**. The dashed line marks the zero.
+3. Switch on the current for a moment (a low-voltage supply, a few amperes, with a resistor or rheostat: the wire gets
+   warm). The big figure reads the swing, **clockwise** or **anticlockwise**, and the shaded arc shows it.
+4. Reverse the current, or move the wire from above the phone to below it, and it swings the other way.
+
+**Zero and swings** keeps the largest swing each way; **Reset the largest swings** clears them, and **Clear zero** goes
+back to the heading. The right-hand rule predicts the direction: with the current flowing north above the phone, the
+field under the wire points west, so the needle's north end swings west.
+
+The phone measures the field's direction, not its strength (a browser can't read the magnetometer's microtesla), and its
+compass settles over a moment or two, so hold the current on until the needle comes to rest. If the tool says the
+compass needs calibrating, move the phone slowly in a figure of eight a few times.
+
+## Pitch Meter
+
+The loudest steady pitch the microphone hears, in hertz, against time, for the Doppler effect. It works on a phone or
+with a laptop's microphone.
+
+![A buzzer at rest, then swung in a circle](../images/pitch-meter.png)
+
+**Reading it**
+
+- The big figure is the pitch, to 0,1 Hz below 1 000 Hz and to the hertz above. It reads a steady note (a buzzer, a
+  tuning fork, a signal generator or a tone app), not speech.
+- The **graph** shows the last 10 seconds while it listens, and the whole run (up to the last minute) after **Stop**,
+  with dashed lines at the **highest** and **lowest** pitch, f<sub>max</sub> and f<sub>min</sub>. **Reset the highest
+  and lowest** starts them afresh. **Save PNG…** saves the graph as a 300 dpi picture.
+- **Listen between** sets the range it listens in (200 to 6 000 Hz to start with): raise the lowest pitch if voices or a
+  hum get in the way.
+
+**The Doppler effect**
+
+1. Hold the buzzer still near the phone for a few seconds and press **Measure the source at rest**: f<sub>s</sub>.
+2. Press **Reset the highest and lowest**, then swing the buzzer in a circle on a string, well clear of everyone (or walk
+   quickly past the phone with it).
+3. The phone is a listener standing still. The Doppler equation then gives f<sub>max</sub> = v·f<sub>s</sub> /
+   (v − v<sub>s</sub>) approaching and f<sub>min</sub> = v·f<sub>s</sub> / (v + v<sub>s</sub>) moving away, so the
+   **Doppler sums** work out the buzzer's speed, with the working:
+   - from the highest and lowest pitch alone: v<sub>s</sub> = v (f<sub>max</sub> − f<sub>min</sub>) / (f<sub>max</sub> +
+     f<sub>min</sub>), and f<sub>s</sub> = 2·f<sub>max</sub>·f<sub>min</sub> / (f<sub>max</sub> + f<sub>min</sub>);
+   - with f<sub>s</sub> measured at rest: v<sub>s</sub> = v (1 − f<sub>s</sub> / f<sub>max</sub>) approaching and
+     v (f<sub>s</sub> / f<sub>min</sub> − 1) moving away.
+4. Compare with the circle's circumference ÷ the time for one turn. The speed of sound, v, is 340 m·s⁻¹ to start with;
+   type another value for the day's temperature.
+
+![The Doppler sums](../images/pitch-meter-sums.png)
