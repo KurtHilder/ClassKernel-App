@@ -121,6 +121,10 @@ This is the only time ClassKernel uses the internet, and none of your data is se
 each time ClassKernel starts** (chosen on each computer, off to begin with) and a message at start-up tells you when
 there is one; its **Update** button brings you here.
 
+For now the button says *"No update has been published yet"*, even when there is a newer version, because this copy's
+releases aren't signed for it yet. Until they are, update by downloading the newest installer and running it over the
+old one (see [Install](../../README.md#install)).
+
 ## Behaviour
 
 The buttons you tap during a lesson. They are **shared by all your classes** (stored in `behaviours.csv`).

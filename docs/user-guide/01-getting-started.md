@@ -4,10 +4,9 @@
 
 ## Install
 
-ClassKernel is a Windows desktop app. Download the latest installer (`.exe`) from the
-[Releases](https://github.com/J4ckR4bbit/ClassKernel/releases) page and run it. There is no account to create and
-nothing to configure, and the app never needs the internet. The one exception is when you ask it to
-[check for an update](10-settings.md#updates), so a new version doesn't mean downloading the installer again.
+ClassKernel is a Windows desktop app. Run its installer (`.exe`); the [README](../../README.md#install) says where to
+get it. There is no account to create and nothing to configure, and the app never needs the internet. The one
+exception is when you ask it to [check for an update](10-settings.md#updates).
 
 Windows may show a blue **Windows protected your PC** box the first time you run the installer, because the
 installer isn't signed with a paid certificate. Choose **More info**, then **Run anyway**.
@@ -37,7 +36,7 @@ Every page has the same frame:
 | Part | Where | What it does |
 | --- | --- | --- |
 | **Navigation rail** | Down the left | The places you teach from. Settings sits at the foot. |
-| **Top bar** | Across the top | The page you're on (left) and the **class menu** (right). |
+| **Top bar** | Across the top | The page you're on (left) and the **class menu** (right). While tools are open, the [switcher](09-teaching-tools.md) between them and the classroom is in the middle. |
 | **Class colour** | Under the top bar | A coloured line in the class's colour, on that class's pages. |
 
 ### The navigation rail
@@ -54,10 +53,11 @@ Every page has the same frame:
 | **Notes** | Quick notes from lessons, detailed notes in sections, and Form F. |
 | **Marks** | Assessments and mark entry. |
 | **Class** | The class's details, colour and free-form notes. |
+| **Tools** | The list of every [tool](09-teaching-tools.md), switched on or not, with a search. |
 | **Settings** | App settings, students, room layout, seating rules, tools and export. |
 
 **Alt** with a number goes to a page from the keyboard, counting down the rail: **Alt+1** is Home, **Alt+2**
-Attendance, and so on, with **Alt+9** for Settings. Press **F1** on any screen for the list of every
+Attendance, and so on, with **Alt+9** for Settings. **Ctrl+K** opens the Tools list. Press **F1** on any screen for the list of every
 [keyboard shortcut](12-keyboard-shortcuts.md).
 
 Press the **☰** button at the top to expand the rail into a drawer with full names. The drawer also lists the
@@ -99,8 +99,8 @@ Home shows every active class as a card.
 A class with a colour (set on its [Class](02-setting-up-a-class.md#the-class-page-details-colour-and-notes) page)
 shows it along the top of its card and in the circle with its initials.
 
-Below the classes is the **Tools** section. It stays empty, with a short note, until you switch tools on under
-**Settings → Tools**.
+Below the classes is the **Tools** section, with a card for each tool you've switched on. **All tools** opens the list of
+every tool; opening one from there switches it on. Until you switch one on, there is a short note instead of cards.
 
 ## Privacy on the big screen
 

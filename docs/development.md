@@ -15,7 +15,7 @@ npm install
 npm run dev               # the UI in a browser, with an in-memory demo class (no Rust needed)
 npm test                  # unit tests (Vitest)
 npm run test:e2e          # browser tests: builds the app and clicks through it in Chromium
-npm run docs:screenshots  # retakes the user-guide pictures into docs/images/
+npm run docs:screenshots  # retakes the README's and the user guide's pictures into docs/images/
 npm run tauri dev         # the full desktop app
 npm run tauri build       # the Windows installer (NSIS .exe) in src-tauri/target/release/bundle/nsis/
 npm run build:tools       # the tools website (the tools without the class pages) in dist-tools/
@@ -49,7 +49,7 @@ another computer would (`src/lib/demoMissingFolder.ts`, used by `e2e/offline.e2e
 | This computer's copy | `src/lib/offline.ts`, `src/lib/batchSync.ts`, `src/lib/merge.ts`, `src/lib/totals.ts`, `src/lib/clashes.ts` | `offline.ts`: the copy itself, its starting point and the marker, and the decision at boot. `batchSync.ts` sends this computer's changes to the data folder, in batches while it's there and all at once when it's back, with a 3-way, row-by-row join (`merge.ts`; `FILE_RULES` in `repo.ts` says how each file joins). `totals.ts` then puts right the totals of tests marked per question and what those tests are out of, and `clashes.ts` says in words what both computers changed. |
 | Tools | `src/plugins/` | Optional tools, compiled in and lazily loaded, switched on in Settings → Tools. See [`src/plugins/README.md`](../src/plugins/README.md) to add one. |
 | Desktop shell | `src-tauri/` | Minimal Rust (Tauri 2): `read_text`, `read_text_opt`, `write_atomic`, `write_binary`, `path_exists`, `mkdirs`, `list_dir`, `rename_path`, `snapshot_backup` (which also refreshes this computer's copy), and `copy_folder` / `remove_local` (only inside the app's own local folder), all on the blocking pool; the file operations are in `fsops.rs` with tests (`rustc --edition 2021 --test src-tauri/src/fsops.rs`, likewise `backup_policy.rs` and `links.rs`; CI runs all three). Plus the dialog plugin for folder and save-as pickers, and the single-instance plugin so a second launch focuses the open window. The window opens hidden (`tauri.conf.json`) and the page shows it once its first screen is drawn and the window is painted in the theme's colours (`store/theme.ts`), so a dark theme never flashes white; `lib.rs` shows it anyway after 4 s if the page never gets that far. A strict CSP (`default-src 'self'`); the page makes no network requests. A link that leads out of the app (in a class's notes) is opened in the computer's browser instead of in the window (`links.rs`, with the `open` crate). The updater plugin (Rust side) fetches the release list and installer from GitHub, only when asked (`lib/updates.ts`, Settings → General → Updates). |
-| Tools website | `src/tools/`, `.github/workflows/tools-site.yml` | `vite build --mode tools` renders `ToolsApp` instead of `App` (`main.tsx`): the tools whose manifest isn't marked `needsClassData` or `fullToolbox` (`webTools()`; the 17 `fullToolbox` tools are on ClassKernel Science behind its password, and this site has none), each at its own `#/<id>` address, on the app's store started as in demo mode, always in the navy-and-gold palette. The front page (`ToolsHome.tsx`) lists them under the manifest's `group` (`TOOL_GROUPS` in `registry.ts`: Classroom, Assessment Tools, Physics, Chemistry, Phone Sensors; an empty group isn't shown), with a search by topic (`find.ts`); its own styles are in `tools-site.css`, all under `.tools-site`. Published to GitHub Pages from `main`, by this workflow alone (a second Pages workflow would publish the unbuilt files over it: a blank page). |
+| Tools website | `src/tools/`, `.github/workflows/tools-site.yml` | `vite build --mode tools` renders `ToolsApp` instead of `App` (`main.tsx`): the tools whose manifest isn't marked `needsClassData` or `fullToolbox` (`webTools()`; the 17 `fullToolbox` tools are on ClassKernel Science behind its password, and this site has none), each at its own `#/<id>` address, on the app's store started as in demo mode, always in the navy-and-gold palette. The front page (`ToolsHome.tsx`) lists them under the manifest's `group` (`TOOL_GROUPS` in `registry.ts`: Classroom, Assessment Tools, Physics, Chemistry, Phone Sensors; an empty group isn't shown), with a search by topic (`find.ts`); its own styles are in `tools-site.css`, all under `.tools-site`. Published to GitHub Pages only when that workflow is started by hand (this fork doesn't use it), and by this workflow alone (a second Pages workflow would publish the unbuilt files over it: a blank page). |
 
 Design points worth keeping:
 
@@ -57,7 +57,8 @@ Design points worth keeping:
   over the original, so a sync client never sees half a file and a power cut doesn't leave a damaged one. (Without the
   flush, the rename can reach the disk seconds before the contents do.) A save flushes the rename too, so what's saved
   stays saved. A drive that can't flush, as some network drives can't, works as if it hadn't been asked.
-  `snapshot_backup` copies the data folder into `backups/` at each launch and keeps the newest 14. It flushes each file
+  `snapshot_backup` copies the data folder into a backup at each launch, and keeps all of today's and the last from each
+  of the 14 most recent earlier days with one (`backup_policy.rs`). It flushes each file
   only when the backups are on this computer: on a cloud or network drive that could take long, and saves wait for it.
   A file it can't read doesn't stop it: the rest is copied, and the app is told which are missing (`Notice` in
   `appStore.ts`). This computer's first copy isn't worked in without one of its files.
@@ -133,6 +134,11 @@ only accept an installer signed with this project's update key:
   `npx tauri signer generate`, put the new public key in `tauri.conf.json` and the new private key in the secret.
 - Without the secret, CI still builds an installer (with a warning); it just can't be offered as an update.
 
+This fork looks for updates at its own releases, but has no key of its own yet: the public key in `tauri.conf.json` is
+still the original project's. So its releases have no `latest.json`, and **Check for updates** says *"No update has been
+published yet"*. Once the fork has its own key (generated as above), copies installed before then need the next
+installer run by hand once, as they only accept the old key.
+
 Builds from a branch are numbered `<major>.<minor>.<run number>` from the version in `tauri.conf.json`, so give a
 release a higher major or minor than that file has, or copies installed from a branch build won't see it as newer.
 
@@ -151,23 +157,43 @@ would stop the SmartScreen warning when the installer is first run; the project 
   page on purpose). `tools-site.e2e.ts` does the same for the tools website, served on a second port. They run in CI
   beside the installer build (a failure shows on the pull request but doesn't stop the installer).
 
-## The user-guide screenshots
+## The screenshots
 
-The pictures in [`docs/images/`](images/) come from `scripts/screenshots/`: a Playwright script that drives the
-built app in demo mode (at the desktop app's default 1280 × 800 window, in a South African locale and time zone)
-and saves full-screen shots and close-ups of the buttons the guide describes. Re-run it after a change to the
-interface so the guide keeps matching the app:
+The pictures in [`docs/images/`](images/) come from `scripts/screenshots/`: Playwright scripts that drive the built app
+in demo mode (in a 1280 × 800 window, in a South African locale and time zone).
+
+- `guide.shots.ts` takes the user guide's: full-screen shots and close-ups of the buttons the guide describes.
+- `readme.shots.ts` takes the README's (`readme-*.png`), at twice the sharpness, with the parts of the page numbered.
+  `callouts` in `camera.ts` draws the numbers over the live page, each found by its button or label, so they move with
+  the interface. The README explains them in the same order in a list under each picture (the Lesson picture's is under
+  *Lesson*): change both together.
+
+Re-run them after a change to the interface so the pictures keep matching the app:
 
 ```bash
 npm run docs:screenshots
 ```
 
-It reuses a preview server already running on port 4173, or builds and starts one. The committed images were then
-reduced to 256 colours to keep the repository small; that step is optional (any PNG optimiser, e.g. `pngquant`,
-does it).
+It reuses a preview server already running on port 4173, or builds and starts one. To retake one set, add its name:
+`npm run docs:screenshots -- -g attendance`. Then reduce the new pictures to 256 colours with any PNG optimiser (e.g.
+`pngquant`): it can't be seen, and it makes them about a third of the size.
 
 ## CI and releases
 
 `.github/workflows/build.yml` runs on every push and pull request: the unit tests and a production build on Ubuntu,
 then the Windows NSIS installer on `windows-latest`, uploaded as a build artifact. Pushing a tag `v*` also attaches
 the `.exe` to a GitHub release.
+
+A new fork has none of this running, so it has no installer to download. To start it:
+
+1. Open the repository's **Actions** tab and enable the workflows. From then on every push is tested and builds an
+   installer, under **Artifacts** on the run's page.
+2. To publish a release, push a tag: `git tag v1.2.0`, then `git push origin v1.2.0`. The installer appears on the
+   Releases page.
+3. For **Check for updates** to work, give the fork an update key of its own (see
+   [Releases and updates](#releases-and-updates)).
+
+`.github/workflows/tools-site.yml` can publish the tools website, but this fork doesn't use it: the tools are on
+ClassKernel Science instead. It runs only when someone starts it by hand, and needs Pages switched on first
+(**Settings → Pages → Source: GitHub Actions**). The site it makes has no password, so the tools on it are open to
+everyone.

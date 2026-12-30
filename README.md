@@ -1,113 +1,486 @@
 # ClassKernel
 
-Fast, offline-first classroom management for teachers. A small Windows desktop app (Tauri 2, ~10 MB):
-**no accounts, no server, no internet** (unless you ask it to check for an update). Everything is saved as plain `.csv` and `.md` files in a folder you choose.
+ClassKernel is a Windows app for running your classes: the register, seating plans, behaviour, notes, marks and parent
+reports, with 36 teaching tools and simulations for Physical Sciences built in.
 
-![The Lesson page: tap a seat to record behaviour or attendance](docs/images/lesson.png)
+There are **no accounts, no server and no internet needed**. Everything is saved as plain `.csv` and `.md` files in a
+folder you choose, which open in Excel or Notepad.
 
-**[Read the full documentation and user guide →](docs/README.md)**
+![The Lesson page with one student's pop-up open and its parts numbered 1 to 7](docs/images/readme-lesson.png)
+
+*The Lesson page. Tap a seat and record what happened; the numbers are explained under [Lesson](#lesson).*
+
+**New here?** [Install it](#install), then follow [Your first lesson](#your-first-lesson). The
+**[user guide](docs/README.md)** explains every button.
+
+## Contents
+
+- [Install](#install)
+- [Your first lesson](#your-first-lesson)
+- [Find your way around](#find-your-way-around)
+- **The pages:** [Attendance](#attendance) · [Seats](#seats) · [Lesson](#lesson) · [Behaviour](#behaviour) ·
+  [Notes](#notes) · [Marks](#marks) · [Dashboards and parent reports](#dashboards-and-parent-reports) ·
+  [Settings](#settings)
+- [Teaching tools](#teaching-tools) · [Show a tool to the class](#show-a-tool-to-the-class) ·
+  [Phone sensors](#phone-sensors) · [In a browser](#in-a-browser)
+- [Your data](#your-data) · [Privacy](#privacy)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [If something goes wrong](#if-something-goes-wrong)
+- [For developers](#for-developers) · [About this copy](#about-this-copy)
 
 ## Install
 
-Download the Windows installer (`.exe`) from the [Releases](../../releases) page and run it. On first launch, pick
-a folder for your data — ideally inside OneDrive or Google Drive, so it's backed up and synced.
+ClassKernel runs on Windows. Try these in order:
 
-Once installed, it updates itself when you ask: **Settings → General → Updates → Check for updates**.
+1. **Download it.** Open this repository's [Releases](../../releases) page. If there is a release, download its
+   installer (`.exe`) and run it.
+2. **If the Releases page is empty, take a test build.** Open the [Actions](../../actions/workflows/build.yml) tab,
+   choose the newest run with a green tick, and download **classkernel-…-windows-installer** under **Artifacts**. Unzip
+   it and run the `.exe`. You need to be signed in to GitHub, and GitHub deletes these builds after a while.
+3. **If there are no runs either, build it yourself.** See [Build the installer](#build-the-installer).
 
-Nineteen of the teaching tools (Test Timer, Clock, the graph makers, Inclined Plane, Collisions, Trampoline, AC Generator, Faraday's Law, Circuits, Photoelectric Effect, Collision Theory, the two cells, pH Curves, Periodic Table…) also open in any browser, with nothing
-to install, grouped under Classroom, Assessment Tools, Physics and Chemistry: **[ClassKernel tools](https://j4ckr4bbit.github.io/ClassKernel/)**.
+Windows may show a blue **Windows protected your PC** box, because the installer has no paid certificate. Choose
+**More info**, then **Run anyway**.
 
-## What it does
+> [!IMPORTANT]
+> Two things to know about this copy of ClassKernel:
+>
+> - Don't take the installer from the [original project](#about-this-copy). It is older and has far fewer tools.
+> - To update, download the newest installer from here and run it over the old one. Your data stays where it is.
+>   **Settings → General → Updates** can't do this for you yet: it says *"No update has been published yet"*.
 
-| Page | |
+## Your first lesson
+
+| | Do this | Where |
+| --- | --- | --- |
+| **1** | Choose a **data folder**, ideally inside OneDrive or Google Drive so it is backed up. | The welcome screen, the first time you open the app |
+| **2** | Press **New class** and fill in the name, grade, subject and room. | **Home** |
+| **3** | Add your students: paste a list, import a spreadsheet, or type them in. | **Settings → Students** |
+| **4** | Draw the room: add desks and drag them into place. | **Settings → Room layout** |
+| **5** | Press **Randomise**. This seats everyone, starts the lesson and marks the class present. | **Seats** |
+| **6** | Mark who is absent or late. | **Attendance** |
+| **7** | Teach. Tap a seat to record behaviour. | **Lesson** |
+| **8** | Press **End lesson**. | **Lesson** |
+
+Steps 1 to 4 are only needed once.
+
+### Add your students
+
+![Settings, Students tab, with its parts numbered 1 to 6](docs/images/readme-students.png)
+
+1. The **Settings tabs**. The last three (Students, Room layout, Seating rules) are for the class chosen at the top right.
+2. **Import list…** pastes a list of names, one student per line.
+3. **Template** saves a spreadsheet to fill in, and **Import spreadsheet** reads it back. You see what will change before
+   anything is saved, and nobody is ever removed.
+4. **Add student** adds an empty row to type in.
+5. **Adam no.** is optional. With it, imports recognise a student even after a change of name.
+6. **Flags** (such as `SEN;Medical`) and **Notes** stay off the screens the class sees.
+
+To set up every class at once, use **Settings → General → Classes and students from a spreadsheet**.
+
+### Draw the room
+
+![Settings, Room layout tab, with its parts numbered 1 to 5](docs/images/readme-room.png)
+
+1. **Add** desks, group tables, your own desk, doors, windows and labels.
+2. Change the **selected item**: its label, rotation, colour and size. The two sheets make a copy.
+3. **Drag** an item to move it. It snaps to the grid.
+4. **Templates** saves this room to use again for your other classes in the same lab.
+5. **Zoom**, or press **Fit** to see the whole room.
+
+More: [Setting up a class](docs/user-guide/02-setting-up-a-class.md).
+
+## Find your way around
+
+![The Home page with its parts numbered 1 to 6](docs/images/readme-home.png)
+
+1. The **navigation rail** opens each page. **☰** at the top widens it to show full names.
+2. The **class menu**. Choose a class here once, and every page follows it.
+3. A **class card**, with short cuts to its seating, marks and lesson. **Open class** has its details, colour and notes, and
+   is where you rename or archive it.
+4. **New class** adds a class.
+5. The **tools** you have switched on.
+6. **Tools** lists every tool, switched on or not.
+
+**Made a mistake?** Most actions show a message with an **Undo** button for a few seconds. **Ctrl+Z** presses it.
+
+More: [Getting started](docs/user-guide/01-getting-started.md).
+
+## The pages
+
+### Attendance
+
+![The Attendance page with its parts numbered 1 to 5](docs/images/readme-attendance.png)
+
+1. **All present** marks everyone present. Then change only the exceptions.
+2. **P A L E**: present, absent, late or excused.
+3. The **counts** for the class.
+4. The **date**, to fill in or correct another day.
+5. **From the keyboard**: type one letter per student and the next student is chosen for you.
+
+**Show details**, under the list, uncovers flags, attendance rates, absences and lates.
+More: [Attendance](docs/user-guide/03-attendance.md).
+
+### Seats
+
+![The Seats page with its parts numbered 1 to 5](docs/images/readme-seats.png)
+
+1. **Randomise** shuffles the class once per lesson. After that it needs your PIN, so nobody reshuffles by accident.
+2. Keep several **seating plans**, such as one for tests and one for group work.
+3. Click a **seat** to pick that student up, then click where they should go.
+4. **Unseated** lists anyone without a seat.
+5. **Print** the plan on one A4 page, for a cover teacher.
+
+Randomise follows your **seating rules**: who to keep apart, who to keep together and who sits near the front. The
+rules stay in Settings, so the class never sees them. More: [Seats](docs/user-guide/04-seats.md).
+
+### Lesson
+
+The numbers match the [picture at the top](#classkernel).
+
+1. **Tap a seat** to open that student's pop-up.
+2. Mark **attendance** for today.
+3. **OUTSIDE** times a trip out of the classroom. **Note** writes a note about the student.
+4. Your **behaviour buttons**, positive and negative. Set up your own in **Settings → Behaviour**.
+5. **Batch entry** records one behaviour for several students. **Pick a student** chooses someone at random to answer.
+   **Quick note** is about the whole lesson.
+6. **Start lesson** marks the class present and becomes **End lesson**, which saves the lesson to the class's history.
+7. **Teaching mode** fills the screen with the room plan. **Side panel** shrinks the app to a narrow strip beside your
+   slides.
+
+| Pick a student | The side panel, beside your slides |
+| :---: | :---: |
+| <img src="docs/images/pick-a-student.png" alt="Pick a student, showing one name in large letters with buttons for answered and unable to answer" width="560"> | <img src="docs/images/teaching-side-panel.png" alt="The side panel, listing students by table" height="350"> |
+
+More: [Lesson](docs/user-guide/05-lesson.md).
+
+### Behaviour
+
+The **behaviour log** lists every entry, and you can filter it by student, behaviour and date or delete a mistake. The
+**Outside log** below it shows who left the room, when and for how long.
+More: [Behaviour log](docs/user-guide/06-behaviour-log.md).
+
+### Notes
+
+![The Notes page with its parts numbered 1 to 4](docs/images/readme-notes.png)
+
+1. Write a **Quick note**, a **Detailed note** in sections, or a **Form F** (the IEB teacher comment form, printed ready
+   to sign).
+2. **Find notes** by student, section, kind or words.
+3. **Timeline** shows the newest first. **By section** gathers one student's notes under each heading.
+4. A **detailed note**, with buttons to edit or delete it.
+
+More: [Notes](docs/user-guide/06-behaviour-log.md#notes).
+
+### Marks
+
+Create an assessment with a single mark, or with questions that each have a topic and a cognitive level. Then press
+**Enter marks**:
+
+![The marking grid with its parts numbered 1 to 7](docs/images/readme-marking.png)
+
+1. The **row you are typing in** is yellow. A finished row turns grey.
+2. Each **question** with its maximum and topic. **Enter** moves to the next box.
+3. **Total, %, level and rank** fill in as you type.
+4. A **comment** on that student's paper. A filled bubble means there is one.
+5. **Calculator** adds up part marks and puts the answer in the box.
+6. **Template** and **Import marks** let you, or a colleague, fill the marks in with a spreadsheet instead.
+7. The **averages** show how each question went.
+
+The **Markbook** puts the whole class's results on one page:
+
+![The markbook with its parts numbered 1 to 4](docs/images/readme-markbook.png)
+
+1. Each **assessment**, newest first, with its share of the final mark. Tap its name to see the results.
+2. Each student's **informal** and **examination** averages.
+3. Their final **mark, level and rank**. You choose the split between informal tasks and examinations for each grade.
+4. The **class** at a glance.
+
+More: [Marks](docs/user-guide/07-marks.md).
+
+### Dashboards and parent reports
+
+These two are switched off at first. Open them from **Tools**.
+
+![The class dashboard with its parts numbered 1 to 5](docs/images/readme-dashboard.png)
+
+1. Look at the whole **class** or one **student**.
+2. Choose the **period**.
+3. A short **summary** in words.
+4. The **main numbers**. Further down are graphs, students to watch, and pairs who behave worse together.
+5. **Print all reports** makes a parent report for every student. (It shows when **Parent reports** is switched on too.)
+
+![A parent report with its parts numbered 1 to 6](docs/images/readme-report.png)
+
+1. The **whole class** or one student.
+2. What to **include**.
+3. A **summary** written for parents, with no class rank.
+4. **Marks** against the class average.
+5. Your **comment**, saved for next time.
+6. **Print**, or save as a PDF. Each report is one A4 page.
+
+More: [Dashboards and parent reports](docs/user-guide/08-dashboards-and-reports.md).
+
+### Settings
+
+| Tab | What you set there |
 | --- | --- |
-| **Home** | Every class as a card in its own colour, with one-tap **Seating**, **Marks** and **Lesson**, plus your switched-on tools. |
-| **Attendance** | One-tap Present / Absent / Late / Excused register, with rates and history. |
-| **Seats** | Named seating plans. Seat students by hand, or **Randomise** with hidden keep-apart, keep-together and sit-at-the-front rules — once per lesson, then a PIN to reseat. Prints on one landscape A4 page headed with the class, room, plan and date, for cover teachers. |
-| **Lesson** | The seating plan is the interface: tap a seat to log behaviour, attendance, a trip **OUTSIDE** the classroom or a note, from a list, a grid of tiles or rings around the seat; behaviour and attendance taps can be undone from their message. Batch entry, a random student picker, a full-screen or side-panel teaching mode, **Start lesson** (marks the class present; Randomise starts it too) and **End lesson** to save the seat history. |
-| **Behaviour** | Filterable behaviour log and Outside log. |
-| **Notes** | Quick notes from lessons (tagged; Submit, Draft or Escape), detailed notes in sections (*Work ethic*, *Behaviour*, *Assessment*…), and the IEB's **Form F** teacher comment, printed ready to sign. One student's notes can be read by section. |
-| **Marks** | Tests as a single mark or per question (tagged by topic and cognitive level), keyboard-first mark entry with a calculator beside it, a read-only **View** and a class **Markbook** (each named in the top bar, with its Back), informal / examination **weighting**, and spreadsheet **templates** to fill in and import. SA levels or symbols. |
-| **Class** | Class details, colour and Markdown notes. |
-| **Settings** | **General** (privacy mode, display size, Light / Dark / Match Windows and green or St Benedict's navy-and-gold colours, time zone, the parent-report header, classes and students from a spreadsheet, the data folder and backups), **Behaviour** (your behaviour buttons, each with a three-character code and an icon), **Teaching mode** (including the student pop-up style), **Assessments** (topic bank by grade — grades can share one list — cognitive levels, weighting), **Tools** and **.xlsx Export**. For the class chosen in the top bar: **Students** (with Adam numbers), the **room-layout designer** and **seating rules**. |
+| **General** | Privacy, display size, light or dark, colours, time zone, the parent-report heading, your data folder and backups |
+| **Behaviour** | Your behaviour buttons, with their points, colours and icons |
+| **Teaching mode** | How the lesson pop-up and teaching mode look, and the reseat PIN |
+| **Assessments** | Topics for each grade, cognitive levels, levels or symbols, and the informal / examination split |
+| **Tools** | Which tools are switched on |
+| **Export** | Save registers, behaviour, marks and more as one Excel workbook |
+| **Students**, **Room layout**, **Seating rules** | For the class chosen at the top right |
 
-Made for a classroom touch panel: large buttons, a **privacy mode** that keeps marks and notes covered on the big
-screen, and seats and dialogs that also work from the keyboard and with a screen reader. When Windows is set
-to show fewer animations, the seat shuffle and the student picker calm down too. A **dark theme** (or Match Windows) and a
-**navy-and-gold** colour scheme (St Benedict's College's colours) are chosen on each computer; printing is always in
-the light colours.
+| Dark | Navy and gold |
+| :---: | :---: |
+| ![The Lesson page in the dark theme](docs/images/lesson-dark.png) | ![The Lesson page in navy and gold](docs/images/lesson-navy.png) |
 
-**Optional tools**, off until switched on in Settings → Tools (or opened from the **Tools** list on the navigation
-rail, which switches one on). An open tool keeps running, just as you left it, while you go back to the classroom or
-on to another tool: the **switcher** in the top bar brings back the classroom page you were on or any open tool, and
-**Ctrl+Tab** flicks between the last two, like switching apps. In the simulations, **Explanations** in the top bar
-shows or hides the notes under the settings.
+More: [Settings](docs/user-guide/10-settings.md).
 
-| Tool | |
+## Teaching tools
+
+All 36 tools are built in and work offline. They stay **off** until you want them, so the app stays simple.
+
+<img src="docs/images/readme-tools.png" alt="The Tools list with its parts numbered 1 to 5" width="760">
+
+1. **Search** by name or topic, such as *titration*. **Ctrl+K** opens this list from any screen.
+2. **Open** means the tool is running now.
+3. No label means it is **switched on**.
+4. **Off** tools can be opened too. Opening one switches it on.
+5. Switch tools on or off in **Settings**.
+
+### What each tool is for
+
+Each name links to its section in the guide.
+
+**Classroom**
+
+| Tool | What it does |
 | --- | --- |
-| **Class & student dashboards** | How the class and each student are doing: behaviour, answers, attendance, marks, topic strengths, seating insights. |
-| **Parent reports** | One-page A4 reports per student for parent evenings. |
-| **Test Timer** | Full-screen countdown with reading and writing phases; keeps running as a pop-up. |
-| **Clock** | Full-screen analog or flip clock, any time zone. |
-| **Stopwatch** | LED-style lab stopwatch with laps. |
-| **Graph Paper** | Grids and axes at an exact mm size, saved as a 300 dpi PNG. |
-| **Plot Data** | Readings in; graph, line of best fit, gradient and R² out. |
-| **Kinematic Graphs** | x–t, v–t and a–t graphs from one journey, so they always agree. |
-| **Free-Body Diagrams** | Forces on up to three objects, for a question or its memo. |
-| **Energy Profiles** | Exothermic or endothermic, with E<sub>a</sub>, ΔH and a catalysed path. |
-| **Question Variants** | One question, several versions with new numbers, and the memo. |
-| **Inclined Plane** | An inclined-plane question run: the block stays put or slides as Fnet = ma says, with its free-body diagrams to scale, a v–t graph and the memo; a hanging mass over a pulley, tilt until it slips, cut the string. |
-| **Collisions** | Two trolleys collide (stick, bounce, or a spring pushes them apart): momentum and Eₖ before and after, v–t, p–t and F–t graphs with the impulse shaded, and the memo; compare at double the contact time. |
-| **Trampoline** | A child bouncing on a trampoline lets go of a teddy, above the head or at the chest: free fall, the teddy's bounce, x–t, v–t and a–t graphs of both, and the memo; step it a millisecond at a time. |
-| **Energy on a Track** | A cart on a track you shape: conserved energy, and friction's work. |
-| **AC Generator** | An AC (slip rings) or DC (commutator) generator turned steadily or by hand on a crank, with Φ, ΔΦ/Δt and the emf drawn against time or the angle of rotation as it turns; compare at half speed. |
-| **DC Motor** | Forces on a coil, and the split ring that keeps it turning. |
-| **Faraday's Law** | A magnet pushed into and pulled out of a coil with a centre-zero galvanometer and Lenz's induced poles; a magnet dropped through 200-, 400- and 800-turn coils with the emf–time trace, three trials per coil and the peak emf against N; two coils on an iron ring with a switch or AC. |
-| **Circuits** | Exam-style circuits (IEC symbols) built on a grid and run: the meters read, the lamps glow with their power, the current moves, and with time slowed down or sped up the resistors warm from blue to red; ohmic or non-ohmic, with LEDs; saved as a 300 dpi PNG for a paper. |
-| **Photoelectric Effect** | Light on a metal in a photocell: photons in, photoelectrons out (or none below f₀), the Eₖ(max)–f graph and the memo with the data sheet's constants; hydrogen's energy levels and line spectrum, and the discharge tubes' fingerprints. |
-| **Fields** | Coulomb's law and Newton's law of gravitation: forces and fields added as vectors, and g on the planets. |
-| **Refraction and TIR** | Snell's law, the critical angle and TIR; the semicircular block practical; a fibre and a prism. |
-| **Wave Machine** | Waves on a rope: v = fλ, superposition of pulses, reflection, and standing waves. |
-| **Collision Theory** | Collision theory in a beaker: acid particles hit a metal, effective only with Eₖ ≥ Eₐ and the right orientation; temperature, concentration, surface area and a catalyst, with the Maxwell–Boltzmann curve and the gas formed against time. |
-| **Chemical Equilibrium** | Le Chatelier's principle, K<sub>c</sub>, and the concentration–time and rate–time graphs. |
-| **Periodic Table** | The periodic table, colour-coded and tap-for-details (shell and Aufbau diagrams, configurations, ionisation energies…), common substances with their structures, bond enthalpies and polarity, the polyatomic ions with Lewis diagrams, a quiz, the data sheet's tables and an equation balancer. |
-| **pH Curves** | A burette, a flask, the usual acids, bases and indicators, and the pH curve as the titrant runs in. |
-| **Galvanic Cells** | An animated galvanic cell: electrons, ions, the salt bridge and a voltmeter that follows the Nernst equation, with the memo under it. |
-| **Electrolytic Cells** | A DC supply drives the cell: what forms at each electrode and why (by E°, with the concentrated-chloride exception), the ions, bubbles, plating and sludge, and Faraday's law for the current and time. |
-| **Particle Model** | G08–G09: the three states, heating and cooling curves, diffusion and gas pressure, as particles. |
-| **Limiting Reactants** | G11: which reactant runs out first, as particles, moles or grams. |
-| **Gas Laws** | G11: Boyle's law, Charles' law and the pressure law, as a virtual practical. |
-| **Molecular Shape** | G11: VSEPR shapes, bond angles and polar molecules, as a model you can turn. |
-| **Noise Meter** | Shows the room's noise against a limit and warns the class when it's too loud. |
-| **Tilt Meter** | The phone on a ramp: the angle at which a block slips, and μ<sub>s</sub> = tan θ. |
-| **Motion Sensor** | The phone's acceleration against time: lifts, free fall and trolleys. |
-| **Magnetic Compass** | The phone's compass under a wire: a current swings the needle. |
-| **Pitch Meter** | Pitch in hertz; a swung buzzer's highest and lowest pitch give its speed. |
+| [Test Timer](docs/user-guide/09-teaching-tools.md#test-timer) | Big countdown with reading and writing time |
+| [Clock](docs/user-guide/09-teaching-tools.md#clock) | Full-screen classroom clock |
+| [Stopwatch](docs/user-guide/09-teaching-tools.md#stopwatch) | Lab stopwatch with laps |
+| [Noise Meter](docs/user-guide/09-teaching-tools.md#noise-meter) | Warns the class when it is too loud |
+
+**Assessment Tools** (for setting papers and memos)
+
+| Tool | What it does |
+| --- | --- |
+| [Graph Paper](docs/user-guide/09-teaching-tools.md#graph-paper) | Grids and axes at an exact size in mm |
+| [Plot Data](docs/user-guide/09-teaching-tools.md#plot-data) | Turns readings into a graph with its gradient |
+| [Kinematic Graphs](docs/user-guide/09-teaching-tools.md#kinematic-graphs) | x–t, v–t and a–t graphs that always agree |
+| [Free-Body Diagrams](docs/user-guide/09-teaching-tools.md#free-body-diagrams) | Forces on up to three objects, for a question or its memo |
+| [Energy Profiles](docs/user-guide/09-teaching-tools.md#energy-profiles) | Exothermic or endothermic, with E<sub>a</sub>, ΔH and a catalyst |
+| [Question Variants](docs/user-guide/09-teaching-tools.md#question-variants) | One question in several versions with new numbers, and the memo |
+
+**Physics**
+
+| Tool | What it does |
+| --- | --- |
+| [Inclined Plane](docs/user-guide/09-teaching-tools.md#inclined-plane) | Whether a block slides, with its free-body diagrams and memo |
+| [Collisions](docs/user-guide/09-teaching-tools.md#collisions) | Momentum, kinetic energy and impulse when two trolleys collide |
+| [Trampoline](docs/user-guide/09-teaching-tools.md#trampoline) | Free fall: a child lets go of a teddy in mid-bounce |
+| [Energy on a Track](docs/user-guide/09-teaching-tools.md#energy-on-a-track) | Conservation of energy, and the work done by friction |
+| [AC Generator](docs/user-guide/09-teaching-tools.md#ac-generator) | Flux and emf as the coil turns, AC or DC |
+| [DC Motor](docs/user-guide/09-teaching-tools.md#dc-motor) | Forces on the coil, and why it needs a split ring |
+| [Faraday's Law](docs/user-guide/09-teaching-tools.md#faradays-law) | Magnets and coils, and the emf they induce |
+| [Circuits](docs/user-guide/09-teaching-tools.md#circuits) | Build an exam-style circuit, run it and read the meters |
+| [Photoelectric Effect](docs/user-guide/09-teaching-tools.md#photoelectric-effect) | Photons in, photoelectrons out, and line spectra |
+| [Fields](docs/user-guide/09-teaching-tools.md#fields) | Coulomb's law and Newton's law of gravitation |
+| [Refraction and TIR](docs/user-guide/09-teaching-tools.md#refraction-and-tir) | Snell's law, the critical angle, a fibre and a prism |
+| [Wave Machine](docs/user-guide/09-teaching-tools.md#wave-machine) | v = fλ, superposition, reflection and standing waves |
+
+**Chemistry**
+
+| Tool | What it does |
+| --- | --- |
+| [Periodic Table](docs/user-guide/09-teaching-tools.md#periodic-table) | Element details, common substances, ions, a quiz and an equation balancer |
+| [Collision Theory](docs/user-guide/09-teaching-tools.md#collision-theory) | What makes a reaction faster, with the Maxwell–Boltzmann curve |
+| [Chemical Equilibrium](docs/user-guide/09-teaching-tools.md#chemical-equilibrium) | Le Chatelier's principle, K<sub>c</sub> and the graphs |
+| [pH Curves](docs/user-guide/09-teaching-tools.md#ph-curves) | A titration with its indicator and pH curve |
+| [Galvanic Cells](docs/user-guide/09-teaching-tools.md#galvanic-cells) | Electrons, ions, the salt bridge and the cell's emf |
+| [Electrolytic Cells](docs/user-guide/09-teaching-tools.md#electrolytic-cells) | What forms at each electrode, why, and how much |
+| [Particle Model](docs/user-guide/09-teaching-tools.md#particle-model) | G08–G09: states of matter, heating curves, diffusion and gas pressure |
+| [Limiting Reactants](docs/user-guide/09-teaching-tools.md#limiting-reactants) | G11: which reactant runs out first |
+| [Gas Laws](docs/user-guide/09-teaching-tools.md#gas-laws) | G11: Boyle's law, Charles' law and the pressure law as a practical |
+| [Molecular Shape](docs/user-guide/09-teaching-tools.md#molecular-shape) | G11: shapes, bond angles and polarity, on a model you can turn |
+
+**Phone Sensors**
+
+| Tool | What it does |
+| --- | --- |
+| [Tilt Meter](docs/user-guide/09-teaching-tools.md#tilt-meter) | The angle at which a block slips, for μ<sub>s</sub> = tan θ |
+| [Motion Sensor](docs/user-guide/09-teaching-tools.md#motion-sensor) | Acceleration against time, in a lift or on a trolley |
+| [Magnetic Compass](docs/user-guide/09-teaching-tools.md#magnetic-compass) | The magnetic field around a wire |
+| [Pitch Meter](docs/user-guide/09-teaching-tools.md#pitch-meter) | Pitch in hertz, and the Doppler effect with a swung buzzer |
+
+### A few of them
+
+| | | |
+| :---: | :---: | :---: |
+| ![The Collisions tool](docs/images/collisions.png)<br>Collisions | ![The Circuits tool](docs/images/circuit-builder.png)<br>Circuits | ![The AC Generator tool](docs/images/generator.png)<br>AC Generator |
+| ![The Periodic Table tool](docs/images/periodic-table.png)<br>Periodic Table | ![The pH Curves tool](docs/images/titration.png)<br>pH Curves | ![The Galvanic Cells tool](docs/images/galvanic-cell.png)<br>Galvanic Cells |
+| ![The Chemical Equilibrium tool](docs/images/chemical-equilibrium.png)<br>Chemical Equilibrium | ![The Particle Model tool](docs/images/particle-model.png)<br>Particle Model | ![The Photoelectric Effect tool](docs/images/photoelectric.png)<br>Photoelectric Effect |
+
+### Using a simulation
+
+![The Inclined Plane tool with its parts numbered 1 to 7](docs/images/readme-simulation.png)
+
+1. The **switcher**. Your classroom page and every open tool stay as you left them; tap to go back. **Ctrl+Tab** flicks
+   between the last two.
+2. **Run** starts it. **Space** runs and pauses.
+3. **Show to class** makes it fill the screen.
+4. **Examples** are ready-made set-ups.
+5. Change the **set-up** with the sliders, or type a number.
+6. The **picture**, with the readings and diagrams below it.
+7. **Explanations** shows or hides the short notes under the settings.
+
+## Show a tool to the class
+
+**Show to class** opens teacher mode in every Physics and Chemistry simulation:
+
+![Teacher mode in the DC Motor tool, with its parts numbered 1 to 7](docs/images/readme-teacher-mode.png)
+
+1. The **animation**, as big as the screen allows.
+2. One live **graph**. Choose which one above it.
+3. Big **readings**, for the back row.
+4. The simulation's own **buttons**. When it is paused you can step it with the bar above them.
+5. **Question mode** hides the answers, so the class can predict first.
+6. Keep the graph and controls in a **side panel**, or let them **float** over the animation.
+7. **Close**, or press **Esc**.
+
+More: [Teacher mode](docs/user-guide/09-teaching-tools.md#teacher-mode).
+
+## Phone sensors
+
+Four tools use a phone's sensors for practicals. Here is the Tilt Meter:
+
+![The Tilt Meter with its parts numbered 1 to 5](docs/images/readme-phone-sensor.png)
+
+1. Scan the **QR code** with a phone to open the same tool there.
+2. Or copy the **address** and send it.
+3. **How to do** the practical.
+4. The live **reading**. Laptops don't have this sensor, so do the practical on the phone.
+5. **Keep this trial** adds the reading to the table and works out the average.
+
+The phone needs the internet and the website's password the first time, and then asks to use its sensors: tap **Allow**.
+The readings stay on the phone. More: [Teaching tools](docs/user-guide/09-teaching-tools.md).
+
+## In a browser
+
+All 36 tools are also on the **[ClassKernel Science](https://kurthilder.github.io/ClassKernel-Science/)** website, for a
+computer without the app.
+
+- **Free to use (12):** Test Timer, Clock, Stopwatch, Graph Paper, Plot Data, Kinematic Graphs, Inclined Plane, Collisions,
+  AC Generator, Periodic Table, Collision Theory and pH Curves.
+- **With the access password (24):** all the others.
+
+The class pages (registers, seats, marks and so on) are only in the app.
 
 ## Your data
 
-One folder of plain files that open in Excel or Notepad — one sub-folder per class. Saves are atomic, a backup of
-the whole folder is taken on this computer at every launch (today's all kept, plus the last of each of the 14 days
-before; on this computer, so Drive isn't re-uploading it each time), and times are stored in UTC. Changes are saved on this computer at once and sent to the (synced) folder together, every
-2 minutes and at natural pauses (End lesson, Done, switching class, closing the app), so Google Drive isn't uploading
-after every tap. If Google Drive or OneDrive hasn't started when the app does, it waits, then carries on from its own
-copy on this computer and joins the changes back when the folder returns. See
-[Your data and backups](docs/user-guide/11-your-data.md) and the [data file reference](docs/data-files.md).
+![Settings, General, Data panel, with its parts numbered 1 to 3](docs/images/readme-data.png)
 
-## Development
+1. **Where your data is.** One folder of plain files, with a sub-folder for each class.
+2. **Keep a copy on this computer**, so you can carry on if Google Drive or OneDrive hasn't started. Switch it off on a
+   computer other people sign in to.
+3. **How often changes are sent** to your data folder. Every change is saved on this computer straight away.
+
+What keeps it safe:
+
+- **Backups.** The whole folder is backed up every time the app starts. All of today's backups are kept, plus the last one
+  from each of the 14 days before that you used the app. Go back to one with **Restore a backup**, further down the same
+  page.
+- **Two computers.** If you change things on both, the changes are joined row by row.
+- **No internet?** You can keep working. Your changes are sent when the folder is back.
+
+More: [Your data and backups](docs/user-guide/11-your-data.md) and the [data file reference](docs/data-files.md).
+
+## Privacy
+
+- **On the big screen:** marks, notes and behaviour history stay covered until you press **Show student details**. They are
+  covered again when you leave the page.
+- **On the internet:** the app sends nothing about you or your students. It only goes online to check for an update or
+  download one. It does that when you ask, or at each start if you switch that on.
+- **On your computer:** the files are plain text that anyone who can open the folder can read. Treat the folder like a paper
+  mark book, and follow your school's rules on where it is kept.
+
+## Keyboard shortcuts
+
+Press **F1** on any screen for the full list.
+
+| Keys | What they do |
+| --- | --- |
+| **Alt+1** to **Alt+9** | Go to a page, counting down the rail from Home (**Alt+9** is Settings) |
+| **Ctrl+O** | Choose a class |
+| **Ctrl+K** | Find and open a tool |
+| **Ctrl+Tab** | Back to the screen before, and again to return |
+| **Ctrl+Z** | Undo, while the **Undo** button is showing |
+| **P**, **A**, **L**, **E** | On Attendance: mark the next student |
+| **P**, **N**, **B**, **T** | On Lesson: pick a student, quick note, batch entry, teaching mode |
+| **Space** | Run or pause a simulation |
+| **Esc** | Close or go back |
+
+More: [Keyboard shortcuts](docs/user-guide/12-keyboard-shortcuts.md).
+
+## If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| *"Waiting for your data folder…"* | Google Drive or OneDrive is still starting. Wait, or press **Open this computer's copy now**. |
+| A red *"Couldn't save…"* banner | Close the file if it is open in Excel, then press **Try again** before you close the app. |
+| A page with only **Show student details** on it | That is the privacy cover. Press the button. |
+| **Reseat…** instead of **Randomise** | Seats were already assigned this lesson. Press **End lesson**, or **Reseat…** and enter your PIN. |
+| Lesson asks for a room layout or seating plan | Draw the room in **Settings → Room layout**, then seat the class on **Seats**. |
+| You can't find a tool | Press **Ctrl+K** and type its name or topic. |
+
+There are more in [Troubleshooting](docs/user-guide/11-your-data.md#troubleshooting).
+
+## For developers
+
+React, TypeScript, Vite and Zustand, on a small Rust ([Tauri 2](https://v2.tauri.app/)) backend. You need Node.js 22.
 
 ```bash
 npm install
-npm run dev            # UI in a browser with an in-memory demo class
-npm test               # unit tests
-npm run test:e2e       # browser tests (first time: npx playwright install chromium)
-npm run docs:screenshots  # retake the user guide's pictures
-npm run tauri dev      # desktop app (needs Rust)
-npm run tauri build    # Windows installer
-npm run build:tools    # the tools website, into dist-tools/
+npm run dev               # the app in a browser, with an invented demo class; nothing is saved
+npm test                  # unit tests
+npm run test:e2e          # browser tests (first time: npx playwright install chromium)
+npm run docs:screenshots  # retake the pictures in this README and the guide
+npm run build:tools       # the tools-only website, into dist-tools/
 ```
 
-React + TypeScript + Vite and Zustand on a minimal Rust (Tauri 2) backend. The screens live in `src/components/`,
-with Settings and Marks each in a folder of their own (one file per tab or screen). CI runs the tests and builds the
-installer on every push; tagging `v*` publishes a release. See [Development](docs/development.md), and
-[`src/plugins/README.md`](src/plugins/README.md) to add a tool.
+### Build the installer
+
+On Windows, also install [Rust](https://rustup.rs/) and
+[Tauri's Windows requirements](https://v2.tauri.app/start/prerequisites/). Then:
+
+```bash
+npm install
+npm run tauri build
+```
+
+The installer is saved in `src-tauri/target/release/bundle/nsis/`. Use `npm run tauri dev` to run the desktop app without
+building an installer.
+
+### Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| `src/components/` | The pages |
+| `src/plugins/` | The tools, one folder each ([how to add one](src/plugins/README.md)) |
+| `src/lib/` | Saving, joining changes, marks and seating |
+| `src-tauri/` | The Windows app |
+| `e2e/` | Browser tests |
+| `docs/` | The user guide and its pictures |
+
+GitHub Actions is set up to test every push and build the installer, and a tag such as `v1.2.0` publishes a release. A new
+copy of the repository needs Actions switched on first: see [Development](docs/development.md#ci-and-releases).
+
+**Never put student data in this repository.** The demo class and its students are invented.
+
+## About this copy
+
+This repository is a copy (fork) of [J4ckR4bbit/ClassKernel](https://github.com/J4ckR4bbit/ClassKernel), where ClassKernel
+began. It adds 18 tools, teacher mode and stronger protection against losing data.

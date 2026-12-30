@@ -59,6 +59,10 @@ jobs:
     name: Windows installer (NSIS)
     runs-on: windows-latest
     needs: test
+    # To attach the installer to a release. A new repository's jobs may only
+    # read unless they ask.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

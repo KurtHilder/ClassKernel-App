@@ -1,82 +1,14 @@
-import { Locator, Page, test as base } from "@playwright/test";
+import { Page, test as base } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { ALL_TOOLS, enableTools, expect, nav, openTool as openOneMore, reveal, settingsTab, test } from "../../e2e/fixtures";
+import { ALL_TOOLS, enableTools, expect, nav, reveal, settingsTab, test } from "../../e2e/fixtures";
 import { fakeTone, feel, headTo, swingTone, tiltTo } from "../../e2e/sensorFeeds";
 import { ReadSheet, readXlsx } from "../../src/lib/xlsxRead";
 import { buildXlsx } from "../../src/lib/xlsx";
+import { VIEW, modal, openTool, panel, prep, seats, shot, shotFrom, shotOf, toTop, toasts } from "./camera";
 
 // Every picture in the user guide. Each test opens a fresh demo class (as the
 // browser tests do), walks one chapter of the guide and saves full-screen
 // shots and close-ups of the buttons it describes into docs/images/.
-
-const OUT = fileURLToPath(new URL("../../docs/images/", import.meta.url));
-const VIEW = { width: 1280, height: 800 };
-
-/** Hide what only the browser demo shows, and keep stray toasts out of the pictures. */
-async function prep(page: Page) {
-  await page.addStyleTag({
-    content: ".demo-banner{display:none!important} html.no-toasts .toast{display:none!important}",
-  });
-  await toasts(page, false);
-}
-
-async function toasts(page: Page, on: boolean) {
-  await page.evaluate((show) => document.documentElement.classList.toggle("no-toasts", !show), on);
-}
-
-async function settle(page: Page, ms = 300) {
-  // Park the pointer in a corner, so no hover styles or chart tooltips show.
-  await page.mouse.move(0, 0);
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(ms);
-}
-
-/**
- * Open a tool on its own. The app keeps the tools opened before it running behind, hidden, where their controls would
- * still match this script's selectors: close them first, as a teacher would with the ✕ on each in the switcher.
- */
-async function openTool(page: Page, name: string) {
-  const close = page.locator(".switch-chip-close");
-  while ((await close.count()) > 0) await close.first().click();
-  await openOneMore(page, name);
-}
-
-/** Scroll the page (and any scrolling column on it) back to the top. */
-async function toTop(page: Page, selector = ".main-pane") {
-  await page.locator(selector).first().evaluate((e) => (e.scrollTop = 0));
-}
-
-/** The whole window. */
-async function shot(page: Page, name: string, ms?: number) {
-  await settle(page, ms);
-  await page.screenshot({ path: `${OUT}${name}.png` });
-}
-
-/** A close-up: the box around one or more elements, with a margin. */
-async function shotOf(page: Page, targets: Locator | Locator[], name: string, pad = 8, ms?: number) {
-  const list = Array.isArray(targets) ? targets : [targets];
-  await list[0].scrollIntoViewIfNeeded();
-  await settle(page, ms);
-  const boxes = [];
-  for (const l of list) {
-    const b = await l.boundingBox();
-    if (!b) throw new Error(`${name}: nothing to photograph`);
-    boxes.push(b);
-  }
-  const vp = page.viewportSize() ?? VIEW;
-  const x = Math.max(0, Math.min(...boxes.map((b) => b.x)) - pad);
-  const y = Math.max(0, Math.min(...boxes.map((b) => b.y)) - pad);
-  const right = Math.min(vp.width, Math.max(...boxes.map((b) => b.x + b.width)) + pad);
-  const bottom = Math.min(vp.height, Math.max(...boxes.map((b) => b.y + b.height)) + pad);
-  await page.screenshot({ path: `${OUT}${name}.png`, clip: { x, y, width: right - x, height: bottom - y } });
-}
-
-/** Scroll a heading to the top of the page, then photograph the window. */
-async function shotFrom(page: Page, heading: Locator, name: string, ms?: number) {
-  await heading.evaluate((e) => e.scrollIntoView({ block: "start" }));
-  await shot(page, name, ms);
-}
 
 /** Press the open page's Template button and read the workbook it downloads. */
 async function downloadTemplate(page: Page): Promise<ReadSheet[]> {
@@ -86,10 +18,6 @@ async function downloadTemplate(page: Page): Promise<ReadSheet[]> {
 
 /** The (edited) sheets as an .xlsx, as a teacher saving in Excel would. */
 const rebuild = (sheets: ReadSheet[]) => buildXlsx(sheets.map((s) => ({ name: s.name, columns: s.rows[0], rows: s.rows.slice(1) })));
-
-const panel = (page: Page, title: string) => page.locator("main .panel", { has: page.locator("h3", { hasText: title }) }).first();
-const seats = (page: Page) => page.locator(".seat-square.occupied");
-const modal = (page: Page) => page.locator(".modal");
 
 test.describe.configure({ mode: "parallel" });
 
@@ -294,7 +222,7 @@ test("lesson", async ({ page }) => {
   await page.getByTitle("Colour the tables").click();
   await shotOf(page, page.locator(".strip"), "teaching-side-panel-colours", 0);
   await page.locator(".strip-colour-hint button", { hasText: "Done" }).click();
-  await page.getByTitle("Exit teaching mode (Esc)").click();
+  await page.getByTitle("Exit teaching mode (Esc or T)").click();
 
   await page.getByRole("button", { name: "Start lesson" }).click();
   await page.getByRole("button", { name: "End lesson" }).click();
