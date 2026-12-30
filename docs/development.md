@@ -49,7 +49,7 @@ another computer would (`src/lib/demoMissingFolder.ts`, used by `e2e/offline.e2e
 | This computer's copy | `src/lib/offline.ts`, `src/lib/batchSync.ts`, `src/lib/merge.ts`, `src/lib/totals.ts`, `src/lib/clashes.ts` | `offline.ts`: the copy itself, its starting point and the marker, and the decision at boot. `batchSync.ts` sends this computer's changes to the data folder, in batches while it's there and all at once when it's back, with a 3-way, row-by-row join (`merge.ts`; `FILE_RULES` in `repo.ts` says how each file joins). `totals.ts` then puts right the totals of tests marked per question and what those tests are out of, and `clashes.ts` says in words what both computers changed. |
 | Tools | `src/plugins/` | Optional tools, compiled in and lazily loaded, switched on in Settings → Tools. See [`src/plugins/README.md`](../src/plugins/README.md) to add one. |
 | Desktop shell | `src-tauri/` | Minimal Rust (Tauri 2): `read_text`, `read_text_opt`, `write_atomic`, `write_binary`, `path_exists`, `mkdirs`, `list_dir`, `rename_path`, `snapshot_backup` (which also refreshes this computer's copy), and `copy_folder` / `remove_local` (only inside the app's own local folder), all on the blocking pool; the file operations are in `fsops.rs` with tests (`rustc --edition 2021 --test src-tauri/src/fsops.rs`, likewise `backup_policy.rs` and `links.rs`; CI runs all three). Plus the dialog plugin for folder and save-as pickers, and the single-instance plugin so a second launch focuses the open window. The window opens hidden (`tauri.conf.json`) and the page shows it once its first screen is drawn and the window is painted in the theme's colours (`store/theme.ts`), so a dark theme never flashes white; `lib.rs` shows it anyway after 4 s if the page never gets that far. A strict CSP (`default-src 'self'`); the page makes no network requests. A link that leads out of the app (in a class's notes) is opened in the computer's browser instead of in the window (`links.rs`, with the `open` crate). The updater plugin (Rust side) fetches the release list and installer from GitHub, only when asked (`lib/updates.ts`, Settings → General → Updates). |
-| Tools website | `src/tools/`, `.github/workflows/tools-site.yml` | `vite build --mode tools` renders `ToolsApp` instead of `App` (`main.tsx`): the tools whose manifest isn't marked `needsClassData` or `fullToolbox` (`webTools()`; the 17 `fullToolbox` tools are on ClassKernel Science behind its password, and this site has none), each at its own `#/<id>` address, on the app's store started as in demo mode, always in the navy-and-gold palette. The front page (`ToolsHome.tsx`) lists them under the manifest's `group` (`TOOL_GROUPS` in `registry.ts`: Classroom, Assessment Tools, Physics, Chemistry, Phone Sensors; an empty group isn't shown), with a search by topic (`find.ts`); its own styles are in `tools-site.css`, all under `.tools-site`. Published to GitHub Pages from `main`, by this workflow alone (a second Pages workflow would publish the unbuilt files over it: a blank page). |
+| Tools website | `src/tools/`, `.github/workflows/tools-site.yml` | `vite build --mode tools` renders `ToolsApp` instead of `App` (`main.tsx`): the tools whose manifest isn't marked `needsClassData` or `fullToolbox` (`webTools()`; the 17 `fullToolbox` tools are on ClassKernel Science behind its password, and this site has none), each at its own `#/<id>` address, on the app's store started as in demo mode, always in the navy-and-gold palette. The front page (`ToolsHome.tsx`) lists them under the manifest's `group` (`TOOL_GROUPS` in `registry.ts`: Classroom, Assessment Tools, Physics, Chemistry, Phone Sensors; an empty group isn't shown), with a search by topic (`find.ts`); its own styles are in `tools-site.css`, all under `.tools-site`. Published to GitHub Pages only when that workflow is started by hand (this fork doesn't use it), and by this workflow alone (a second Pages workflow would publish the unbuilt files over it: a blank page). |
 
 Design points worth keeping:
 
@@ -134,6 +134,11 @@ only accept an installer signed with this project's update key:
   `npx tauri signer generate`, put the new public key in `tauri.conf.json` and the new private key in the secret.
 - Without the secret, CI still builds an installer (with a warning); it just can't be offered as an update.
 
+This fork looks for updates at its own releases, but has no key of its own yet: the public key in `tauri.conf.json` is
+still the original project's. So its releases have no `latest.json`, and **Check for updates** says *"No update has been
+published yet"*. Once the fork has its own key (generated as above), copies installed before then need the next
+installer run by hand once, as they only accept the old key.
+
 Builds from a branch are numbered `<major>.<minor>.<run number>` from the version in `tauri.conf.json`, so give a
 release a higher major or minor than that file has, or copies installed from a branch build won't see it as newer.
 
@@ -185,11 +190,10 @@ A new fork has none of this running, so it has no installer to download. To star
    installer, under **Artifacts** on the run's page.
 2. To publish a release, push a tag: `git tag v1.2.0`, then `git push origin v1.2.0`. The installer appears on the
    Releases page.
-3. For **Check for updates** to find the fork's own releases, point `plugins.updater.endpoints` in
-   `src-tauri/tauri.conf.json` at the fork, with an update key of its own (see
-   [Releases and updates](#releases-and-updates)). Copies already installed have the old address, so they need the new
-   installer run by hand once.
+3. For **Check for updates** to work, give the fork an update key of its own (see
+   [Releases and updates](#releases-and-updates)).
 
-`.github/workflows/tools-site.yml` publishes the tools website from `main`, but only once Pages is switched on
-(**Settings → Pages → Source: GitHub Actions**). Until then its run fails, which doesn't affect the app. Think first
-before you switch it on: the site has no password, so the tools on it are open to everyone.
+`.github/workflows/tools-site.yml` can publish the tools website, but this fork doesn't use it: the tools are on
+ClassKernel Science instead. It runs only when someone starts it by hand, and needs Pages switched on first
+(**Settings → Pages → Source: GitHub Actions**). The site it makes has no password, so the tools on it are open to
+everyone.

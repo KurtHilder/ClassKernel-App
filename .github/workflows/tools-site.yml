@@ -1,16 +1,18 @@
 name: Tools website
 
-# Publishes the teaching tools as a website (GitHub Pages) from main, so they
-# can be opened in a browser without installing ClassKernel. It needs Pages
-# switched on once: repository Settings → Pages → Source: GitHub Actions.
+# Publishes the teaching tools as a website (GitHub Pages), so they can be
+# opened in a browser without installing ClassKernel. It needs Pages switched
+# on once: repository Settings → Pages → Source: GitHub Actions.
+#
+# Not in use: the tools are on the ClassKernel Science website instead, some of
+# them behind its password, and this one has none. So it runs only when someone
+# starts it by hand, never after a merge.
 #
 # It must be the only workflow that publishes to Pages: another one (such as
 # GitHub's sample Jekyll workflow) publishes the repository's unbuilt files
 # over it, and the site opens on a blank page.
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -46,8 +46,8 @@ Windows may show a blue **Windows protected your PC** box, because the installer
 > Two things to know about this copy of ClassKernel:
 >
 > - Don't take the installer from the [original project](#about-this-copy). It is older and has far fewer tools.
-> - **Settings → General → Updates** still looks for updates at the original project, so it won't find this copy's new
->   versions. To update, run a newer installer from here over the old one. Your data stays where it is.
+> - To update, download the newest installer from here and run it over the old one. Your data stays where it is.
+>   **Settings → General → Updates** can't do this for you yet: it says *"No update has been published yet"*.
 
 ## Your first lesson
 
