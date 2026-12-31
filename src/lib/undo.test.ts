@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AttendanceEntry, AttendanceStatus, SeatAssignment } from "./types";
-import { isUndo, putBack, putBackSeats, takeBackMarks } from "./undo";
+import { isUndo, putBack, putBackSeats, takeBackMarks, takeBackSeats } from "./undo";
 
 const DAY = "2026-10-05";
 const mark = (studentId: string, status: AttendanceStatus, note = "", date = DAY): AttendanceEntry => ({ date, studentId, status, note });
@@ -98,5 +98,21 @@ describe("putBackSeats", () => {
   it("counts a seat with nobody in it as empty", () => {
     const now = [seat("Default", "d1", 0, "")];
     expect(putBackSeats(now, [amy[0]])).toContainEqual(amy[0]);
+  });
+});
+
+describe("takeBackSeats", () => {
+  const seat = (studentId: string, deskId: string, planName = "Default"): SeatAssignment => ({ planName, deskId, seatIndex: 0, studentId });
+  const before = [seat("a", "d1"), seat("b", "d2"), seat("a", "d2", "Exam")];
+  const made = [seat("a", "t1"), seat("b", "t2"), seat("a", "t2", "Exam")];
+
+  it("puts everyone back where they were before the class changed rooms, in every plan", () => {
+    expect(takeBackSeats(made, made, before)).toEqual(before);
+    expect(takeBackSeats(made.map((s) => ({ ...s })), made, before)).toEqual(before);
+  });
+
+  it("leaves a student who has been given another seat since, and one seated since", () => {
+    const now = [seat("a", "t5"), made[1], made[2], seat("c", "t1")];
+    expect(takeBackSeats(now, made, before)).toEqual([now[0], now[3], before[1], before[2]]);
   });
 });

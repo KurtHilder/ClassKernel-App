@@ -1,5 +1,6 @@
+import { ROOM_H, ROOM_W, seenBox } from "../../lib/room";
 import { ArrangementKind } from "../../lib/roomArrangements";
-import { DeskShape } from "../../lib/types";
+import { Desk, DeskShape } from "../../lib/types";
 
 // Small pictures for the room page's buttons, in the colours of the room itself.
 
@@ -66,6 +67,19 @@ export function ArrangementPicture({ kind }: { kind: ArrangementKind }) {
   return (
     <svg className="way-picture" viewBox="0 0 104 52" aria-hidden focusable="false">
       {WAYS[kind]}
+    </svg>
+  );
+}
+
+/** A room that's been drawn, small: enough to know it by. */
+export function RoomPicture({ desks }: { desks: Desk[] }) {
+  return (
+    <svg className="room-picture" viewBox={`-8 -8 ${ROOM_W + 16} ${ROOM_H + 16}`} aria-hidden focusable="false">
+      <rect className="room-walls" width={ROOM_W} height={ROOM_H} rx={30} />
+      {desks.map((d) => {
+        const { x, y, w, h } = seenBox(d);
+        return <rect key={d.id} className="pic-desk" x={x} y={y} width={w} height={h} rx={8} />;
+      })}
     </svg>
   );
 }

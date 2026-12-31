@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { Floor, carrySeats, classesWith, isSameRoom, losingSeats, nameForRoom, safeRoomName } from "./sharedRooms";
-import { DEFAULT_DESK_SIZES, Desk, DeskShape, SeatAssignment } from "./types";
+import { Floor, carrySeats, classesWith, inOrder, isSameRoom, losingSeats, nameForRoom, safeRoomName, whoHas } from "./sharedRooms";
+import { ClassInfo, DEFAULT_DESK_SIZES, Desk, DeskShape, SeatAssignment } from "./types";
 
 const desk = (id: string, x: number, y: number, more: Partial<Desk> & { shape?: DeskShape } = {}): Desk => ({
   id, label: "", shape: "double", x, y, ...DEFAULT_DESK_SIZES[more.shape ?? "double"], rotation: 0, color: "", textColor: "", stripColor: "", number: 0, ...more,
@@ -36,6 +36,14 @@ describe("a shared room's name", () => {
     const classes = [{ name: "7B", layout: "Lab 2" }, { name: "9A", layout: "lab 2" }, { name: "10C", layout: "Lab 5" }, { name: "11B", layout: "" }, { name: "12A" }];
     expect(classesWith("Lab 2", classes).map((c) => c.name)).toEqual(["7B", "9A"]);
     expect(classesWith("", classes)).toEqual([]);
+  });
+
+  it("names them as a teacher lists them, without an archived class unless that one is open", () => {
+    const info = (name: string, archived = false): ClassInfo => ({ name, layout: "Lab 2", archived }) as ClassInfo;
+    const classes = [info("10C"), info("9A 2025", true), info("8D"), info("10A")];
+    expect(["10C", "9A", "8D", "10A"].sort(inOrder)).toEqual(["8D", "9A", "10A", "10C"]);
+    expect(whoHas("Lab 2", classes, "8D")).toEqual(["8D", "10A", "10C"]);
+    expect(whoHas("Lab 2", classes, "9A 2025")).toEqual(["8D", "9A 2025", "10A", "10C"]);
   });
 });
 

@@ -1936,8 +1936,8 @@ function tellRoom(): void {
   tell({
     id: "room",
     title: `The room ${lostRoom} can't be opened just now`,
-    items: [`${currentClass} shares it with other classes. Until it's back, ${currentClass} has a drawing of its own, and nothing is changed in ${lostRoom}.`],
-    advice: "It may still be on its way from another computer. If it was deleted or renamed there, choose another room under Room options, where you arrange the room.",
+    items: [`Until it's back, ${currentClass} has a drawing of its own. ${lostRoom} itself isn't changed.`],
+    advice: "It may still be on its way from another computer. If it's gone for good, choose another room under Room options, where you arrange the room.",
     action: { label: "Look again", run: () => void lookForRoom() },
   });
 }

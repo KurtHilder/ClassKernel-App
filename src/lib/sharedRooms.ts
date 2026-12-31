@@ -12,9 +12,16 @@ export const safeRoomName = (typed: string): string => safeClassName(typed).repl
 /** Whether two names are one room: folder names on Windows ignore case. */
 export const isSameRoom = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** Classes and rooms as a teacher lists them: 8A, 9B, 10C. */
+export const inOrder = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true });
+
 /** The classes that have this shared room. */
-export const classesWith = <T extends Pick<ClassInfo, "layout">>(room: string, classes: T[]): T[] =>
-  classes.filter((c) => !!c.layout && isSameRoom(c.layout, room));
+export const classesWith = <T extends Pick<ClassInfo, "name" | "layout">>(room: string, classes: T[]): T[] =>
+  classes.filter((c) => !!c.layout && isSameRoom(c.layout, room)).sort((a, b) => inOrder(a.name, b.name));
+
+/** Who has this shared room, to name them: the open class, and the others that aren't archived. */
+export const whoHas = (room: string, classes: ClassInfo[], open: string | null): string[] =>
+  classesWith(room, classes).flatMap((c) => (!c.archived || c.name === open ? [c.name] : []));
 
 /** What to call the room that a class has had to itself, once others share it: what the class calls it, if no other room has that name. */
 export function nameForRoom({ name, room }: Pick<ClassInfo, "name" | "room">, taken: string[]): string {

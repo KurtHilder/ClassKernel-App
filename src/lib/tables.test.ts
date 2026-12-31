@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deskDisplayLabels, groupSeatsByTable, nextDeskNumber, withDeskNumbers } from "./tables";
+import { deskDisplayLabels, deskRows, groupSeatsByTable, nextDeskNumber, withDeskNumbers } from "./tables";
 import { Desk, SeatAssignment } from "./types";
 
 const mkDesk = (id: string, x: number, y: number, label = "", shape: Desk["shape"] = "double", number = 0): Desk => ({
@@ -60,6 +60,22 @@ describe("desk numbers", () => {
     // Desk 9 was taken out after a lesson; "Row 2·12" isn't a number.
     expect(nextDeskNumber(desks, ["Desk 9", "Lab bench", "Row 2·12", "desk 6"])).toBe(10);
     expect(nextDeskNumber([mkDesk("x", 0, 0, "Desk 20", "double", 2)])).toBe(21);
+  });
+});
+
+describe("deskRows", () => {
+  const ids = (rows: Desk[][]) => rows.map((row) => row.map((d) => d.id).join(" "));
+  // Two rows of three, one desk a little out of line, and a teacher's table.
+  const desks = [mkDesk("f", 440, 200), mkDesk("b", 220, 90), mkDesk("t", 340, 0, "", "teacher"), mkDesk("a", 0, 60), mkDesk("c", 440, 60), mkDesk("d", 0, 200), mkDesk("e", 220, 200)];
+
+  it("gives the front row first, each from left to right, without what nobody sits at", () => {
+    expect(ids(deskRows(desks, "top"))).toEqual(["a b c", "d e f"]);
+    expect(ids(deskRows(desks, "bottom"))).toEqual(["d e f", "a b c"]);
+  });
+
+  it("follows the whiteboard to the side of the room", () => {
+    expect(ids(deskRows(desks, "left"))).toEqual(["a d", "b e", "c f"]);
+    expect(deskRows([], "top")).toEqual([]);
   });
 });
 

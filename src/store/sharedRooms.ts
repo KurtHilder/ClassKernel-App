@@ -5,12 +5,21 @@
 import { folderFinds } from "../lib/fs";
 import { joinAnd } from "../lib/format";
 import * as repo from "../lib/repo";
-import { Floor, carrySeats, classesWith, isSameRoom, losingSeats, nameForRoom, safeRoomName } from "../lib/sharedRooms";
+import { seatCount } from "../lib/roomArrangements";
+import { Floor, carrySeats, classesWith, inOrder, isSameRoom, losingSeats, nameForRoom, safeRoomName, whoHas } from "../lib/sharedRooms";
 import { ClassInfo, SeatAssignment, Student } from "../lib/types";
 import { takeBackSeats } from "../lib/undo";
 import { guarded, inDataFolder, readAgain, useApp } from "./appStore";
 
 const app = () => useApp.getState();
+
+/** One after the other: a second tap, or an Undo, starts from what the first has done. */
+let last: Promise<unknown> = Promise.resolve();
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const mine = last.then(work, work);
+  last = mine;
+  return mine;
+}
 
 /** A class with the room it has now, its own or a shared one, and who sits where in it. */
 export interface ClassRoom {
@@ -49,7 +58,44 @@ export async function loadRooms(): Promise<Rooms> {
     Promise.all(infos.map((info) => orNull(info.name, readClass(info)))),
     Promise.all(names.map((name) => orNull(name, repo.loadSharedRoom(dataDir, name).then((room) => room && { name, room })))),
   ]);
-  return { classes: classes.filter((c) => c !== null), shared: shared.filter((r) => r !== null) };
+  const drawn = classes.filter((c) => c !== null).sort((a, b) => inOrder(a.info.name, b.info.name));
+  return { classes: drawn, shared: shared.filter((r) => r !== null) };
+}
+
+/** A room that a class can have in place of its own. */
+export interface RoomChoice {
+  /** The shared room, or the class that has had it to itself. */
+  of: repo.RoomOf;
+  name: string;
+  /** The classes that have it. */
+  classes: ClassInfo[];
+  room: repo.RoomDrawing;
+  seats: number;
+  /** How many of the class's students have a seat now, and wouldn't in it. */
+  losing: number;
+}
+
+/** Every room that a class can have, the likely ones first: called what the class's own room is, then those that classes of this year have. */
+export function roomChoices({ classes, shared }: Rooms, here: ClassRoom): RoomChoice[] {
+  const { name, layout, room } = here.info;
+  const taken = shared.map((r) => r.name);
+  const choice = (of: repo.RoomOf, called: string, users: ClassInfo[], drawing: repo.RoomDrawing): RoomChoice => ({
+    of,
+    name: called,
+    classes: users,
+    room: drawing,
+    seats: seatCount(drawing.desks),
+    losing: moveTo(here, called, drawing).losing,
+  });
+  const all = [
+    ...shared.filter((r) => !isSameRoom(r.name, layout ?? "")).map((r) => choice({ shared: r.name }, r.name, classesWith(r.name, classes.map((c) => c.info)), r.room)),
+    ...classes
+      .filter((c) => c.info.name !== name && !c.info.layout && c.room.desks.length > 0)
+      .map((c) => choice(c.info.name, nameForRoom(c.info, taken), [c.info], c.room)),
+  ];
+  const isLikely = (c: RoomChoice) => !!room.trim() && [c.name, ...c.classes.map((x) => x.room)].some((x) => isSameRoom(x, room));
+  const rank = (c: RoomChoice) => (isLikely(c) ? 0 : 2) + (c.classes.some((x) => !x.archived) ? 0 : 1);
+  return all.sort((a, b) => rank(a) - rank(b) || inOrder(a.name, b.name) || inOrder(a.classes[0]?.name ?? "", b.classes[0]?.name ?? ""));
 }
 
 const floor = ({ desks, config }: repo.RoomDrawing): Floor => ({ desks, front: config.frontEdge });
@@ -105,7 +151,8 @@ async function carryOut(dataDir: string, label: string, moves: Move[], made: { n
  * that has yet another room since stays there, and so does a student in a seat
  * given since. `made`: the room made for this goes again.
  */
-async function takeBack(label: string, moves: Move[], made: string | null): Promise<void> {
+const takeBack = (label: string, moves: Move[], made: string | null) => inTurn(() => takeBackNow(label, moves, made));
+async function takeBackNow(label: string, moves: Move[], made: string | null): Promise<void> {
   const { dataDir } = app();
   if (!dataDir) return;
   const back = await Promise.all(
@@ -131,12 +178,6 @@ function withoutSeats(moves: Move[]): string {
   return all ? `. ${all} ${all === 1 ? "student has" : "students have"} no seat in it: ${joinAnd(some.map((m) => `${m.losing} of ${m.info.name}`))}` : "";
 }
 
-/** The classes in a room, to name them: without those that are archived. */
-const namesIn = (room: string, always: string): string[] =>
-  classesWith(room, app().classes)
-    .filter((c) => !c.archived || c.name === always)
-    .map((c) => c.name);
-
 function isTaken(name: string, rooms: string[]): boolean {
   const taken = rooms.find((r) => isSameRoom(r, name));
   if (taken) app().showToast(`There is already a room called ${taken}`);
@@ -148,7 +189,8 @@ function isTaken(name: string, rooms: string[]): boolean {
  * name. A class that no longer does gets a copy of it. Resolves false if
  * nothing was changed; a message says why.
  */
-export async function shareRoom(typed: string, chosen: string[]): Promise<boolean> {
+export const shareRoom = (typed: string, chosen: string[]) => inTurn(() => share(typed, chosen));
+async function share(typed: string, chosen: string[]): Promise<boolean> {
   const { dataDir, currentClass, sharedRoom, showToast } = app();
   const name = safeRoomName(typed);
   if (!dataDir || !currentClass || !name) return false;
@@ -174,7 +216,7 @@ export async function shareRoom(typed: string, chosen: string[]): Promise<boolea
   const label = `the room ${name}`;
   const made = sharedRoom ? null : { name, room: here.room };
   await carryOut(dataDir, label, moves, made);
-  const all = namesIn(name, currentClass);
+  const all = whoHas(name, app().classes, currentClass);
   showToast((all.length > 1 ? `${name} is one room for ${joinAnd(all)} now` : `Only ${currentClass} has the room ${name} now`) + withoutSeats(moves), {
     label: "Undo",
     run: () => void takeBack(label, moves, made?.name ?? null),
@@ -187,23 +229,27 @@ export async function shareRoom(typed: string, chosen: string[]): Promise<boolea
  * class's own, which the two then share. Resolves false if it can't be read
  * just now; a message says so.
  */
-export async function chooseRoom(of: repo.RoomOf): Promise<boolean> {
+export const chooseRoom = (of: repo.RoomOf) => inTurn(() => choose(of));
+async function choose(of: repo.RoomOf): Promise<boolean> {
   const { dataDir, currentClass, showToast } = app();
   if (!dataDir || !currentClass) return false;
   const { classes, shared } = await loadRooms();
   const here = classes.find((c) => c.info.name === currentClass);
-  const owner = typeof of === "string" ? classes.find((c) => c.info.name === of && !c.info.layout) : undefined;
-  const room = typeof of === "string" ? owner?.room : shared.find((r) => isSameRoom(r.name, of.shared))?.room;
+  const theirs = typeof of === "string" ? classes.find((c) => c.info.name === of) : undefined;
+  // (A class that shares its room by now has that one.)
+  const known = typeof of === "string" ? theirs?.info.layout : of.shared;
+  const owner = known ? undefined : theirs;
+  const room = known ? shared.find((r) => isSameRoom(r.name, known))?.room : owner?.room;
   if (!here || !room) {
     showToast(`Couldn't read ${typeof of === "string" ? `the room of ${of}` : `the room ${of.shared}`}. This class's room is as it was`);
     return false;
   }
-  const name = typeof of === "string" ? nameForRoom(owner!.info, await repo.listSharedRooms(dataDir)) : of.shared;
+  const name = known || nameForRoom(owner!.info, await repo.listSharedRooms(dataDir));
   if (isSameRoom(here.info.layout ?? "", name)) return true;
   const moves = [moveTo(here, name, room), ...(owner ? [moveWith(owner, name)] : [])];
   const label = `the room ${name}`;
   await carryOut(dataDir, label, moves, owner ? { name, room } : null);
-  const others = namesIn(name, currentClass).filter((c) => c !== currentClass);
+  const others = whoHas(name, app().classes, currentClass).filter((c) => c !== currentClass);
   showToast(`${currentClass} ${others.length ? `shares ${name} with ${joinAnd(others)} now` : `has the room ${name} now`}${withoutSeats(moves)}`, {
     label: "Undo",
     run: () => void takeBack(label, moves, owner ? name : null),
@@ -212,7 +258,8 @@ export async function chooseRoom(of: repo.RoomOf): Promise<boolean> {
 }
 
 /** Give the open class the room it shares for itself: a copy, or its own drawing if the shared one can't be read. */
-export async function ownRoom(): Promise<boolean> {
+export const ownRoom = () => inTurn(own);
+async function own(): Promise<boolean> {
   const { dataDir, currentClass, lostRoom, showToast } = app();
   if (!dataDir || !currentClass) return false;
   const here = (await loadRooms()).classes.find((c) => c.info.name === currentClass);

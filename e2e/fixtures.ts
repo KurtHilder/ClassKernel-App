@@ -46,6 +46,29 @@ export async function settingsTab(page: Page, label: string) {
   await page.locator(".md-tabs .md-tab", { hasText: label }).click();
 }
 
+/** Change to another class, on the page that's open. */
+export async function openClass(page: Page, name: string) {
+  await page.locator(".top-bar .class-picker-btn").click();
+  await page.locator(".top-bar .menu .menu-item", { hasText: name }).click();
+  await expect(page.locator(".top-bar .class-picker-name")).toHaveText(name);
+}
+
+/** Make another class, which is then open, with a list of students. */
+export async function addClass(page: Page, name: string, students: string[]) {
+  await page.locator(".top-bar .class-picker-btn").click();
+  await page.locator(".top-bar .menu .menu-item", { hasText: "New class" }).click();
+  await page.locator(".modal input").first().fill(name);
+  await page.locator(".modal button.primary").click();
+  await expect(page.locator(".top-bar .class-picker-name")).toHaveText(name);
+
+  await settingsTab(page, "Students");
+  await reveal(page);
+  await page.getByRole("button", { name: /Import list/ }).click();
+  await page.locator(".modal textarea").fill(students.join("\n"));
+  await page.locator(".modal button.primary").click();
+  await expect(page.locator("table.data tbody tr")).toHaveCount(students.length);
+}
+
 /** While a test is being marked per question: take out every question but the first. Its one-mark list opens. */
 export async function cutToOneQuestion(page: Page) {
   await page.getByRole("button", { name: "Edit questions" }).click();

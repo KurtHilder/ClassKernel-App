@@ -1,15 +1,17 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { joinAnd, joinFew } from "../../lib/format";
 import { newId } from "../../lib/id";
 import { displayStudentName, seatSurname } from "../../lib/privacy";
 import { ViewBox, seenBox } from "../../lib/room";
 import { Arrangement, Placed, arranged, fitted, rowsBeside, seatCount, suggested, suggestedRows, teacherSpot } from "../../lib/roomArrangements";
 import { BOARD, FIRST_ROW, copyShift, dragged, freeSpot, isFixture, linedUp, nudged, resized, shifted, turned, wallOf, wallSpot } from "../../lib/roomGeometry";
-import { seatedInPlan, wouldLoseSeats } from "../../lib/seating";
+import { seatedInPlan, seatsInRoom, wouldLoseSeats } from "../../lib/seating";
+import { classesWith } from "../../lib/sharedRooms";
 import { isTyping, overlayUp } from "../../lib/shortcuts";
 import { itemName } from "../../lib/tables";
 import { DEFAULT_DESK_SIZES, Desk, DeskShape, SEAT_COUNTS, Student } from "../../lib/types";
 import { useApp, useAppPick } from "../../store/appStore";
-import { changeRoom, redoRoom, undoRoom, useRoomUndo } from "../../store/roomEdit";
+import { changeRoom, readOtherLessons, redoRoom, undoRoom, useRoomUndo } from "../../store/roomEdit";
 import Icon from "../Icon";
 import AddColumn from "./AddColumn";
 import { RowsPanel, StartPanel } from "./Arrange";
@@ -18,6 +20,7 @@ import { leaveRoomPage } from "./origin";
 import PartFrame, { PartOutline, partRound } from "./PartFrame";
 import RoomFloor, { Draft, FloorHandle } from "./RoomFloor";
 import RoomOptions from "./RoomOptions";
+import { ClassesDialog, DrawnRooms, RoomClasses, RoomsDialog, useRoomChoices, useRooms } from "./Rooms";
 import SeatCount from "./SeatCount";
 
 const NONE: ReadonlySet<string> = new Set();
@@ -31,25 +34,21 @@ function turnOf(shape: DeskShape, desks: Desk[], isSideways: boolean): number {
   return last ? last.rotation : isSideways ? 90 : 0;
 }
 
-/** "Will", "Will and Xena", "Will, Xena and 4 others". */
-function names(all: string[]): string {
-  if (all.length <= 1) return all[0] ?? "";
-  if (all.length <= 3) return `${all.slice(0, -1).join(", ")} and ${all[all.length - 1]}`;
-  return `${all.slice(0, 2).join(", ")} and ${all.length - 2} others`;
-}
-
 /**
  * The room as it stands, drawn: the desks and all else in it. The toolbar and
  * the column beside the room hold still, and the room keeps its place whatever
  * is picked; what can be done with a desk shows beside the desk.
  */
 export default function RoomPage() {
-  const { desks, roomConfig: config, students, seating, userPrefs, confirmDialog, showToast } = useAppPick(
+  const { desks, roomConfig: config, students, seating, userPrefs, classes, currentClass, sharedRoom, confirmDialog, showToast } = useAppPick(
     "desks",
     "roomConfig",
     "students",
     "seating",
     "userPrefs",
+    "classes",
+    "currentClass",
+    "sharedRoom",
     "confirmDialog",
     "showToast",
   );
@@ -78,6 +77,16 @@ export default function RoomPage() {
   /** The teacher starts with an empty room rather than a ready arrangement. */
   const [isFromEmpty, setFromEmpty] = useState(false);
   const isStarting = desks.length === 0 && !isFromEmpty && !part;
+
+  // Other classes: those that share this room, and the rooms of the rest.
+  const rooms = useRooms();
+  const choices = useRoomChoices(rooms);
+  const [asking, setAsking] = useState<"classes" | "rooms" | null>(null);
+  const sharing = useMemo(
+    () => (rooms && sharedRoom ? classesWith(sharedRoom, classes) : []).flatMap((c) => rooms!.classes.filter((r) => r.info.name === c.name && c.name !== currentClass && !c.archived)),
+    [rooms, sharedRoom, classes, currentClass],
+  );
+  useEffect(() => void readOtherLessons(), [sharedRoom, classes]);
 
   const shown = useMemo(() => {
     if (typed) return desks.map((d) => (d.id === typed.id ? { ...d, label: typed.label } : d));
@@ -111,6 +120,18 @@ export default function RoomPage() {
     };
   }, [students, userPrefs.seatNameStyle]);
   const seatNames = useMemo(() => new Map(seated.map((s) => [`${s.deskId}|${s.seatIndex}`, nameOf(byId.get(s.studentId)!)])), [seated, byId, nameOf]);
+
+  // Another room for this class: nothing half done goes along into it.
+  const [inRoom, setInRoom] = useState(sharedRoom);
+  if (inRoom !== sharedRoom) {
+    setInRoom(sharedRoom);
+    setPicked(NONE);
+    setSeveral(false);
+    setMenu(null);
+    setRows(null);
+    setPart(null);
+    setFromEmpty(false);
+  }
 
   const pick = (ids: ReadonlySet<string>) => {
     setPicked(ids);
@@ -177,10 +198,13 @@ export default function RoomPage() {
     if (all.length === 0) return;
     const what = all.length === 1 ? itemName(all[0]) : `${all.length} ${all.every((d) => SEAT_COUNTS[d.shape]) ? "desks" : "things"}`;
     const losing = wouldLoseSeats(seating, desks, ids, students);
-    if (losing.length) {
+    const elsewhere = sharing.map((c) => ({ name: c.info.name, count: wouldLoseSeats(c.seating, desks, ids, c.students).length })).filter((c) => c.count > 0);
+    const count = losing.length + elsewhere.reduce((sum, c) => sum + c.count, 0);
+    if (count) {
+      const who = [...(losing.length ? [joinFew(losing.map(nameOf))] : []), ...elsewhere.map((c) => `${c.count} ${c.count === 1 ? "student" : "students"} of ${c.name}`)];
       const ok = await confirmDialog({
         title: `Delete ${what}?`,
-        body: `${names(losing.map(nameOf))} ${losing.length === 1 ? "sits" : "sit"} there. They'll have no seat until you give them one on the Seats page. Undo brings the ${all.length === 1 ? "desk" : "desks"} and their ${losing.length === 1 ? "seat" : "seats"} back.`,
+        body: `${joinAnd(who)} ${count === 1 ? "sits" : "sit"} there. They'll have no seat until you give them one on the Seats page. Undo brings the ${all.length === 1 ? "desk" : "desks"} and their ${count === 1 ? "seat" : "seats"} back.`,
         confirmLabel: all.length === 1 ? "Delete desk" : "Delete desks",
         danger: true,
       });
@@ -195,7 +219,7 @@ export default function RoomPage() {
   const clear = async () => {
     const ok = await confirmDialog({
       title: "Start again?",
-      body: `Everything in this room is taken out, and you choose how the desks stand once more.${seated.length ? " Students have no seat until you give them one on the Seats page." : ""} Undo brings it all back.`,
+      body: `Everything in this room is taken out${sharing.length ? `, for ${joinFew(sharing.map((c) => c.info.name))} too` : ""}, and you choose how the desks stand once more.${seated.length || sharing.some((c) => seatsInRoom(c.seating, desks).length) ? " Students have no seat until you give them one on the Seats page." : ""} Undo brings it all back.`,
       confirmLabel: "Start again",
       danger: true,
     });
@@ -291,6 +315,9 @@ export default function RoomPage() {
 
   const seats = seatCount(desks);
   const unseated = seated.length ? students.length - seated.length : 0;
+  const tooMany = sharing.filter((c) => c.students.length > seats);
+  const most = Math.max(...tooMany.map((c) => c.students.length));
+  const others = tooMany.length ? { words: `${tooMany.length === 1 ? `${most - seats} ` : ""}too few for ${joinFew(tooMany.map((c) => c.info.name))}`, students: most } : null;
   const startPanel = isStarting && (
     <StartPanel
       arrangement={start}
@@ -299,7 +326,9 @@ export default function RoomPage() {
       students={students.length}
       onPut={() => putIn(arranged(start, front).map((p) => deskOf(p)))}
       onEmpty={() => setFromEmpty(true)}
-    />
+    >
+      <DrawnRooms choices={choices} onMore={() => setAsking("rooms")} />
+    </StartPanel>
   );
   let side: ReactNode = null;
   if (part) {
@@ -354,87 +383,93 @@ export default function RoomPage() {
   const barName = pickedDesks.length === 1 ? itemName(pickedDesks[0]) : `${pickedDesks.length} ${pickedDesks.every((d) => SEAT_COUNTS[d.shape]) ? "desks" : "things"}`;
 
   return (
-    <div className="room-page" ref={page}>
-      <div className={`room-grid ${isStarting ? "starting" : ""}`}>
-        {startPanel}
-        <div className="room-toolbar">
-          <button className="room-icon" onClick={undoRoom} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
-            <Icon name="undo" />
-          </button>
-          <button className="room-icon" onClick={redoRoom} disabled={!canRedo} title="Redo (Ctrl+Y)" aria-label="Redo">
-            <Icon name="redo" />
-          </button>
-          {!isStarting && (
-            <>
-              <span className="room-toolbar-line" aria-hidden />
-              <button
-                className={isSeveral ? "tonal" : ""}
-                aria-pressed={isSeveral}
-                aria-label="Select several"
-                title="Pick several desks to move, copy or line up together"
-                disabled={!isArranging || desks.length < 2}
-                onClick={() => {
-                  if (isSeveral) pick(NONE);
-                  setSeveral(!isSeveral);
-                }}
-              >
-                <Icon name="arrow_selector_tool" size={20} />
-                <span className="room-words">Select several</span>
-              </button>
-              {isSeveral && pickedDesks.length === 0 && <span className="room-hint">Tap desks, or drag a box round them</span>}
-            </>
-          )}
-          <span className="spacer" />
-          {!isStarting && <SeatCount seats={seats} students={students.length} unseated={unseated} live />}
-          <RoomOptions
+    <>
+      <div className="room-page" ref={page}>
+        <div className={`room-grid ${isStarting ? "starting" : ""}`}>
+          {startPanel}
+          <div className="room-toolbar">
+            <button className="room-icon" onClick={undoRoom} disabled={!canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
+              <Icon name="undo" />
+            </button>
+            <button className="room-icon" onClick={redoRoom} disabled={!canRedo} title="Redo (Ctrl+Y)" aria-label="Redo">
+              <Icon name="redo" />
+            </button>
+            {!isStarting && (
+              <>
+                <span className="room-toolbar-line" aria-hidden />
+                <button
+                  className={isSeveral ? "tonal" : ""}
+                  aria-pressed={isSeveral}
+                  aria-label="Select several"
+                  title="Pick several desks to move, copy or line up together"
+                  disabled={!isArranging || desks.length < 2}
+                  onClick={() => {
+                    if (isSeveral) pick(NONE);
+                    setSeveral(!isSeveral);
+                  }}
+                >
+                  <Icon name="arrow_selector_tool" size={20} />
+                  <span className="room-words">Select several</span>
+                </button>
+                {isSeveral && pickedDesks.length === 0 && <span className="room-hint">Tap desks, or drag a box round them</span>}
+              </>
+            )}
+            <span className="spacer" />
+            {!isStarting && <SeatCount seats={seats} students={students.length} unseated={unseated} others={others} live />}
+            <RoomOptions
+              config={config}
+              onChange={(to, key) => changeRoom({ config: { ...useApp.getState().roomConfig, ...to } }, key)}
+              onPart={() => {
+                pickOnly([]);
+                setRows(null);
+                setPart(config.crop ?? partRound(desks));
+              }}
+              onClear={desks.length ? () => void clear() : null}
+            >
+              {(close) => <RoomClasses hasChoices={choices.length > 0} close={close} onShare={() => setAsking("classes")} onChoose={() => setAsking("rooms")} />}
+            </RoomOptions>
+            <button className="primary" onClick={leaveRoomPage}>
+              Done
+            </button>
+          </div>
+          {side}
+          <RoomFloor
+            ref={floor}
+            desks={shown}
+            preview={preview}
             config={config}
-            onChange={(to, key) => changeRoom({ config: { ...useApp.getState().roomConfig, ...to } }, key)}
-            onPart={() => {
-              pickOnly([]);
-              setRows(null);
-              setPart(config.crop ?? partRound(desks));
+            isActive={isActive}
+            isLocked={!isArranging}
+            picked={isArranging ? inHand : NONE}
+            isSeveral={isSeveral}
+            moving={movable}
+            guides={draft?.guides ?? []}
+            seatContent={(deskId, seatIndex) => {
+              const name = seatNames.get(`${deskId}|${seatIndex}`);
+              return { label: name ?? "", occupied: !!name };
             }}
-            onClear={desks.length ? () => void clear() : null}
-          />
-          <button className="primary" onClick={leaveRoomPage}>
-            Done
-          </button>
+            nameOf={(d) => {
+              const there = seated.filter((s) => s.deskId === d.id).map((s) => nameOf(byId.get(s.studentId)!));
+              return `${itemName(d)}${there.length ? `: ${there.join(", ")}` : ""}`;
+            }}
+            onPick={pick}
+            onDraft={setDraft}
+            onDrop={() => {
+              if (draft) change(draft.desks);
+              setDraft(null);
+            }}
+            onBusy={setBusy}
+            under={config.crop && !part && <PartOutline part={config.crop} />}
+            over={part && <PartFrame part={part} onChange={setPart} />}
+          >
+            {isArranging && !isBusy && pickedDesks.length > 0 && (
+              <DeskBar picked={pickedDesks} name={barName} menu={menu} onMenu={setMenu} actions={actions} isDocked={isSeveral} front={front} />
+            )}
+          </RoomFloor>
         </div>
-        {side}
-        <RoomFloor
-          ref={floor}
-          desks={shown}
-          preview={preview}
-          config={config}
-          isActive={isActive}
-          isLocked={!isArranging}
-          picked={isArranging ? inHand : NONE}
-          isSeveral={isSeveral}
-          moving={movable}
-          guides={draft?.guides ?? []}
-          seatContent={(deskId, seatIndex) => {
-            const name = seatNames.get(`${deskId}|${seatIndex}`);
-            return { label: name ?? "", occupied: !!name };
-          }}
-          nameOf={(d) => {
-            const there = seated.filter((s) => s.deskId === d.id).map((s) => nameOf(byId.get(s.studentId)!));
-            return `${itemName(d)}${there.length ? `: ${there.join(", ")}` : ""}`;
-          }}
-          onPick={pick}
-          onDraft={setDraft}
-          onDrop={() => {
-            if (draft) change(draft.desks);
-            setDraft(null);
-          }}
-          onBusy={setBusy}
-          under={config.crop && !part && <PartOutline part={config.crop} />}
-          over={part && <PartFrame part={part} onChange={setPart} />}
-        >
-          {isArranging && !isBusy && pickedDesks.length > 0 && (
-            <DeskBar picked={pickedDesks} name={barName} menu={menu} onMenu={setMenu} actions={actions} isDocked={isSeveral} front={front} />
-          )}
-        </RoomFloor>
       </div>
-    </div>
+      {asking === "classes" && rooms && <ClassesDialog rooms={rooms} onClose={() => setAsking(null)} />}
+      {asking === "rooms" && <RoomsDialog choices={choices} onClose={() => setAsking(null)} />}
+    </>
   );
 }

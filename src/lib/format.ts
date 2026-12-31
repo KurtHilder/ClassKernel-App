@@ -47,6 +47,11 @@ export function joinAnd(items: string[]): string {
   return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
+/** The same with no more than three: "Will, Xena and 4 others". */
+export function joinFew(items: string[]): string {
+  return items.length > 3 ? `${items.slice(0, 2).join(", ")} and ${items.length - 2} others` : joinAnd(items);
+}
+
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 /** "2026-09-12" → "12 Sep": a date in a table column or a chart axis. Anything else comes back as it is. */

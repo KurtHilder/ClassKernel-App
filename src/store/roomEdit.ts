@@ -2,9 +2,12 @@
 // by step, for as long as the app is open: also after a trip to another page.
 
 import { create } from "zustand";
+import * as repo from "../lib/repo";
 import { Room, RoomStep, joined, stepBetween, stepTo } from "../lib/roomHistory";
+import { classesWith } from "../lib/sharedRooms";
 import { withDeskNumbers } from "../lib/tables";
-import { useApp } from "./appStore";
+import { isUndo } from "../lib/undo";
+import { Toast, useApp } from "./appStore";
 
 /** Steps kept. */
 const HISTORY = 100;
@@ -21,6 +24,10 @@ interface RoomEdits {
 }
 
 const useRoomEdits = create<RoomEdits>(() => ({ room: "", past: [], future: [], lastKey: null, lastAt: 0 }));
+
+/** The message that was up when the last step was made. One that came after it, with an Undo of its own, is for something done since. */
+const useSeenToast = create<{ toast: Toast | null }>(() => ({ toast: null }));
+const isNewer = (toast: Toast | null, seen: Toast | null): boolean => toast !== null && toast !== seen && isUndo(toast);
 
 type Where = Pick<ReturnType<typeof useApp.getState>, "dataDir" | "currentClass" | "sharedRoom">;
 /** A room that classes share is the same room in each of them. */
@@ -39,6 +46,18 @@ function edits(): RoomEdits {
   return now.room === room ? now : { room, past: [], future: [], lastKey: null, lastAt: 0 };
 }
 
+/** The desks that lessons of the other classes in a shared room name: a new desk doesn't get one of their numbers either. */
+let elsewhere: { room: string; labels: string[] } = { room: "", labels: [] };
+export async function readOtherLessons(): Promise<void> {
+  const { dataDir, currentClass, sharedRoom, classes } = useApp.getState();
+  if (!dataDir || !sharedRoom) return;
+  const room = roomId(useApp.getState());
+  const others = classesWith(sharedRoom, classes).filter((c) => c.name !== currentClass);
+  // (One that can't be read just now is left out: it's only about a number.)
+  const lessons = await Promise.all(others.map((c) => repo.loadLessons(dataDir, c.name).catch(() => [])));
+  elsewhere = { room, labels: [...new Set(lessons.flat().map((l) => l.deskLabel))] };
+}
+
 const roomNow = (): Room => ({ desks: useApp.getState().desks, config: useApp.getState().roomConfig });
 
 /** Put the room as it should be, saving only what changed. False if nothing did. */
@@ -55,7 +74,7 @@ export function changeRoom(change: Partial<Room>, key: string | null = null): vo
   const before = edits();
   const now = roomNow();
   // A number that a saved lesson has isn't given to another desk, so the seating history stays right.
-  const history = useApp.getState().lessons.map((l) => l.deskLabel);
+  const history = [...useApp.getState().lessons.map((l) => l.deskLabel), ...(elsewhere.room === before.room ? elsewhere.labels : [])];
   const step = put({ config: change.config ?? now.config, desks: withDeskNumbers(change.desks ?? now.desks, history) });
   if (!step) return;
   const at = Date.now();
@@ -64,6 +83,7 @@ export function changeRoom(change: Partial<Room>, key: string | null = null): vo
   const whole = isMore ? joined(last, step) : step;
   const past = isMore ? before.past.slice(0, -1) : before.past;
   useRoomEdits.setState({ ...before, past: whole ? [...past, whole].slice(-HISTORY) : past, future: [], lastKey: key, lastAt: at });
+  useSeenToast.setState({ toast: useApp.getState().toast });
 }
 
 /** Take the last step back, or do it again. A step that no longer changes anything (undone on another computer) is passed over. */
@@ -79,13 +99,22 @@ function go(to: "before" | "after"): boolean {
     if (put({ ...next, desks: withDeskNumbers(next.desks) })) return true;
   }
 }
-export const undoRoom = () => go("before");
+/** Take back the last thing done: the last step, or what a message that came after it can undo (that the class got another room, say). */
+export function undoRoom(): boolean {
+  const { toast } = useApp.getState();
+  if (!isNewer(toast, useSeenToast.getState().toast)) return go("before");
+  useApp.setState({ toast: null });
+  toast!.onAction?.();
+  return true;
+}
 export const redoRoom = () => go("after");
 
 /** Whether there is something to take back, or to do again, in the room now open. */
 export function useRoomUndo(): { canUndo: boolean; canRedo: boolean } {
   const room = useApp(roomId);
+  const toast = useApp((s) => s.toast);
+  const isFirst = useSeenToast((s) => isNewer(toast, s.toast));
   const canUndo = useRoomEdits((e) => e.room === room && e.past.length > 0);
   const canRedo = useRoomEdits((e) => e.room === room && e.future.length > 0);
-  return { canUndo, canRedo };
+  return { canUndo: canUndo || isFirst, canRedo };
 }

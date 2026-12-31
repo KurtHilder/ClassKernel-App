@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemFS, setFS, setFolder } from "../lib/fs";
 import * as repo from "../lib/repo";
-import { DEFAULT_ROOM_CONFIG, Desk, SeatAssignment, Student } from "../lib/types";
+import { DEFAULT_ROOM_CONFIG, Desk, LessonRecord, SeatAssignment, Student } from "../lib/types";
 import { folderTiming, lookForRoom, readAgain, useApp } from "./appStore";
-import { changeRoom, undoRoom } from "./roomEdit";
-import { chooseRoom, deleteRoom, loadRooms, ownRoom, renameRoom, shareRoom } from "./sharedRooms";
+import { changeRoom, readOtherLessons, redoRoom, undoRoom } from "./roomEdit";
+import { chooseRoom, deleteRoom, loadRooms, ownRoom, renameRoom, roomChoices, shareRoom } from "./sharedRooms";
 import { app, disk as drive, hide, open, REAL, useSettings } from "./testFolder";
 
 // One room for several classes. A room that can't be read leaves the class with
@@ -81,7 +81,7 @@ describe("a room that classes share", () => {
     expect(await Promise.all(["7B", "9A", "10C"].map(onDisk))).toEqual(["Lab 2", "Lab 2", "Lab 2"]);
     expect(await seats("9A")).toEqual(["zane a1:0", "xola a4:1"]);
     expect(await seats("7B")).toEqual(["amy a1:0", "ben a4:1"]);
-    expect(said()).toBe("Lab 2 is one room for 10C, 7B and 9A now");
+    expect(said()).toBe("Lab 2 is one room for 7B, 9A and 10C now");
     // What 9A had to itself is left alone.
     expect(disk.files.get(`${DIR}/classes/9A/desks.csv`)).toBe(own);
 
@@ -105,13 +105,35 @@ describe("a room that classes share", () => {
     expect(await seats("9A")).toEqual(["zane a1:0", "xola b4:1"]);
   });
 
-  it("keeps the room page's steps to take back", async () => {
+  it("keeps the room page's steps, and is itself the last thing to take back while its message is up", async () => {
     changeRoom({ desks: app().desks.map((d) => ({ ...d, y: d.y + 10 })) });
     await shareRoom("Lab 2", ["9A"]);
+    useApp.setState({ toast: null });
     expect(undoRoom()).toBe(true);
     expect(app().desks[0].y).toBe(140);
     expect((await repo.loadDesks(DIR, { shared: "Lab 2" }))[0].y).toBe(140);
     expect((await repo.loadDesks(DIR, "7B"))[0].y).toBe(150);
+    expect(redoRoom()).toBe(true);
+
+    await shareRoom("Lab 2", ["9A", "10C"]);
+    expect(undoRoom()).toBe(true);
+    await expect.poll(() => onDisk("10C"), { interval: 1 }).toBe("");
+    expect(app()).toMatchObject({ sharedRoom: "Lab 2", toast: null });
+    expect(app().desks[0].y).toBe(150);
+    // A change made with the message still up comes first.
+    await shareRoom("Lab 2", ["9A", "10C"]);
+    changeRoom({ desks: app().desks.slice(1) });
+    expect(undoRoom()).toBe(true);
+    expect(app().desks).toHaveLength(4);
+    expect(await onDisk("10C")).toBe("Lab 2");
+  });
+
+  it("gives a new desk no number that a lesson of any of them has", async () => {
+    await shareRoom("Lab 2", ["9A"]);
+    await repo.saveLessons(DIR, "9A", [{ ...({} as LessonRecord), sessionId: "L1", studentId: "zane", deskId: "gone", deskLabel: "Desk 9" }]);
+    await readOtherLessons();
+    changeRoom({ desks: [...app().desks, { ...desk("new1", 100, 400), number: 0 }] });
+    expect(app().desks.map((d) => d.number)).toEqual([1, 2, 3, 4, 10]);
   });
 
   it("goes back to a drawing for each of them with Undo, with what was changed since in this class's", async () => {
@@ -137,7 +159,7 @@ describe("a room that classes share", () => {
   it("is copied for a class that no longer shares it", async () => {
     await shareRoom("Lab 2", ["9A", "10C"]);
     expect(await shareRoom("Lab 2", ["10C"])).toBe(true);
-    expect(said()).toBe("Lab 2 is one room for 10C and 7B now");
+    expect(said()).toBe("Lab 2 is one room for 7B and 10C now");
     changeRoom({ desks: app().desks.slice(1) });
     await app().openClass("9A");
     expect(app().sharedRoom).toBeNull();
@@ -242,11 +264,36 @@ describe("a room that has been drawn already", () => {
     expect(disk.files.get(`${DIR}/classes/7B/class.md`)).toContain("layout: Lab 5");
   });
 
+  it("is offered to a class with those that are called the same as its own first, then those of this year's classes", async () => {
+    await repo.saveClassInfo(DIR, { ...app().classes.find((c) => c.name === "10C")!, room: "Lab 5" });
+    await repo.saveClassInfo(DIR, { ...app().classes.find((c) => c.name === "9A")!, name: "8D", room: "lab 5" });
+    await repo.saveDesks(DIR, "8D", LAB.desks.slice(1));
+    await repo.saveClassInfo(DIR, { ...app().classes.find((c) => c.name === "9A")!, archived: true });
+    const rooms = await loadRooms();
+    const choices = roomChoices(rooms, rooms.classes.find((c) => c.info.name === "10C")!);
+    expect(choices.map((c) => [c.name, c.classes.map((x) => x.name).join(), c.of])).toEqual([
+      ["lab 5 (8D)", "8D", "8D"],
+      ["Lab 5", "", { shared: "Lab 5" }],
+      ["Lab 2", "7B", "7B"],
+      ["Lab 2", "9A", "9A"],
+    ]);
+    // For 7B: not its own room, and who would lose their seat. (Amy is at the front left and Ben at the back right: Lab 5 has no desk at the back right, 8D's none at either.)
+    const ours = roomChoices(rooms, rooms.classes.find((c) => c.info.name === "7B")!);
+    expect(ours.map((c) => [c.name, c.seats, c.losing])).toEqual([["Lab 2", 8, 0], ["lab 5 (8D)", 4, 2], ["Lab 5", 6, 1]]);
+  });
+
+  it("is chosen once with two quick taps", async () => {
+    await app().openClass("10C");
+    expect(await Promise.all([chooseRoom("9A"), chooseRoom("9A")])).toEqual([true, true]);
+    expect(app()).toMatchObject({ sharedRoom: "Lab 2", sharedRooms: ["Lab 2", "Lab 5"] });
+    expect(said()).toBe("10C shares Lab 2 with 9A now");
+  });
+
   it("is listed with the class's own, and without a class that can't be read just now", async () => {
-    await repo.saveClassInfo(DIR, { ...app().classes[0], layout: "Lab 5" });
+    await repo.saveClassInfo(DIR, { ...app().classes.find((c) => c.name === "10C")!, layout: "Lab 5" });
     disk.shut = "/9A/students.csv";
     const { classes, shared } = await loadRooms();
-    expect(classes.map((c) => [c.info.name, c.room.shared, c.room.desks.length])).toEqual([["10C", "Lab 5", 3], ["7B", null, 4]]);
+    expect(classes.map((c) => [c.info.name, c.room.shared, c.room.desks.length])).toEqual([["7B", null, 4], ["10C", "Lab 5", 3]]);
     expect(shared.map((r) => [r.name, r.room.desks.length])).toEqual([["Lab 5", 3]]);
   });
 });
