@@ -314,6 +314,8 @@ export class MirrorFS implements AppFS {
   private found = new Map<string, string | null>();
   /** The files that the data folder is known to hold, or to have held. */
   private held = new Set<string>();
+  /** The folders that something new was made in: what a backup has of them is from before that. */
+  private afresh = new Set<string>();
   /** Called after each save to the copy while working in it (so the sender knows there's something to send). */
   onWorkWrite: (() => void) | null = null;
 
@@ -326,6 +328,7 @@ export class MirrorFS implements AppFS {
     this.workIn = workIn === null ? null : slashes(workIn);
     this.found.clear();
     this.held.clear();
+    this.afresh.clear();
   }
 
   /** What was read or saved in the data folder itself since it was opened there: each file's text (null: it wasn't there). */
@@ -338,11 +341,12 @@ export class MirrorFS implements AppFS {
   }
   /** Files that it's known to hold from elsewhere (from a backup of it, say). */
   expect(files: Iterable<string>): void {
-    for (const rel of files) this.held.add(rel);
+    for (const rel of files) if (![...this.afresh].some((dir) => rel.startsWith(`${dir}/`))) this.held.add(rel);
   }
   /** Nothing that was in `dir` is expected there any more: something new is made under its name. */
   startAfresh(dir: string): void {
     for (const rel of this.heldIn(dir)) this.held.delete(rel);
+    this.afresh.add(this.rel(dir)!);
   }
   /** The files in `dir` that the data folder held, but that weren't there, or had nothing in them, when they were last read. */
   notShown(dir: string): string[] {
@@ -423,6 +427,7 @@ export class MirrorFS implements AppFS {
     await this.inner.rename(from, to);
     const moved = this.heldIn(from).map((rel) => `${this.rel(to)}${rel.slice(this.rel(from)!.length)}`);
     this.startAfresh(from);
+    this.afresh.delete(this.rel(to)!);
     this.expect(moved);
     if (copyFrom && copyTo) {
       try {
