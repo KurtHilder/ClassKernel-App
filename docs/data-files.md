@@ -38,7 +38,7 @@ and its columns, for anyone who wants to read, check or repair the data outside 
   settings.csv                app-wide preferences
   timer_presets.csv           saved test-timer presets
   classes/<class name>/       one folder per class (see below)
-  layouts/<template name>/    room templates: desks.csv + room.csv
+  layouts/<room name>/        rooms that several classes share: desks.csv + room.csv
   exports/                    spreadsheets saved with "Save to data folder"
   backups/<YYYY-MM-DD_hhmmss>/  older automatic snapshots (now kept on this computer; see below)
 ```
@@ -140,6 +140,9 @@ color: #1e7b46
 
 `year` is the class's **Grade**.
 
+A class that shares its room has one more line, `layout: Lab 3`: the name of a folder in
+[`layouts/`](#shared-rooms-layouts). `room` is only what the class card says.
+
 ### `students.csv`
 
 | Column | Meaning |
@@ -197,7 +200,8 @@ The Notes page. A note is one row or several sharing an `id`:
 
 ### `desks.csv`
 
-The room layout, one row per item.
+The room, one row per item. (A class that shares a room has its own earlier drawing here. It isn't used until the class
+has a room of its own again.)
 
 | Column | Meaning |
 | --- | --- |
@@ -208,18 +212,20 @@ The room layout, one row per item.
 | `rotation` | `0`, `90`, `180` or `270`. |
 | `color`, `text_color` | Fill and text colours (empty = default). |
 | `strip_color` | The table's colour in the teaching side panel (empty = automatic). |
+| `number` | The desk's number, as in *Desk 5*. It stays the same when other desks are added or taken out. Missing in older files: the desks are then numbered in the order of the rows. Empty for what nobody sits at. |
 
 ### `room.csv`
 
-`key`, `value` pairs: `front_edge` (`top`/`right`/`bottom`/`left`), `crop_x`, `crop_y`, `crop_w`, `crop_h` (the view
-crop; empty = none), and `seat_font_scale`, `desk_font_scale`, `label_font_scale` (e.g. `1.2`).
+`key`, `value` pairs: `front_edge` (`top`/`right`/`bottom`/`left`), `crop_x`, `crop_y`, `crop_w`, `crop_h` (the part of
+the room that Seats and Lesson show; none = all the desks), and `seat_font_scale`, `desk_font_scale`,
+`label_font_scale` (e.g. `1.2`).
 
 ### `seating.csv`
 
 | Column | Meaning |
 | --- | --- |
 | `plan_name` | Seating plan, e.g. `Default`. |
-| `desk_id`, `seat_index` | The seat (`0` is a desk's first seat). |
+| `desk_id`, `seat_index` | The seat (`0` is a desk's first seat). A row whose desk isn't in the room is a seat that was taken out: the student counts as unseated, and has the seat back if the desk comes back. |
 | `student_id` | Who sits there. |
 
 ### `seating_prefs.csv`
@@ -286,9 +292,14 @@ One row per student per ended lesson; the seating insights are worked out from i
 | `comment` | The teacher's comment on the parent report. |
 | `updated` | When it was last changed. |
 
-## Room templates: `layouts/<template name>/`
+## Shared rooms: `layouts/`
 
-The same `desks.csv` and `room.csv` as a class, saved with **Save as template** in the room designer.
+A room that several classes share: the same `desks.csv` and `room.csv` as a class has for a room of its own. A class uses
+it when the `layout` line in its `class.md` has the folder's name. Who sits where stays in each class's own
+`seating.csv`.
+
+A folder that no `class.md` names is a room that no class uses yet. The room templates of older versions are among
+those.
 
 ## Backups: `backups/<YYYY-MM-DD_hhmmss>/`
 

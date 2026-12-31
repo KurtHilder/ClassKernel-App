@@ -19,7 +19,7 @@ ClassroomData/
       desks.csv, room.csv, seating.csv, seating_prefs.csv, lessons.csv,
       assessments.csv, assessment_questions.csv, marks.csv,
       question_marks.csv, report_comments.csv, notes.csv
-  layouts/                               saved room templates
+  layouts/                               rooms that several classes share
   exports/                               spreadsheets from "Save to data folder"
   backups/                               older automatic snapshots (they're now kept on
                                          this computer: see Automatic backups)
@@ -101,8 +101,8 @@ message says your changes are in it.
   A message names the class first; if you deleted it yourself, press **Remove now**. If that class was open, another one
   opens and a message says so. Any change you made to it that hadn't been sent is kept in `backups/.sync/`, and the
   message at the top of the screen names the file.
-- **Renaming a class**, **deleting a room template** and **restoring a backup** change the data folder itself, so
-  they send what's waiting first. They need the folder to be reachable.
+- **Renaming a class**, **renaming or deleting a shared room** and **restoring a backup** change the data folder
+  itself, so they send what's waiting first. They need the folder to be reachable.
 - **How often** is set under **Settings → General → Data → Send changes to your data folder**: every 2, 5 or 10
   minutes, at pauses only, or **with every save** (each change by itself, about a second later). It's chosen on each
   computer, and it needs **Keep a copy on this computer** to be on.
@@ -153,8 +153,8 @@ never asks you to choose it again. Instead it waits:
 
 ![Working from this computer's copy](../images/folder-working-from-copy.png)
 
-Teach and record as usual. A few things wait for the folder: renaming a class, deleting a room template, restoring
-a backup, and **Save to data folder** (Export can still save anywhere).
+Teach and record as usual. A few things wait for the folder: renaming a class, renaming or deleting a shared room,
+restoring a backup, and **Save to data folder** (Export can still save anywhere).
 
 When the folder is back, and has stayed back for half a minute (so Google Drive has caught up), ClassKernel copies
 this computer's changes into it — not mid-lesson in teaching mode, but as soon as you leave it, or straight away by
@@ -242,5 +242,7 @@ book and follow your school's data-handling policy for where it lives and who ca
 | A test offers no topics to choose from | The class's grade has no topic list. Check its grade on the Class page is a plain number (`10`, not `08` or `2026`) that matches a grade under Settings → Assessments, or set that grade to share another grade's list with **Same topics as**. |
 | An unexpected grade (e.g. *G2026*) is listed under Settings → Assessments | A class has that as its grade. Change the class's grade on its Class page, then delete the grade with the **✕** beside it. |
 | Lesson says it needs a room layout or seating plan | Draw the room under Settings → Room layout, then seat the class on Seats. |
+| *"The room … can't be opened just now"* | The room that this class shares may still be on its way from another computer. The class has a drawing of its own until then, and gets the shared one back by itself; **Look again** tries at once. If the room is gone for good, choose another one under **Room options → Use another room…** (see [One room for several classes](02-setting-up-a-class.md#one-room-for-several-classes)). |
+| Classes that shared a room have different rooms on another computer | That computer has an older version of ClassKernel. Update it, then share the room once more. |
 | The marks or behaviour page shows only a button | That's the privacy cover; press **Show student details**. |
 | Pick a student says *No students to pick* | Everyone is marked absent or excused. Untick **Skip absent students**. |

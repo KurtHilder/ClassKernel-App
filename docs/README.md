@@ -28,7 +28,7 @@ For a short tour with numbered pictures, see the [README](../README.md).
 1. **Install** it (see [Install](../README.md#install) for where to get the installer) and choose a data folder (ideally
    inside OneDrive or Google Drive).
 2. **New class** on Home → add students under **Settings → Students** (paste a list with **Import list…**).
-3. Draw the room under **Settings → Room layout**.
+3. Draw the room under **Settings → Room layout**. Classes in the same lab can share it.
 4. **Seating** on the class's Home card, then **Randomise**. This starts the lesson and marks the class present.
 5. Mark any absences on **Attendance**, then teach from **Lesson**: tap a seat to record behaviour.
 6. Press **End lesson** at the end.

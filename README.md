@@ -56,7 +56,7 @@ Windows may show a blue **Windows protected your PC** box, because the installer
 | **1** | Choose a **data folder**, ideally inside OneDrive or Google Drive so it is backed up. | The welcome screen, the first time you open the app |
 | **2** | Press **New class** and fill in the name, grade, subject and room. | **Home** |
 | **3** | Add your students: paste a list, import a spreadsheet, or type them in. | **Settings → Students** |
-| **4** | Draw the room: add desks and drag them into place. | **Settings → Room layout** |
+| **4** | Draw the room: choose how the desks stand, then change what you like. | **Settings → Room layout** |
 | **5** | Press **Randomise**. This seats everyone, starts the lesson and marks the class present. | **Seats** |
 | **6** | Mark who is absent or late. | **Attendance** |
 | **7** | Teach. Tap a seat to record behaviour. | **Lesson** |
@@ -80,15 +80,22 @@ To set up every class at once, use **Settings → General → Classes and studen
 
 ### Draw the room
 
-![Settings, Room layout tab, with its parts numbered 1 to 5](docs/images/readme-room.png)
+A new class starts with the question *How are the desks arranged?* Choose **Rows**, **Groups**, **Horseshoe** or
+**Test: one each**, and there is a seat for everyone straight away. Then make it match your room:
 
-1. **Add** desks, group tables, your own desk, doors, windows and labels.
-2. Change the **selected item**: its label, rotation, colour and size. The two sheets make a copy.
-3. **Drag** an item to move it. It snaps to the grid.
-4. **Templates** saves this room to use again for your other classes in the same lab.
-5. **Zoom**, or press **Fit** to see the whole room.
+![The page where you draw the room, with its parts numbered 1 to 6](docs/images/readme-room.png)
 
-More: [Setting up a class](docs/user-guide/02-setting-up-a-class.md).
+1. **Add** desks, tables, your own desk, doors, windows and labels. Tap one, or drag it to where you want it.
+2. **Tap a desk** to pick it: you can then name, turn, copy, size, colour or delete it. **Drag** it to move it.
+3. **Select several** desks to move, copy or line them up together.
+4. **Undo** takes back anything you've done on this page, step by step. Redo puts it back.
+5. The **seat count** says whether there is a seat for everyone.
+6. **Room options**: which side the whiteboard is on, how big the names are, and which classes share the room.
+
+Do several of your classes use the same lab? Press **Room options → Share with other classes…**, and you only draw it
+once. Each class keeps its own seating plan.
+
+More: [Setting up a class](docs/user-guide/02-setting-up-a-class.md#room-layout).
 
 ## Find your way around
 

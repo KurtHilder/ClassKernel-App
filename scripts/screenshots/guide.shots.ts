@@ -1,6 +1,6 @@
 import { Page, test as base } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { ALL_TOOLS, enableTools, expect, nav, reveal, settingsTab, test } from "../../e2e/fixtures";
+import { ALL_TOOLS, addClass, enableTools, expect, nav, openClass, reveal, settingsTab, test } from "../../e2e/fixtures";
 import { fakeTone, feel, headTo, swingTone, tiltTo } from "../../e2e/sensorFeeds";
 import { ReadSheet, readXlsx } from "../../src/lib/xlsxRead";
 import { buildXlsx } from "../../src/lib/xlsx";
@@ -96,30 +96,6 @@ test("home, the class menu and setting up a class", async ({ page }) => {
   await shotOf(page, modal(page), "import-students", 2);
   await modal(page).getByRole("button", { name: "Cancel" }).click();
 
-  // Settings → Room layout, with a desk selected.
-  await settingsTab(page, "Room layout");
-  await page.locator(".room-canvas g.desk").nth(2).click();
-  await shot(page, "room-layout");
-  await shotOf(page, page.locator("main .layout-add"), "layout-add-buttons", 6);
-  await shotOf(page, page.locator("main .layout-toolbar .layout-row").nth(1), "layout-desk-toolbar", 6);
-  await shotOf(page, page.locator("main .zoom-controls"), "layout-zoom", 6);
-  // The Text size and Templates pop-ups, with one template saved.
-  const textSize = page.getByRole("button", { name: /^Text size/ });
-  await textSize.click();
-  await shotOf(page, [textSize, page.locator(".popover-panel")], "layout-text-size", 6);
-  await textSize.click();
-  const templates = page.getByRole("button", { name: /^Templates/ });
-  await templates.click();
-  await page.locator(".popover-panel").getByRole("button", { name: "Save as template" }).click();
-  await modal(page).locator("input").fill("Lab 2");
-  await modal(page).locator("button.primary").click();
-  await expect(modal(page)).toHaveCount(0);
-  await templates.click();
-  await shotOf(page, [templates, page.locator(".popover-panel")], "layout-templates", 6);
-  await templates.click();
-  await page.getByRole("button", { name: "Set view crop" }).click();
-  await shot(page, "room-layout-crop");
-
   // Settings → Seating rules, with one keep-apart pair.
   await settingsTab(page, "Seating rules");
   const pickers = page.locator("main .panel select");
@@ -127,6 +103,78 @@ test("home, the class menu and setting up a class", async ({ page }) => {
   await pickers.nth(1).selectOption({ index: 2 });
   await page.getByRole("button", { name: "Keep apart" }).click();
   await shot(page, "seating-rules");
+});
+
+test("the room, and the classes that share it", async ({ page }) => {
+  await prep(page);
+  const students = (count: number) => {
+    const surnames = ["Adams", "Botha", "Cele", "Dube", "Els", "Fourie", "Govender"];
+    return "Aiden Bongani Caleb Daniel Ethan Farhan Gareth Hlumelo Imran Jabu Keegan Lwazi Matthew Neo Oliver Pieter Quinton Rohan Sizwe Thabo Umar Vusi William Xolani Yusuf Zane"
+      .split(" ")
+      .slice(0, count)
+      .map((first, i) => `${first} ${surnames[i % surnames.length]}`);
+  };
+  const press = (name: string) => page.getByRole("button", { name }).click();
+  const option = async (name: string) => {
+    await press("Room options");
+    await press(name);
+  };
+  const desk = (n: number) => page.locator(".layout-viewport g.desk[data-desk]").nth(n + 1);
+
+  // Another class in the same lab, with a drawing and seats of its own, and one in another lab.
+  await addClass(page, "8C Natural Sciences", students(22), ["8", "Natural Sciences", "Lab 2"]);
+  await settingsTab(page, "Room layout");
+  await press("Put these desks in");
+  await nav(page, "Seats");
+  await press("Randomise");
+  await expect(seats(page)).toHaveCount(22, { timeout: 10_000 });
+  await expect(page.locator(".shuffle-overlay")).toHaveCount(0);
+  await addClass(page, "10A Physical Sciences", students(26), ["10", "Physical Sciences", "Lab 3"]);
+  await settingsTab(page, "Room layout");
+  await page.locator(".room-ways button", { hasText: "Groups" }).click();
+  await press("Put these desks in");
+  await addClass(page, "12B Physical Sciences", students(26), ["12", "Physical Sciences", "Lab 3"]);
+
+  // The room page, with one desk picked, and then a row of them.
+  await openClass(page, "7B-Science");
+  await settingsTab(page, "Room layout");
+  await page.locator(".room-item", { hasText: "Door" }).click();
+  await desk(5).click();
+  await shot(page, "room-layout");
+  await shotOf(page, [desk(5), page.locator(".desk-bar")], "room-desk-bar", 14);
+  await shotOf(page, page.locator("main .zoom-controls"), "layout-zoom", 6);
+  await page.keyboard.press("Escape");
+  await press("Select several");
+  for (const n of [10, 11, 12]) await desk(n).click();
+  await press("Line up");
+  await shotOf(page, page.locator(".room-frame"), "room-line-up", 0);
+  await page.keyboard.press("Escape");
+  await press("Select several");
+
+  await press("Room options");
+  await shotOf(page, [page.getByRole("button", { name: "Room options" }), page.locator(".popover-panel")], "room-options", 6);
+  await press("Part of the room");
+  const corner = (await page.getByRole("button", { name: /^Bottom right corner/ }).locator(".part-grip").boundingBox())!;
+  const row = (await desk(9).boundingBox())!;
+  await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + corner.width / 2, row.y + row.height + 12, { steps: 4 });
+  await page.mouse.up();
+  await shot(page, "room-part");
+  await page.locator(".room-side").getByRole("button", { name: "Cancel" }).click();
+
+  // One room for the two classes in Lab 2; and the class without desks can have it too.
+  await option("Share with other classes…");
+  await modal(page).locator(".room-class", { hasText: "8C" }).click();
+  await shotOf(page, modal(page), "room-classes", 2);
+  await press("Share this room");
+  await expect(modal(page)).toHaveCount(0);
+  await openClass(page, "12B Physical Sciences");
+  await settingsTab(page, "Room layout");
+  await expect(page.locator(".room-drawn .room-row")).toHaveCount(2);
+  await shot(page, "room-start");
+  await option("Use another room…");
+  await shotOf(page, modal(page), "room-use-another", 2);
 });
 
 test("attendance", async ({ page }) => {

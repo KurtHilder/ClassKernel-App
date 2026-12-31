@@ -62,13 +62,16 @@ test("setting up: the class list and the room", async ({ page }) => {
   ]);
 
   await settingsTab(page, "Room layout");
-  await page.locator(".room-canvas g.desk").nth(2).click();
+  await page.locator(".room-item", { hasText: "Door" }).click();
+  const desk = page.locator(".layout-viewport g.desk[data-desk]").nth(6);
+  await desk.click();
   await numbered(page, "readme-room", [
-    { at: page.locator("main .layout-add-buttons"), corner: "br" },
-    { at: page.locator("main .layout-toolbar .layout-row").nth(1), corner: "r", pad: [6, 2] },
-    { at: page.locator(".room-canvas g.desk").nth(2), corner: "tl" },
-    { at: page.getByRole("button", { name: /^Templates/ }), corner: "tr" },
-    { at: page.locator("main .zoom-controls"), corner: "tl" },
+    { at: page.locator(".room-items"), corner: "tl", pad: 3 },
+    { at: [desk, page.locator(".desk-bar")], corner: "tl" },
+    { at: button(page, "Select several"), corner: "tr", pad: 3 },
+    { at: [button(page, "Undo"), button(page, "Redo")], corner: "tl", pad: 0 },
+    { at: page.locator(".room-toolbar .room-count"), corner: "tl", pad: 3 },
+    { at: button(page, "Room options"), corner: "tr", pad: 3 },
   ]);
 });
 

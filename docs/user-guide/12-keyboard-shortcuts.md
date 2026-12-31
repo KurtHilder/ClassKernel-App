@@ -215,13 +215,14 @@ six seconds, or until you open another class. **Ctrl+Z** presses that button for
 - clearing a seating plan
 - deleting a behaviour entry, a trip outside or a note
 - removing a student
-- deleting a desk, or clearing the room, in the room layout
+- sharing a room with other classes, or choosing another room for a class
 - discarding a batch selection (**Restore**)
 
 It takes back only that one change: anything else done since, on this computer or another, stays.
 
-**Ctrl+Z** does nothing once the message has gone, and it leaves a tool's own undo alone: in Circuits it
-undoes your last change to the circuit. While you're typing in a box, it undoes your typing, as it always does.
+**Ctrl+Z** does nothing once the message has gone. Two places keep an undo of their own, which takes back one change
+after another: the page where you [arrange the room](#room-layout), and Circuits. There, **Ctrl+Y** puts a change back
+again. While you're typing in a box, **Ctrl+Z** undoes your typing, as it always does.
 
 ## Taking the register from the keyboard
 

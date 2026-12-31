@@ -41,10 +41,10 @@ another computer would (`src/lib/demoMissingFolder.ts`, used by `e2e/offline.e2e
 
 | Layer | Where | Notes |
 | --- | --- | --- |
-| UI | `src/components/` | React + TypeScript, built with Vite. Material Design 3 styling in `src/styles.css` (colours named by meaning in its `:root`, with dark values under `:root[data-theme="dark"]` for the screen only, so printing stays light, and the navy-and-gold scheme's roles under `:root[data-palette="navy"]` (and with `[data-theme="dark"]`); the theme choice lives in `lib/theme.ts` and `store/theme.ts`; each tool's own styles beside it in `src/plugins/`); dialogs share `components/Modal.tsx`; icons in `components/Icon.tsx`. Settings has a folder of its own (`components/settings/`, one file per tab or panel), as do the Marks screens (`components/marks/`). Charts with Recharts, Markdown with marked. |
-| State | `src/store/appStore.ts` | One Zustand store: the open class's data, preferences, navigation, dialogs and toasts. Every setter saves to disk straight away. |
+| UI | `src/components/` | React + TypeScript, built with Vite. Material Design 3 styling in `src/styles.css` (colours named by meaning in its `:root`, with dark values under `:root[data-theme="dark"]` for the screen only, so printing stays light, and the navy-and-gold scheme's roles under `:root[data-palette="navy"]` (and with `[data-theme="dark"]`); the theme choice lives in `lib/theme.ts` and `store/theme.ts`; each tool's own styles beside it in `src/plugins/`); dialogs share `components/Modal.tsx`; icons in `components/Icon.tsx`. Settings has a folder of its own (`components/settings/`, one file per tab or panel), as do the Marks screens (`components/marks/`) and the page where the room is arranged (`components/room/`). Charts with Recharts, Markdown with marked. |
+| State | `src/store/appStore.ts` | One Zustand store: the open class's data, preferences, navigation, dialogs and toasts. Every setter saves to disk straight away. Beside it: `roomEdit.ts` (each change on the room page, with its undo steps) and `sharedRooms.ts` (one room for several classes). |
 | Hooks | `src/hooks/` | The live lesson (`useLessonSession`), batch entry and the animated seat shuffle, shared by the room plan and the side panel. The keyboard: the keys that work on every screen (`useAppShortcuts`) and a page's single letters (`usePageKeys`), with the list F1 shows and the rules they share in `lib/shortcuts.ts` (a unit test checks the user guide names every key). |
-| Domain logic | `src/lib/` | Pure, unit-tested modules: `seating.ts` (seat assigner), `stats.ts` (marks, weighting, ranks) and `insights.ts` (dashboards, reports, written summaries), `lessons.ts` (seating insights), `exporter.ts` + `xlsx.ts` (spreadsheet export, with a small built-in `.xlsx` writer instead of a dependency), `markSheet.ts` and `rosterSheet.ts` (marks and class-list templates and their import, read by the built-in `xlsxRead.ts`), `questionMarks.ts` (marks moving with their questions, their totals, and the questions' ids), `undo.ts` (taking one change back), `format.ts` (SA number formatting), `time.ts` (UTC storage, zone display), `pin.ts`, `privacy.ts`. |
+| Domain logic | `src/lib/` | Pure, unit-tested modules: `seating.ts` (seat assigner), `stats.ts` (marks, weighting, ranks) and `insights.ts` (dashboards, reports, written summaries), `lessons.ts` (seating insights), `exporter.ts` + `xlsx.ts` (spreadsheet export, with a small built-in `.xlsx` writer instead of a dependency), `markSheet.ts` and `rosterSheet.ts` (marks and class-list templates and their import, read by the built-in `xlsxRead.ts`), `questionMarks.ts` (marks moving with their questions, their totals, and the questions' ids), `undo.ts` (taking one change back), `roomGeometry.ts` (where things stand in the room), `roomArrangements.ts` (rows, groups, a horseshoe), `roomHistory.ts` (undo steps on the room page) and `sharedRooms.ts` (who keeps their seat in another room), `format.ts` (SA number formatting), `time.ts` (UTC storage, zone display), `pin.ts`, `privacy.ts`. |
 | Storage | `src/lib/repo.ts`, `src/lib/csv.ts`, `src/lib/dataRows.ts`, `src/lib/fs.ts` | `repo.ts` maps everything onto the `.csv` / `.md` files (see [Data file reference](data-files.md)). `fs.ts` is either the Tauri backend or an in-memory file system for demo mode, wrapped in `MirrorFS` (repeats each save in this computer's copy, or works in that copy under the data folder's own paths) and `QueuedFS` (writes to one file in order, a burst collapsed, all held back while something needs the folder to stay as it is). |
 | This computer's copy | `src/lib/offline.ts`, `src/lib/batchSync.ts`, `src/lib/merge.ts`, `src/lib/totals.ts`, `src/lib/clashes.ts` | `offline.ts`: the copy itself, its starting point and the marker, and the decision at boot. `batchSync.ts` sends this computer's changes to the data folder, in batches while it's there and all at once when it's back, with a 3-way, row-by-row join (`merge.ts`; `FILE_RULES` in `repo.ts` says how each file joins). `totals.ts` then puts right the totals of tests marked per question and what those tests are out of, and `clashes.ts` says in words what both computers changed. |
 | Tools | `src/plugins/` | Optional tools, compiled in and lazily loaded, switched on in Settings → Tools. See [`src/plugins/README.md`](../src/plugins/README.md) to add one. |
@@ -76,7 +76,15 @@ Design points worth keeping:
   finish in the next. `App` gives each class its own copy of a page (its `key`), `openClass` takes an Undo away, and
   whatever finishes later (the seat shuffle, a message after a save) first checks its class is still open.
 - **Undo takes back one change.** It works on the data as it is when pressed (`undo.ts`), never by putting an old copy
-  of a list back: changes may have come in from another computer since.
+  of a list back: changes may have come in from another computer since. The room page's steps work in the same way
+  (`roomHistory.ts`): each holds what one change did to the desks it touched.
+- **A desk keeps its number, and a student their row.** *Desk 5* is written into the lessons that are saved, so a desk
+  has its number for good (`withDeskNumbers` in `tables.ts`), and a new one doesn't get a number that a saved lesson
+  has. The seats at a desk that is taken out stay in `seating.csv`: they count as empty places (`seatsInRoom` in
+  `seating.ts`), and are there again if the desk comes back.
+- **A class's own drawing stays while it shares a room.** Its `class.md` names the shared room (`layout`), and that
+  room is read and saved instead (`store/sharedRooms.ts`). If the room can't be read, the class shows its own drawing
+  and nothing is saved over the shared one.
 - **A question's number is for people, its id is for joining.** Taking a question out renumbers the ones after it. In
   memory a mark goes by its question's number; the files also hold the question's id, which never changes, and
   `merge.ts` goes by that. A class's questions get their ids all together, each its number at the time, so two
@@ -97,8 +105,8 @@ Design points worth keeping:
   paths (`MirrorFS`), whether the folder is there or not. So what Google Drive shows at that moment doesn't matter,
   nothing is opened again when the folder comes back, and this computer's changes are always sent in the same way. The
   copy, its starting point and the marker stay when the app closes, and the next start goes on from there. The app only
-  works in the folder itself until its first copy is made, while a class is renamed or a template deleted, and with
-  **Keep a copy on this computer** off.
+  works in the folder itself until its first copy is made, while a class or a shared room gets another name or a shared
+  room is deleted, and with **Keep a copy on this computer** off.
 - **Not there isn't removed.** Google Drive may not show a file, a class or most of the folder for a moment, while it
   catches up. So a file the folder held and doesn't show waits, with its class's test files. It counts as removed
   (`findRemoved` in `batchSync.ts`) at a pause, once every look for ten minutes has missed it while the rest of the

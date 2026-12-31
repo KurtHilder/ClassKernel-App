@@ -15,7 +15,7 @@ scrolls.
 | [Tools](#tools) | Switching tools on and off | The whole app |
 | [Export](#export) | Spreadsheet export | Any classes you tick |
 | [Students](02-setting-up-a-class.md#students) | The class list | The chosen class |
-| [Room layout](02-setting-up-a-class.md#room-layout) | The room designer | The chosen class |
+| [Room layout](02-setting-up-a-class.md#room-layout) | Opens the page where you draw the room | The chosen class, and those that share its room |
 | [Seating rules](02-setting-up-a-class.md#seating-rules) | Keep apart / together / front | The chosen class |
 
 Every setting saves as soon as you change it.
