@@ -3,7 +3,7 @@ import { joinAnd } from "../../lib/format";
 import { seatCount } from "../../lib/roomArrangements";
 import { inOrder, isSameRoom, nameForRoom, safeRoomName, whoHas } from "../../lib/sharedRooms";
 import { seatsInRoom } from "../../lib/seating";
-import { lookForRoom, useApp, useAppPick } from "../../store/appStore";
+import { NEEDS_DATA_FOLDER, lookForRoom, useApp, useAppPick, useWorkingFromCopy } from "../../store/appStore";
 import { ClassRoom, RoomChoice, Rooms, chooseRoom, deleteRoom, loadRooms, moveTo, ownRoom, roomChoices, shareRoom } from "../../store/sharedRooms";
 import Icon from "../Icon";
 import Modal from "../Modal";
@@ -121,6 +121,8 @@ export function ClassesDialog({ rooms, onClose }: { rooms: Rooms; onClose: () =>
   const isIn = (layout?: string) => !!sharedRoom && isSameRoom(layout ?? "", sharedRoom);
   const [ticked, setTicked] = useState(() => new Set(classes.filter((c) => isIn(c.layout)).map((c) => c.name)));
   const [isSaving, setSaving] = useState(false);
+  // Giving a room that's there another name moves its folder.
+  const isNameFixed = useWorkingFromCopy() && !!sharedRoom;
   if (!here) return null;
 
   // The likely ones first: those in the room, then those whose own room is called the same.
@@ -139,9 +141,10 @@ export function ClassesDialog({ rooms, onClose }: { rooms: Rooms; onClose: () =>
     <Modal title="Classes that use this room" className="rooms-dialog" onClose={onClose}>
       <p className="muted">They share one drawing: what you change in it for one class changes for all of them. Each class keeps its own seating plans.</p>
       <label className="room-name">
-        Name of the room
+        Name of the room{isNameFixed ? ` (${NEEDS_DATA_FOLDER.toLowerCase()})` : ""}
         <input
           value={name}
+          disabled={isNameFixed}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Enter") return;
@@ -201,6 +204,7 @@ const whose = (c: RoomChoice) => c.classes.map((x) => x.name + (x.archived ? " (
 export function RoomsDialog({ choices, onClose }: { choices: RoomChoice[]; onClose: () => void }) {
   const currentClass = useApp((s) => s.currentClass);
   const confirmDialog = useApp((s) => s.confirmDialog);
+  const fromCopy = useWorkingFromCopy();
   const [isBusy, setBusy] = useState(false);
   const choose = async (c: RoomChoice) => {
     setBusy(true);
@@ -226,7 +230,7 @@ export function RoomsDialog({ choices, onClose }: { choices: RoomChoice[]; onClo
               </span>
             </button>
             {c.classes.length === 0 && (
-              <button className="icon-btn" title={`Delete the room ${c.name}`} aria-label={`Delete the room ${c.name}`} onClick={() => void remove(c.name)}>
+              <button className="icon-btn" title={fromCopy ? NEEDS_DATA_FOLDER : `Delete the room ${c.name}`} aria-label={`Delete the room ${c.name}`} disabled={fromCopy} onClick={() => void remove(c.name)}>
                 <Icon name="delete" size={20} />
               </button>
             )}

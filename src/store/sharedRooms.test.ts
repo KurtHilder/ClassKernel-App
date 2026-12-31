@@ -48,6 +48,7 @@ const said = () => app().toast?.message;
 const pressUndo = async () => {
   const { toast } = app();
   expect(toast?.actionLabel).toBe("Undo");
+  useApp.setState({ toast: null });
   toast!.onAction!();
   await expect.poll(() => app().sharedRoom, { interval: 1 }).toBeNull();
 };
@@ -406,6 +407,26 @@ describe("another name for a shared room", () => {
     expect(said()).toBe("There is already a room called Lab 5");
     expect(await renameRoom("Lab 2", "LAB 2")).toBe(true);
     expect(app().sharedRoom).toBe("LAB 2");
+  });
+});
+
+describe("while the data folder is away", () => {
+  beforeEach(() => useApp.setState({ folderStatus: { kind: "copy", realDir: DIR, copyRefreshedAt: "", back: false } }));
+
+  it("a room can be shared, and that taken back: only its folder stays, as a room that no class has", async () => {
+    expect(await shareRoom("Lab 2", ["9A"])).toBe(true);
+    expect(await onDisk("9A")).toBe("Lab 2");
+    await pressUndo();
+    await expect.poll(() => onDisk("9A"), { interval: 1 }).toBe("");
+    expect(app()).toMatchObject({ sharedRooms: ["Lab 2"], toast: null });
+    expect(await seats("9A")).toEqual(["zane b1:0", "xola b4:1"]);
+  });
+
+  it("none is renamed or deleted, as that moves its folder", async () => {
+    await shareRoom("Lab 2", ["9A"]);
+    expect(await renameRoom("Lab 2", "Lab 3")).toBe(false);
+    expect(await deleteRoom("Lab 2")).toBe(false);
+    expect(await repo.listSharedRooms(DIR)).toEqual(["Lab 2"]);
   });
 });
 

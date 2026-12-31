@@ -20,7 +20,7 @@
 //   classes/<class>/notes.csv             id,timestamp,student_id,kind,section,text,tags  (see notes.ts)
 //   behaviours.csv, topics.csv, cognitive_levels.csv, settings.csv   app-wide (root)
 //   note_sections.csv                     name  (the notes' sections and tags, app-wide)
-//   layouts/<name>/desks.csv + room.csv   reusable room templates
+//   layouts/<name>/desks.csv + room.csv   the rooms that classes share (class.md: layout)
 //   backups/<stamp>/...                   rolling snapshots: the older ones (now they're
 //                                         kept on this computer: offline.ts localPaths)
 

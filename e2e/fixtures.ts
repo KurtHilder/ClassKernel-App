@@ -53,11 +53,11 @@ export async function openClass(page: Page, name: string) {
   await expect(page.locator(".top-bar .class-picker-name")).toHaveText(name);
 }
 
-/** Make another class, which is then open, with a list of students. */
-export async function addClass(page: Page, name: string, students: string[]) {
+/** Make another class, which is then open, with a list of students. `more`: its grade, subject and room. */
+export async function addClass(page: Page, name: string, students: string[], more: string[] = []) {
   await page.locator(".top-bar .class-picker-btn").click();
   await page.locator(".top-bar .menu .menu-item", { hasText: "New class" }).click();
-  await page.locator(".modal input").first().fill(name);
+  for (const [i, text] of [name, ...more].entries()) await page.locator(".modal input").nth(i).fill(text);
   await page.locator(".modal button.primary").click();
   await expect(page.locator(".top-bar .class-picker-name")).toHaveText(name);
 

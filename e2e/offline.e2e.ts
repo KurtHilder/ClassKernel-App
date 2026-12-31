@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { expect, nav, reveal, test } from "./fixtures";
+import { addClass, expect, nav, openClass, reveal, settingsTab, test } from "./fixtures";
 
 // When the data folder isn't there at launch (Google Drive still starting),
 // the app waits, then works from this computer's copy, and copies the changes
@@ -49,6 +49,38 @@ test("waits for the folder, works from this computer's copy, and copies the chan
   // Still on the same class, with the register as it was left.
   await nav(page, "Attendance");
   await expect(page.locator(".att-seg").first().locator(".att-btn.A")).toHaveClass(/\bon\b/);
+});
+
+test("a room can be shared meanwhile, and gets another name only once the folder is back", async ({ page }) => {
+  await launchWithoutFolder(page);
+  await page.getByRole("button", { name: "Open this computer's copy now" }).click();
+  await addClass(page, "8C-Science", ["Zane Zulu"]);
+  await openClass(page, "7B-Science");
+  await settingsTab(page, "Room layout");
+  const options = async (what: string) => {
+    await page.getByRole("button", { name: "Room options" }).click();
+    await page.getByRole("button", { name: what }).click();
+  };
+  await options("Share with other classes…");
+  const name = page.locator(".modal").getByRole("textbox");
+  await expect(name).toBeEnabled();
+  await page.locator(".modal").getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Share this room" }).click();
+  await expect(page.locator(".top-bar-title")).toContainText("One room for 7B-Science and 8C-Science");
+  await options("Classes that use this room…");
+  await expect(name).toBeDisabled();
+  await expect(page.locator(".modal")).toContainText("available again once your data folder is back");
+  await page.keyboard.press("Escape");
+
+  await page.evaluate(() => window.__ckDemo!.folderBack());
+  await expect(toast(page)).toContainText("Your data folder is back", { timeout: 15_000 });
+  const onDrive = (rel: string) => page.evaluate((file) => window.__ckDemo!.readOnDrive(file), rel);
+  expect((await onDrive("layouts/Lab 2/desks.csv"))!.trim().split("\n")).toHaveLength(15);
+  expect(await onDrive("classes/8C-Science/class.md")).toContain("layout: Lab 2");
+  await options("Classes that use this room…");
+  await name.fill("Lab 2 upstairs");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".top-bar-title")).toContainText("Lab 2 upstairs");
 });
 
 test("opens this computer's copy by itself after the wait", async ({ page }) => {

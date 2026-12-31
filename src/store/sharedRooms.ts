@@ -167,8 +167,8 @@ async function takeBackNow(label: string, moves: Move[], made: string | null): P
     }),
   );
   await carryOut(dataDir, label, back.filter((m) => m !== null));
-  // (It stays in the list of rooms if the data folder can't be reached just now.)
-  if (made && classesWith(made, app().classes).length === 0) await removeRoom(dataDir, made).catch((e) => console.warn(`Couldn't remove the room ${made}`, e));
+  // (It stays in the list of rooms, as one that no class has, if the data folder can't be reached just now.)
+  if (made && app().folderStatus?.kind !== "copy" && classesWith(made, app().classes).length === 0) await removeRoom(dataDir, made).catch((e) => console.warn(`Couldn't remove the room ${made}`, e));
 }
 
 /** ". 3 students have no seat in it: 2 of 9A and 1 of 10C" */

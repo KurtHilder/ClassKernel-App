@@ -747,10 +747,6 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
   background: var(--md-surface-container); border-radius: var(--md-shape-xs); box-shadow: var(--md-elev-2);
 }
 .popover-label { font-size: 12px; font-weight: 500; color: var(--text-dim); padding-top: 2px; }
-.popover-count {
-  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; text-align: center;
-  background: var(--md-secondary-container); color: var(--md-on-secondary-container);
-}
 
 /* ---------- the room page (components/room/) ----------
    It fills the pane. The toolbar and the column beside the room hold still;
@@ -816,6 +812,14 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
   border-color: var(--md-outline-variant); background: var(--panel); color: var(--text); font-size: 14px; touch-action: pan-y;
 }
 .room-item.rows { min-height: 62px; background: var(--md-secondary-container); border-color: transparent; color: var(--md-on-secondary-container); }
+/* A finger takes an item into the room whichever way it goes. Only where the column doesn't fit does up and down scroll it. */
+@supports (container-type: scroll-state) {
+  .room-side { container: room-side / scroll-state; }
+  .room-item { touch-action: none; }
+  @container room-side scroll-state(scrollable: block) {
+    .room-item { touch-action: pan-y; }
+  }
+}
 .item-picture { flex: none; width: 44px; height: 30px; }
 .item-picture.rows { height: 44px; }
 @container room-page (max-height: 570px) {

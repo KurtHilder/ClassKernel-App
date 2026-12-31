@@ -241,6 +241,16 @@ test("an empty room starts from a ready arrangement, with a seat for everyone, a
   await expect(desks(page)).toHaveCount(5);
 });
 
+test("a lesson without a room leads to the room page, and Done leads back to the lesson", async ({ page }) => {
+  await addClass(page, "8C-Science", ["Zane Zulu", "Yusuf Young", "Xola Xaba"]);
+  await nav(page, "Lesson");
+  await page.getByRole("button", { name: "Draw the room" }).click();
+  await page.getByRole("button", { name: "Put these desks in" }).click();
+  await expect(page.locator(".room-count")).toContainText("seats for 3 students");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Create a seating plan" })).toBeVisible();
+});
+
 test("rows of desks go in together, in line with the ones there", async ({ page }) => {
   await openRoom(page);
   const columns = await Promise.all([1, 2, 3].map(async (n) => (await placeOf(desk(page, n))).x));
@@ -312,6 +322,37 @@ test("an item can be dragged in from the Add column, and Escape takes it back", 
   // Let go of beside the room, it doesn't go in.
   await drag(page, from, { x: tile.x + 20, y: tile.y + 200 });
   await expect(desks(page)).toHaveCount(15);
+});
+
+test.describe("with a finger", () => {
+  test.use({ hasTouch: true });
+
+  test("an item goes from the Add column into the room whichever way it's dragged; in a low window up and down scrolls the column", async ({ page }) => {
+    await openRoom(page);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", points: number[][]) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+    /** From an item in the column to a place just inside the room, steeply up. */
+    const steeplyUp = async (label: string) => {
+      const tile = (await add(page, label).boundingBox())!;
+      const room = (await svgOf(page).boundingBox())!;
+      const [x, y] = [tile.x + tile.width - 20, tile.y + tile.height / 2];
+      const [dx, dy] = [room.x + 60 - x, room.y + 60 - y];
+      expect(-dy).toBeGreaterThan(dx);
+      await touch("touchStart", [[x, y]]);
+      for (let i = 1; i <= 10; i++) await touch("touchMove", [[x + (dx * i) / 10, y + (dy * i) / 10]]);
+      await touch("touchEnd", []);
+    };
+    await steeplyUp("Label");
+    await expect(desks(page)).toHaveCount(15);
+
+    await page.setViewportSize({ width: 1000, height: 560 });
+    const column = page.locator(".room-side");
+    await expect.poll(() => column.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeGreaterThan(20);
+    await steeplyUp("Teacher");
+    await expect.poll(() => column.evaluate((e) => e.scrollTop)).toBeGreaterThan(20);
+    await expect(desks(page)).toHaveCount(15);
+  });
 });
 
 test("several desks are picked with a box, then moved, lined up, copied and undone together", async ({ page }) => {
