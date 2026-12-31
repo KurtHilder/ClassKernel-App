@@ -3,6 +3,7 @@ import { View, useAppPick } from "../store/appStore";
 import { ClassInfo } from "../lib/types";
 import { gradeLabel } from "../lib/format";
 import { PLUGINS, enabledPlugins } from "../plugins/registry";
+import { openImportPage } from "./import/state";
 import NewClassModal from "./NewClassModal";
 import Icon from "./Icon";
 import { openToolLauncher } from "./ToolLauncher";
@@ -52,15 +53,32 @@ export default function HomeView() {
       <div className="home-section">
         <h2>Classes</h2>
         <div className="spacer" />
-        <button className="tonal" onClick={() => setShowNew(true)}>
-          <Icon name="add" size={20} /> New class
-        </button>
+        {active.length > 0 && (
+          <>
+            <button onClick={() => openImportPage()}>
+              <Icon name="unarchive" size={20} /> Import class lists
+            </button>
+            <button className="tonal" onClick={() => setShowNew(true)}>
+              <Icon name="add" size={20} /> New class
+            </button>
+          </>
+        )}
       </div>
 
       {active.length === 0 ? (
-        <div className="panel muted">
-          No classes yet. Create your first class, then add students and design your room from{" "}
-          <b>Settings</b>.
+        <div className="panel home-start">
+          <p>
+            <b>No classes yet.</b> Import your class lists and ClassKernel makes the classes with their students: from Excel, a PDF, or pasted from
+            Adam or an e-mail. Or create a class and add the students yourself.
+          </p>
+          <div className="row">
+            <button className="primary" onClick={() => openImportPage()}>
+              <Icon name="unarchive" size={20} /> Import class lists
+            </button>
+            <button onClick={() => setShowNew(true)}>
+              <Icon name="add" size={20} /> New class
+            </button>
+          </div>
         </div>
       ) : (
         <div className="home-grid">

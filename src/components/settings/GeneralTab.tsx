@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useAppPick } from "../../store/appStore";
 import { SeatNameStyle, UserPrefs } from "../../lib/types";
 import { dateTimeInZone, deviceTimeZone, listTimeZones } from "../../lib/time";
-import RosterSheetTools from "../RosterSheetTools";
+import Icon from "../Icon";
+import TemplateButton from "../import/TemplateButton";
+import { openImportPage } from "../import/state";
 import Segmented from "../Segmented";
 import SavedInput from "../marks/SavedInput";
 import DataSettings from "./DataSettings";
@@ -22,9 +24,9 @@ const PALETTE_OPTIONS: Array<{ value: Palette; label: string }> = [
   { value: "navy", label: "Navy and gold" },
 ];
 
-/** Settings › General: privacy, display size and colours, the keyboard shortcuts, the spreadsheet import, time zone, parent reports and data. */
+/** Settings › General: privacy, display size and colours, the keyboard shortcuts, importing class lists, time zone, parent reports and data. */
 export default function GeneralTab() {
-  const { userPrefs, setUserPrefs } = useAppPick("userPrefs", "setUserPrefs");
+  const { userPrefs, setUserPrefs, setView } = useAppPick("userPrefs", "setUserPrefs", "setView");
   const themeChoice = useTheme((t) => t.choice);
   const setThemeChoice = useTheme((t) => t.setChoice);
   const palette = useTheme((t) => t.palette);
@@ -141,14 +143,17 @@ export default function GeneralTab() {
       </div>
 
       <div className="panel">
-        <h3>Classes and students from a spreadsheet</h3>
+        <h3>Classes and students from a list</h3>
         <p className="muted lead">
-          <b>Template</b> saves a workbook of every class (grade, subject, room) and its students (gender, flags, notes). Fill it in, for
-          example from the school's class lists at the start of the year, then import it: new classes and students are added and changed
-          details updated. Nobody is removed. For one class, use Template and Import spreadsheet on its Students page.
+          <b>Import class lists</b> reads the school's own lists, from Excel, a PDF or pasted text, with all your classes in one go. You see what
+          changes before it's saved. <b>Template</b> saves a workbook of every class (grade, subject, room) and its students (gender, flags,
+          notes), to fill in and import.
         </p>
         <div className="row">
-          <RosterSheetTools />
+          <button onClick={() => openImportPage({ name: "Settings", go: () => setView("settings") })}>
+            <Icon name="unarchive" size={18} /> Import class lists
+          </button>
+          <TemplateButton />
         </div>
       </div>
 

@@ -607,7 +607,7 @@ table.data td input.code-input { font-weight: 700; text-transform: uppercase; }
 }
 .modal:focus { outline: none; }
 .modal h2 { margin: 0 0 16px; font-size: 24px; font-weight: 400; line-height: 32px; }
-.modal input, .modal select, .modal textarea { background: var(--md-surface-container-high); }
+.modal input, .modal select, .modal textarea { background-color: var(--md-surface-container-high); }
 .form-grid { display: grid; grid-template-columns: 110px 1fr; gap: 12px; align-items: center; margin: 12px 0; }
 .form-grid > label { color: var(--text-dim); }
 .modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
@@ -1278,14 +1278,170 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
 .desk-pill.good { background: var(--good-container); border-color: var(--good-outline); color: var(--on-good-container); }
 .desk-pill.bad { background: var(--bad-container); border-color: var(--bad-outline); color: var(--on-bad-container); }
 
+/* ---------- importing students (components/import/) ----------
+   It fills the pane, and only the table of students scrolls. In a low window
+   everything does, with the Import button held at the bottom. */
+.main-pane:has(> .classroom-pane:not([hidden]) > .import-page) { display: flex; flex-direction: column; overflow: hidden auto; }
+.import-page { container: import-page / size; flex: 1; min-height: 240px; overflow-y: auto; margin: -4px; padding: 4px; }
+.import-page p { margin: 0; }
+
+.import-note {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; padding: 8px 8px 8px 14px;
+  border-radius: var(--md-shape-m); background: var(--md-secondary-container); color: var(--md-on-secondary-container); line-height: 20px;
+}
+.import-note.warn { background: var(--warning-container); color: var(--on-warning-container); }
+.import-note > span { flex: 1 1 260px; }
+.import-note button { color: inherit; border-color: currentColor; }
+.import-note .icon-btn { margin: -4px 0; }
+
+/* Where is the list? */
+.import-start { min-height: 100%; display: flex; flex-direction: column; gap: 14px; }
+.import-start > .import-note { margin: 0; }
+.import-ways { flex: 1; min-height: 300px; max-height: 470px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.import-ways > .panel { min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.import-ways h2 { margin: 0; font-size: 18px; line-height: 24px; }
+.import-drop {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center;
+  border: 2px dashed var(--md-outline-variant); border-radius: var(--md-shape-m);
+}
+.import-drop > .icon { color: var(--md-primary); }
+.import-start.over .import-drop { border-color: var(--md-primary); background: color-mix(in srgb, var(--md-primary) 10%, transparent); }
+.import-ways textarea { flex: 1; min-height: 120px; resize: none; line-height: 22px; }
+.import-text-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.import-text-foot button { flex: none; }
+.import-help { display: flex; flex-direction: column; gap: 6px; }
+.import-help summary { width: fit-content; padding: 6px 0; cursor: pointer; font-weight: 500; color: var(--md-primary); }
+.import-help p { max-width: 760px; margin: 2px 0 10px 18px; color: var(--text-dim); }
+.import-help button { margin: 0 0 10px 18px; }
+@container import-page (max-width: 680px) { .import-ways { grid-template-columns: 1fr; max-height: none; } .import-ways textarea { min-height: 160px; } }
+
+/* What the list would do: its classes, the one on screen, and the way on. */
+.import-review { height: 100%; display: grid; column-gap: 16px; grid-template: "notes" auto "class" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); }
+.import-review.several { grid-template: "notes notes" auto "classes class" minmax(0, 1fr) "foot foot" auto / 232px minmax(0, 1fr); }
+.import-notes { grid-area: notes; }
+.import-classes { grid-area: classes; overflow-y: auto; margin: -4px; padding: 4px; }
+.import-classes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.import-classes li { display: flex; align-items: center; padding-left: 14px; border-radius: var(--md-shape-m); }
+.import-classes li > input { flex: none; margin: 0; }
+.import-classes li.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.import-classes li > button {
+  flex: 1; min-width: 0; min-height: 52px; justify-content: space-between; padding: 6px 10px; border: none; border-radius: var(--md-shape-m);
+  color: inherit; font-weight: 400; text-align: left;
+}
+.import-classes li > button > span { min-width: 0; display: flex; flex-direction: column; }
+.import-classes li b { font-weight: 500; overflow-wrap: anywhere; }
+.import-classes li small { font-size: 12px; line-height: 16px; opacity: 0.85; }
+.import-classes li.out b { text-decoration: line-through; }
+.import-classes li .icon { color: var(--warn); }
+.import-classes > .import-tick { margin: 10px 0 0 14px; gap: 10px; font-size: 13px; }
+
+.import-class { grid-area: class; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.import-class.out > :not(.import-into) { opacity: 0.5; }
+.import-class > .import-note { margin: 0; }
+.import-into { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; }
+.import-into > p { align-self: flex-end; padding: 10px 4px; color: var(--text-dim); }
+.import-field { display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 16px; letter-spacing: 0.4px; color: var(--text-dim); }
+.import-field > * { width: 100%; font-size: 14px; }
+.import-field.into, .import-field.name { flex: 1 1 150px; max-width: 220px; }
+.import-field.grade { width: 64px; }
+.import-field.subject { flex: 1 1 150px; max-width: 220px; }
+.import-field.room { width: 92px; }
+.import-field [aria-invalid] { border-color: var(--md-error); box-shadow: inset 0 0 0 1px var(--md-error); }
+.import-about { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.import-about > p { flex: 1 1 200px; }
+.import-tools { display: flex; gap: 8px; }
+.import-left-out { left: auto; right: 0; width: 340px; }
+.import-left-out ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.import-left-out li { display: flex; flex-direction: column; font-size: 13px; line-height: 18px; overflow-wrap: anywhere; }
+.import-left-out b { font-weight: 500; }
+.import-left-out small { font-size: 12px; color: var(--text-dim); }
+
+.import-students { flex: 1; min-height: 0; overflow: auto; border: 1px solid var(--md-outline-variant); border-radius: var(--md-shape-m); background: var(--panel); }
+.import-students table.data { border: none; border-radius: 0; overflow: visible; table-layout: fixed; }
+.import-students table.data td { height: 44px; padding: 4px 12px; overflow-wrap: anywhere; }
+.import-students th.number { width: 88px; }
+.import-students th.gender { width: 72px; }
+.import-students th.what { width: 45%; }
+.import-students th.actions { width: 96px; }
+.import-students thead th { height: 36px; }
+.import-students .import-group th { top: 35px; z-index: 1; padding: 0 8px; background: var(--md-surface-container); font-size: 14px; letter-spacing: 0.1px; color: var(--text); }
+.import-group div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 42px; }
+.import-group h3, .import-group button[aria-expanded] { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 6px 0 2px; border: none; font-size: 14px; font-weight: 500; color: inherit; text-align: left; }
+.import-group h3 { min-height: 40px; }
+.import-group div span { font-weight: 400; opacity: 0.75; }
+.import-group small { font-size: 12px; font-weight: 400; color: var(--text-dim); }
+.import-students .import-group.ask th { background: var(--warning-container); color: var(--on-warning-container); }
+.import-group.ask .small { color: inherit; border-color: currentColor; }
+.import-skipped td { color: var(--text-dim); }
+.import-skipped td:nth-child(-n + 2) { text-decoration: line-through; }
+.import-what { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; line-height: 18px; }
+.import-what b { font-weight: 500; }
+.import-tick { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.import-tick input { flex: none; margin: 0; }
+.import-students .import-tick input { width: 18px; min-height: 0; padding: 0; }
+.import-students td.actions { padding: 0 8px; text-align: right; white-space: nowrap; }
+.import-edit input { width: 100%; }
+
+.import-foot { grid-area: foot; display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.import-foot > p { flex: 1; }
+.import-foot b { font-weight: 500; }
+.import-hurdle { margin-right: auto; padding: 0 16px 0 12px; border-color: transparent; background: var(--warning-container); color: var(--on-warning-container); text-align: left; }
+
+/* In a small window the classes are above the students, not beside them. */
+@container import-page (max-width: 920px) {
+  .import-review.several { grid-template: "notes" auto "classes" auto "class" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); }
+  .import-classes { margin-bottom: 6px; }
+  .import-classes ul { flex-direction: row; flex-wrap: wrap; }
+  .import-classes li { border: 1px solid var(--md-outline-variant); }
+  .import-classes li > button { min-height: 42px; gap: 8px; }
+  .import-classes li small { display: none; }
+  .import-classes > .import-tick { margin-top: 4px; }
+}
+/* In a narrow one, what happens to a student is under the name. */
+@container import-page (max-width: 760px) {
+  .import-students :is(table.data, thead, tbody) { display: block; }
+  .import-students tr {
+    display: grid; align-items: center; border-bottom: 1px solid var(--md-outline-variant);
+    grid-template: "last first number gender actions" auto "what what what what what" auto / minmax(0, 1fr) minmax(0, 1fr) var(--number) var(--gender) 96px;
+  }
+  .import-students tr > :is(th, td) { position: static; width: auto; min-width: 0; height: auto; padding: 4px 8px 4px 12px; border: none; }
+  .import-students .last { grid-area: last; }
+  .import-students .first { grid-area: first; }
+  .import-students .number { grid-area: number; }
+  .import-students .gender { grid-area: gender; }
+  .import-students .actions { grid-area: actions; }
+  .import-students .what { grid-area: what; padding-bottom: 8px; }
+  .import-students td.what:has(.import-what:empty), .import-students th.what { display: none; }
+  .import-students .import-group th { grid-column: 1 / -1; }
+  .import-students thead { position: sticky; top: 0; z-index: 2; background: var(--md-surface-container-low); }
+  .import-students thead tr { min-height: 36px; }
+}
+/* In a low one, all of it scrolls. */
+@container import-page (max-height: 460px) {
+  .import-review, .import-review.several { height: auto; grid-template-rows: none; }
+  .import-students { overflow: clip; }
+  .import-students thead th, .import-students thead { top: -4px; }
+  .import-students .import-group th { position: static; }
+  .import-foot { position: sticky; bottom: -4px; z-index: 3; margin-top: 0; padding: 12px 0 4px; background: var(--md-surface); }
+}
+
+.modal.columns-dialog { width: min(90vw, 600px); }
+.columns-dialog .lead { margin: 0 0 14px; }
+.columns-dialog h3 { margin: 16px 0 8px; font-size: 14px; }
+.import-columns { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.import-columns label { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.import-columns span { min-width: 0; display: flex; flex-direction: column; }
+.import-columns b { font-weight: 500; }
+.import-columns small { font-size: 12px; line-height: 16px; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-columns select { flex: none; width: 200px; }
+
+.home-start p { margin: 0 0 14px; max-width: 720px; }
+
 /* importing marks from a template: what was skipped, and a file made for another test */
 .import-preview { max-width: 640px; }
 .import-preview h3 { font-size: 14px; margin: 12px 0 6px; }
 .import-problems { max-height: 220px; overflow: auto; margin: 0; padding-left: 20px; font-size: 13px; }
 .import-problems li { margin: 2px 0; }
-.import-changes { max-height: 200px; overflow: auto; margin: 8px 0 0; padding-left: 20px; font-size: 13px; }
-.import-changes:empty { display: none; }
-.import-absent summary { cursor: pointer; font-size: 13px; color: var(--text-dim); }
 .import-warning { display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px; border-radius: var(--md-shape-xs); background: var(--warning-container); color: var(--on-warning-container); }
 
 /* an assessment's weight, typed in its row on the Marks page */

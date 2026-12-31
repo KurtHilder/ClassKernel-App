@@ -32,6 +32,16 @@ export const DESTINATIONS: Destination[] = [
 
 export const SETTINGS_DESTINATION: Destination = { views: ["settings"], icon: "settings", label: "Settings", name: "Settings" };
 
+/** A classroom page's name, as the top bar and the switcher give it. */
+export function classroomPageTitle(view: string): string {
+  if (view === "home") return "Home";
+  if (view === "roster") return "Students";
+  if (view === "layout") return "Room layout";
+  if (view === "import") return "Import students";
+  const d = [...DESTINATIONS, SETTINGS_DESTINATION].find((x) => x.views.includes(view as never));
+  return d?.name ?? "";
+}
+
 function NavItem({
   icon,
   label,

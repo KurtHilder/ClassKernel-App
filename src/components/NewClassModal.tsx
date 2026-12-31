@@ -1,7 +1,10 @@
 import { useState } from "react";
+import { useApp } from "../store/appStore";
 import { safeClassName } from "../lib/classNames";
 import { ClassInfo } from "../lib/types";
+import { openImportPage } from "./import/state";
 import Modal from "./Modal";
+import { classroomPageTitle } from "./NavRail";
 
 export default function NewClassModal({
   onClose,
@@ -19,9 +22,13 @@ export default function NewClassModal({
   // Class name doubles as its folder name — keep it filesystem-safe.
   const safeName = safeClassName(name);
 
-  const submit = async () => {
+  const submit = async (isWithStudents: boolean) => {
     if (!safeName) return;
-    if (await onCreate({ name: safeName, year, subject, room, notes: "", archived: false, color: "" })) onClose();
+    if (!(await onCreate({ name: safeName, year, subject, room, notes: "", archived: false, color: "" }))) return;
+    onClose();
+    if (!isWithStudents) return;
+    const { classroomView: from, setView } = useApp.getState();
+    openImportPage(from === "import" ? undefined : { name: classroomPageTitle(from), go: () => setView(from) }, safeName);
   };
 
   return (
@@ -38,7 +45,10 @@ export default function NewClassModal({
       </div>
       <div className="actions">
         <button onClick={onClose}>Cancel</button>
-        <button className="primary" disabled={!safeName} onClick={() => void submit()}>
+        <button disabled={!safeName} onClick={() => void submit(true)}>
+          Create and import students…
+        </button>
+        <button className="primary" disabled={!safeName} onClick={() => void submit(false)}>
           Create class
         </button>
       </div>

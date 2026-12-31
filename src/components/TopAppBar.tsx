@@ -6,7 +6,8 @@ import Icon from "./Icon";
 import ClassPicker from "./ClassPicker";
 import AppSwitcher from "./AppSwitcher";
 import { SendStatus } from "./FolderBanner";
-import { DESTINATIONS, SETTINGS_DESTINATION } from "./NavRail";
+import { leaveImportPage, useImportPage } from "./import/state";
+import { classroomPageTitle } from "./NavRail";
 import { useRoomPageOrigin } from "./room/origin";
 import RoomTitle from "./room/RoomTitle";
 
@@ -14,15 +15,6 @@ import RoomTitle from "./room/RoomTitle";
 // switcher between the classroom and the open tools, and which class you are
 // working with on the right. Choosing the class here, once, replaces the class
 // list the old sidebar carried and the "Editing class" pickers inside Settings.
-
-/** A classroom page's name, as the top bar and the switcher give it. */
-export function classroomPageTitle(view: string): string {
-  if (view === "home") return "Home";
-  if (view === "roster") return "Students";
-  if (view === "layout") return "Room layout";
-  const d = [...DESTINATIONS, SETTINGS_DESTINATION].find((x) => x.views.includes(view as never));
-  return d?.name ?? "";
-}
 
 function pageTitle(view: string, activePlugin: string | null): string {
   if (view === "home") return "ClassKernel";
@@ -46,12 +38,15 @@ export default function TopAppBar() {
   const title = pageTitle(view, activePlugin);
   const classroomPage = classroomPageTitle(classroomView);
   const roomOrigin = useRoomPageOrigin();
+  const importOrigin = useImportPage((s) => s.origin);
   const back = sub
     ? { label: `Back to ${title}`, go: sub.onBack }
     : onTool
       ? { label: `Back to the classroom: ${classroomPage}`, go: goToClassroom }
       : view === "layout"
         ? { label: `Back to ${roomOrigin.name}`, go: roomOrigin.go }
+        : view === "import"
+          ? { label: `Back to ${importOrigin.name}`, go: leaveImportPage }
         : view === "roster"
           ? { label: "Back to Settings", go: () => setView("settings") }
           : null;

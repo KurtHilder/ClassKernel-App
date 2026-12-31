@@ -53,7 +53,7 @@ export async function openClass(page: Page, name: string) {
   await expect(page.locator(".top-bar .class-picker-name")).toHaveText(name);
 }
 
-/** Make another class, which is then open, with a list of students. `more`: its grade, subject and room. */
+/** Make another class, which is then open, with a list of students ("Zane Zulu"). `more`: its grade, subject and room. Ends on its Students page. */
 export async function addClass(page: Page, name: string, students: string[], more: string[] = []) {
   await page.locator(".top-bar .class-picker-btn").click();
   await page.locator(".top-bar .menu .menu-item", { hasText: "New class" }).click();
@@ -63,9 +63,12 @@ export async function addClass(page: Page, name: string, students: string[], mor
 
   await settingsTab(page, "Students");
   await reveal(page);
-  await page.getByRole("button", { name: /Import list/ }).click();
-  await page.locator(".modal textarea").fill(students.join("\n"));
-  await page.locator(".modal button.primary").click();
+  await page.getByRole("button", { name: "Import students…" }).click();
+  // (Surname first, with a comma: then there's no question about which is which.)
+  await page.locator("#import-text").fill(students.map((s) => s.replace(/^(\S+) (.+)$/, "$2, $1")).join("\n"));
+  await page.getByRole("button", { name: "Read the list" }).click();
+  await page.locator(".import-foot .primary").click();
+  await reveal(page);
   await expect(page.locator("table.data tbody tr")).toHaveCount(students.length);
 }
 

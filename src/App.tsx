@@ -9,6 +9,7 @@ import HomeView from "./components/HomeView";
 import RosterView from "./components/RosterView";
 import AttendanceView from "./components/AttendanceView";
 import RoomPage from "./components/room/RoomPage";
+import ImportPage from "./components/import/ImportPage";
 import SeatingView from "./components/SeatingView";
 import LessonView from "./components/LessonView";
 import TeachingStrip from "./components/TeachingStrip";
@@ -56,8 +57,8 @@ export default function App() {
     );
   const explain = useExplanations((e) => e.shown);
   // The open class's colour underlines the top app bar on its own pages (not
-  // Home, Settings or the plugins, which aren't about one class).
-  const classPage = view !== "home" && view !== "settings" && view !== "plugin";
+  // Home, Settings, importing or the plugins, which aren't about one class).
+  const classPage = view !== "home" && view !== "settings" && view !== "import" && view !== "plugin";
   const openClassColour = useApp((s) => s.classes.find((c) => c.name === s.currentClass)?.color ?? "");
   const classColour = classPage ? openClassColour : "";
 
@@ -100,6 +101,21 @@ export default function App() {
     return () => {
       document.removeEventListener("visibilitychange", onHidden);
       unlisten?.();
+    };
+  }, []);
+
+  // A file dropped where nothing takes it would open in the window, in place of the app.
+  useEffect(() => {
+    const refuse = (e: DragEvent) => {
+      if (e.defaultPrevented || !e.dataTransfer?.types.includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "none";
+    };
+    window.addEventListener("dragover", refuse);
+    window.addEventListener("drop", refuse);
+    return () => {
+      window.removeEventListener("dragover", refuse);
+      window.removeEventListener("drop", refuse);
     };
   }, []);
 
@@ -204,9 +220,10 @@ export default function App() {
 
   // Each class gets its pages afresh: nothing half done in one (a student picked
   // up to be seated, a date or filter chosen) carries over into the next. Home
-  // isn't about one class; Settings and Marks stay on the tab or page they were
-  // on, and see to this themselves.
-  const keepsPage = classroomView === "home" || classroomView === "settings" || classroomView === "assessments";
+  // isn't about one class; Settings, Marks and importing stay on the tab or page
+  // they were on, and see to this themselves.
+  const keepsPage = classroomView === "home" || classroomView === "settings" || classroomView === "assessments" || classroomView === "import";
+  const needsClass = classroomView !== "home" && classroomView !== "settings" && classroomView !== "import";
   const pageKey = keepsPage ? classroomView : `${classroomView}|${currentClass}`;
 
   return (
@@ -242,7 +259,7 @@ export default function App() {
             {/* The classroom page stays open under the tools, as it was left (a
                 test's marks half entered, the seating plan chosen). */}
             <div className="classroom-pane" hidden={onTool}>
-              {teaching ? null : !currentClass && classroomView !== "settings" && classroomView !== "home" ? (
+              {teaching ? null : !currentClass && needsClass ? (
                 <EmptyState icon="group" title="No class selected">
                   Pick a class from the menu at the top right, or create one there.
                 </EmptyState>
@@ -252,6 +269,7 @@ export default function App() {
                   {classroomView === "roster" && <RosterView />}
                   {classroomView === "attendance" && <AttendanceView />}
                   {classroomView === "layout" && <RoomPage />}
+                  {classroomView === "import" && <ImportPage />}
                   {classroomView === "seating" && <SeatingView />}
                   {classroomView === "lesson" && <LessonView />}
                   {classroomView === "behaviourLog" && <BehaviourLogView />}

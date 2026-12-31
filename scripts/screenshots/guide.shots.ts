@@ -5,6 +5,7 @@ import { fakeTone, feel, headTo, swingTone, tiltTo } from "../../e2e/sensorFeeds
 import { ReadSheet, readXlsx } from "../../src/lib/xlsxRead";
 import { buildXlsx } from "../../src/lib/xlsx";
 import { VIEW, modal, openTool, panel, prep, seats, shot, shotFrom, shotOf, toTop, toasts } from "./camera";
+import { firstLists, newerLists, pressImport, readFile } from "./classLists";
 
 // Every picture in the user guide. Each test opens a fresh demo class (as the
 // browser tests do), walks one chapter of the guide and saves full-screen
@@ -74,27 +75,12 @@ test("home, the class menu and setting up a class", async ({ page }) => {
   await nav(page, "Class");
   await shot(page, "class-notes");
 
-  // Settings → Students: the privacy cover, then the roster and the import dialog.
+  // Settings → Students: the privacy cover, then the roster.
   await settingsTab(page, "Students");
   await shot(page, "privacy-cover");
   await reveal(page);
   await page.locator("main tbody tr").nth(3).locator("input").nth(5).fill("Extra time in tests");
   await shot(page, "students");
-
-  // The class list as a spreadsheet: change one note, add a student, and a row for another class.
-  const roster = await downloadTemplate(page);
-  const sheet = roster.find((s) => s.name === "Students")!;
-  sheet.rows[2][6] = "Wears glasses";
-  sheet.rows.push(["", "Ndlovu", "Sipho", "30561", "M", "SEN", "", ""]);
-  sheet.rows.push(["9C-Maths", "Mokoena", "Thandi", "", "F", "", "", ""]);
-  await page.getByTestId("roster-import-file").setInputFiles({ name: "7B-Science.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from(rebuild(roster)) });
-  await shotOf(page, modal(page), "roster-import-preview", 2);
-  await modal(page).getByRole("button", { name: "Cancel" }).click();
-
-  await page.getByRole("button", { name: "Import list…" }).click();
-  await modal(page).locator("textarea").fill("Thandi Mokoena\nLiam van der Merwe\nNaidoo, Priya\nSipho Dlamini");
-  await shotOf(page, modal(page), "import-students", 2);
-  await modal(page).getByRole("button", { name: "Cancel" }).click();
 
   // Settings → Seating rules, with one keep-apart pair.
   await settingsTab(page, "Seating rules");
@@ -103,6 +89,30 @@ test("home, the class menu and setting up a class", async ({ page }) => {
   await pickers.nth(1).selectOption({ index: 2 });
   await page.getByRole("button", { name: "Keep apart" }).click();
   await shot(page, "seating-rules");
+});
+
+test("importing class lists", async ({ page }) => {
+  await prep(page);
+  // (A day in January: the names of new classes get the year then.)
+  await page.clock.setFixedTime(new Date("2027-01-12T07:40:00+02:00"));
+  await page.locator("main").getByRole("button", { name: "Import class lists" }).click();
+  await page.locator("#import-text").fill("10A\nAdams, Ben\nBaker, Zoe\nvan der Merwe, Pieter\nDube, Sipho");
+  await page.locator("#import-heard b").first().waitFor();
+  await page.locator("#import-text").blur();
+  await shot(page, "import-start");
+  await page.locator("#import-text").fill("");
+
+  await readFile(page, "Class lists.xlsx", firstLists());
+  await shot(page, "import-review");
+  await page.getByRole("button", { name: "Columns…" }).click();
+  await shotOf(page, modal(page), "import-columns", 2);
+  await modal(page).getByRole("button", { name: "Done" }).click();
+  await pressImport(page);
+
+  // In April, with newer lists.
+  await page.locator("main").getByRole("button", { name: "Import class lists" }).click();
+  await readFile(page, "Class lists April.xlsx", newerLists());
+  await shot(page, "import-changes");
 });
 
 test("the room, and the classes that share it", async ({ page }) => {
@@ -927,7 +937,7 @@ test("settings", async ({ page }) => {
   await settingsTab(page, "General");
   await shot(page, "settings-general");
   await page.setViewportSize({ width: 1280, height: 1100 });
-  await shotOf(page, panel(page, "Classes and students from a spreadsheet"), "settings-classes-spreadsheet", 0);
+  await shotOf(page, panel(page, "Classes and students from a list"), "settings-class-lists", 0);
   // The demo's in-memory folder, shown as a teacher's real one would be.
   await panel(page, "Data")
     .locator("code")
