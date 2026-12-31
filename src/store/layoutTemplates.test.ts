@@ -10,7 +10,7 @@ import { useApp } from "./appStore";
 
 const DIR = "/data";
 const CLS = "7B-Science";
-const desk = (id: string): Desk => ({ id, label: id, shape: "double", x: 100, y: 100, w: 120, h: 60, rotation: 0, color: "", textColor: "", stripColor: "" });
+const desk = (id: string): Desk => ({ id, label: id, shape: "double", x: 100, y: 100, w: 120, h: 60, rotation: 0, color: "", textColor: "", stripColor: "", number: 1 });
 
 class Disk extends MemFS {
   /** Writes to paths ending in this fail, as a full or vanished drive would. */

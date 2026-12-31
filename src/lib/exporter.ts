@@ -9,7 +9,9 @@
 import * as repo from "./repo";
 import { deskSitCounts, pairInsights, studentDeskStats } from "./lessons";
 import { withQuestionCounts, withQuestionTotals } from "./questionMarks";
+import { seatsInRoom } from "./seating";
 import { GRADE_SCALES, assessmentStats, attendanceByStudent, behaviourByStudent, formatDuration, gradeForPct, percentage, visitSeconds } from "./stats";
+import { deskDisplayLabels } from "./tables";
 import { SheetSpec } from "./xlsx";
 import { dateInZone, timeInZone } from "./time";
 import {
@@ -541,8 +543,8 @@ const seatingSheet: Builder = (bundles) => [
     columns: ["Class", "Plan", "Desk", "Desk label", "Seat", "Student ID", "Student"],
     rows: bundles.flatMap((b) => {
       const nameOf = nameLookup(b.students);
-      const deskLabel = new Map(b.desks.map((d) => [d.id, d.label]));
-      return b.seating
+      const deskLabel = deskDisplayLabels(b.desks);
+      return seatsInRoom(b.seating, b.desks)
         .filter((s) => s.studentId)
         .map((s) => [
           b.info.name,

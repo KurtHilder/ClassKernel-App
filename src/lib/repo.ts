@@ -8,7 +8,7 @@
 //   classes/<class>/attendance.csv        date,student_id,status,note
 //   classes/<class>/behaviour.csv         timestamp,student_id,code,points,note
 //   classes/<class>/bathroom.csv          date,student_id,start,end,duration_seconds
-//   classes/<class>/desks.csv             desk_id,label,shape,x,y,w,h,rotation,color,text_color,strip_color
+//   classes/<class>/desks.csv             desk_id,label,shape,x,y,w,h,rotation,color,text_color,strip_color,number
 //   classes/<class>/seating.csv           plan_name,desk_id,seat_index,student_id
 //   classes/<class>/seating_prefs.csv     type,a,b   (random-seating constraints)
 //   classes/<class>/lessons.csv           session_id,date,timestamp,student_id,desk_id,desk_label,seatmates,points,positives,negatives
@@ -31,6 +31,7 @@ import { NOT_COPIED, isDataFile } from "./dataFiles";
 import { CsvRecord, stringifyCsv, num, numOrNull } from "./csv";
 import { readRows } from "./dataRows";
 import { visitSeconds } from "./stats";
+import { withDeskNumbers } from "./tables";
 import { DEFAULT_NOTE_SECTIONS, Note, asKind, notesToRows, renameSectionInNotes, rowsToNotes } from "./notes";
 import {
   ANSWER_BEHAVIOURS,
@@ -373,12 +374,11 @@ export async function saveBathroomVisits(dataDir: string, className: string, vis
 
 // ---------- desks + seating ----------
 
-const DESK_COLS = ["desk_id", "label", "shape", "x", "y", "w", "h", "rotation", "color", "text_color", "strip_color"];
+const DESK_COLS = ["desk_id", "label", "shape", "x", "y", "w", "h", "rotation", "color", "text_color", "strip_color", "number"];
 const VALID_SHAPES: DeskShape[] = ["single", "double", "group4", "group6", "teacher", "door", "window", "label"];
 
-export async function loadDesks(dataDir: string, className: string): Promise<Desk[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "desks.csv"));
-  return rows
+function rowsToDesks(rows: CsvRecord[]): Desk[] {
+  const desks = rows
     .filter((r) => r.desk_id)
     .map((r) => ({
       id: r.desk_id,
@@ -392,10 +392,12 @@ export async function loadDesks(dataDir: string, className: string): Promise<Des
       color: r.color ?? "",
       textColor: r.text_color ?? "",
       stripColor: r.strip_color ?? "",
+      number: num(r.number),
     }));
+  return withDeskNumbers(desks);
 }
 
-export async function saveDesks(dataDir: string, className: string, desks: Desk[]): Promise<void> {
+function desksText(desks: Desk[]): string {
   const rows = desks.map((d) => ({
     desk_id: d.id,
     label: d.label,
@@ -408,8 +410,17 @@ export async function saveDesks(dataDir: string, className: string, desks: Desk[
     color: d.color,
     text_color: d.textColor,
     strip_color: d.stripColor,
+    number: d.number || "",
   }));
-  await getFS().save(p(classDir(dataDir, className), "desks.csv"), stringifyCsv(rows, DESK_COLS));
+  return stringifyCsv(rows, DESK_COLS);
+}
+
+export async function loadDesks(dataDir: string, className: string): Promise<Desk[]> {
+  return rowsToDesks(await loadCsvFile(p(classDir(dataDir, className), "desks.csv")));
+}
+
+export async function saveDesks(dataDir: string, className: string, desks: Desk[]): Promise<void> {
+  await getFS().save(p(classDir(dataDir, className), "desks.csv"), desksText(desks));
 }
 
 // ---------- room configuration (room.csv: key,value) ----------
@@ -668,19 +679,6 @@ export async function saveLayoutTemplate(
   config: RoomConfig,
 ): Promise<void> {
   const dir = templateDir(dataDir, name);
-  const deskRows = desks.map((d) => ({
-    desk_id: d.id,
-    label: d.label,
-    shape: d.shape,
-    x: d.x,
-    y: d.y,
-    w: d.w,
-    h: d.h,
-    rotation: d.rotation,
-    color: d.color,
-    text_color: d.textColor,
-    strip_color: d.stripColor,
-  }));
   // Template keeps display settings but not a class-specific crop.
   const roomRows: Array<{ key: string; value: string | number }> = [
     { key: "front_edge", value: config.frontEdge },
@@ -689,7 +687,7 @@ export async function saveLayoutTemplate(
     { key: "label_font_scale", value: config.labelFontScale },
   ];
   const fs = getFS();
-  await allSaved([fs.save(p(dir, "desks.csv"), stringifyCsv(deskRows, DESK_COLS)), fs.save(p(dir, "room.csv"), stringifyCsv(roomRows, ROOM_COLS))]);
+  await allSaved([fs.save(p(dir, "desks.csv"), desksText(desks)), fs.save(p(dir, "room.csv"), stringifyCsv(roomRows, ROOM_COLS))]);
 }
 
 export async function loadLayoutTemplate(
@@ -697,22 +695,7 @@ export async function loadLayoutTemplate(
   name: string,
 ): Promise<{ desks: Desk[]; config: RoomConfig }> {
   const dir = templateDir(dataDir, name);
-  const deskRows = await loadCsvFile(p(dir, "desks.csv"));
-  const desks: Desk[] = deskRows
-    .filter((r) => r.desk_id)
-    .map((r) => ({
-      id: r.desk_id,
-      label: r.label ?? "",
-      shape: (VALID_SHAPES.includes(r.shape as DeskShape) ? r.shape : "single") as DeskShape,
-      x: num(r.x),
-      y: num(r.y),
-      w: num(r.w, 80),
-      h: num(r.h, 60),
-      rotation: num(r.rotation),
-      color: r.color ?? "",
-      textColor: r.text_color ?? "",
-      stripColor: r.strip_color ?? "",
-    }));
+  const desks = rowsToDesks(await loadCsvFile(p(dir, "desks.csv")));
   const roomRows = await loadCsvFile(p(dir, "room.csv"));
   const kv = new Map(roomRows.map((r) => [r.key, r.value ?? ""]));
   const frontEdge = (VALID_EDGES.includes(kv.get("front_edge") as FrontEdge) ? kv.get("front_edge") : "top") as FrontEdge;

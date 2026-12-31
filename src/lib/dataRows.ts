@@ -75,6 +75,7 @@ const COLUMNS: Record<string, Record<string, Column>> = {
     w: number("the usual size is used"),
     h: number("the usual size is used"),
     rotation: zero,
+    number: number("the desk is given a new one"),
   },
   "lessons.csv": { date: date("the lesson has no proper date"), points: zero, positives: zero, negatives: zero },
   "marks.csv": { mark: blank },

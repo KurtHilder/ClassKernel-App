@@ -4,21 +4,52 @@
 import { Desk, FrontEdge, SEAT_COUNTS, SeatAssignment } from "./types";
 import { frontness } from "./seating";
 
+const hasSeats = (d: Desk) => SEAT_COUNTS[d.shape] > 0;
+
+/** The number in a name like "Desk 7"; 0 in any other. */
+const numberIn = (name: string) => Number(/^desk (\d{1,6})$/i.exec(name.trim())?.[1] ?? 0);
+
 /**
- * Each seat-bearing desk's display label: its own label, or "Desk n" counted
- * in layout order. Lesson history stores these labels, so every view must use
- * the same fallback.
+ * The number for the next new desk. A number isn't given twice: not one that a
+ * desk in the room has, and not one that a saved lesson names (`history`: the
+ * names of the desks in it), whose desk may since have gone.
+ */
+export function nextDeskNumber(desks: Desk[], history: Iterable<string> = []): number {
+  let highest = 0;
+  for (const d of desks) highest = Math.max(highest, d.number, numberIn(d.label));
+  for (const name of history) highest = Math.max(highest, numberIn(name));
+  return highest + 1;
+}
+
+/**
+ * Every desk with seats has a number of its own. In a layout saved before desks
+ * had one (or by an older version, which drops them) they get theirs as they
+ * were counted then, in the layout's order, so the history's "Desk 4" is still
+ * that desk. One added by hand, or with another desk's number, gets the next.
+ */
+export function withDeskNumbers(desks: Desk[], history: Iterable<string> = []): Desk[] {
+  const given = new Set<number>();
+  const keeps = desks.map((d) => {
+    const isOwn = hasSeats(d) && Number.isInteger(d.number) && d.number > 0 && !given.has(d.number);
+    if (isOwn) given.add(d.number);
+    return isOwn;
+  });
+  // (Nothing numbered yet: from 1, whatever a desk is called or the history has.)
+  let next = given.size === 0 ? 1 : nextDeskNumber(desks.filter((_, i) => keeps[i]), history);
+  return desks.map((d, i) => {
+    if (keeps[i]) return d;
+    const number = hasSeats(d) ? next++ : 0;
+    return d.number === number ? d : { ...d, number };
+  });
+}
+
+/**
+ * Each seat-bearing desk's display label: its own label, or "Desk n" by its
+ * number. Lesson history stores these labels, so every view must use the same
+ * fallback.
  */
 export function deskDisplayLabels(desks: Desk[]): Map<string, string> {
-  const m = new Map<string, string>();
-  let n = 0;
-  for (const d of desks) {
-    if (SEAT_COUNTS[d.shape] > 0) {
-      n++;
-      m.set(d.id, d.label.trim() || `Desk ${n}`);
-    }
-  }
-  return m;
+  return new Map(desks.filter(hasSeats).map((d) => [d.id, d.label.trim() || `Desk ${d.number}`]));
 }
 
 export interface TableGroup {
@@ -41,7 +72,7 @@ export function groupSeatsByTable(desks: Desk[], planSeats: SeatAssignment[], fr
   const across = (d: Desk) =>
     frontEdge === "top" || frontEdge === "bottom" ? d.x + d.w / 2 : d.y + d.h / 2;
   const tables = desks
-    .filter((d) => SEAT_COUNTS[d.shape] > 0)
+    .filter(hasSeats)
     .map((d) => ({
       desk: d,
       front: frontness(d.x + d.w / 2, d.y + d.h / 2, frontEdge),

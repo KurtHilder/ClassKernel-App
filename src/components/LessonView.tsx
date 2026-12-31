@@ -66,7 +66,7 @@ export default function LessonView() {
   const { byId, lessonEvents, pointsToday, pointsVisible, statusOf, outNow, outVisitOf } = lesson;
   const batch = useBatchEntry(lesson.logBatch);
 
-  const planSeats = useMemo(() => seatedInPlan(seating, activePlan, byId), [seating, activePlan, byId]);
+  const planSeats = useMemo(() => seatedInPlan(seating, activePlan, byId, desks), [seating, activePlan, byId, desks]);
   // While rerolling, draw the live shuffle frame instead of the saved seats.
   const shownSeats = shuffleFrame ?? planSeats;
   // Who sits where, as lookups: the room plan asks once per seat.

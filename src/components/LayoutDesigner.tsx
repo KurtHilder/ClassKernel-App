@@ -3,6 +3,7 @@ import { NEEDS_DATA_FOLDER, useApp, useAppPick, useWorkingFromCopy } from "../st
 import { newId } from "../lib/id";
 import { DEFAULT_DESK_SIZES, Desk, DeskShape, FrontEdge } from "../lib/types";
 import { PASTEL_PRESETS } from "../lib/tableColours";
+import { withDeskNumbers } from "../lib/tables";
 import { putBack } from "../lib/undo";
 import { useCanvasZoom } from "../hooks/useCanvasZoom";
 import RoomCanvas, { GRID, ROOM_H, ROOM_W, svgPointFromClient, toRoomCoords } from "./RoomCanvas";
@@ -116,8 +117,9 @@ export default function LayoutDesigner() {
       color: "",
       textColor: "",
       stripColor: "",
+      number: 0,
     };
-    void setDesks([...desks, desk]);
+    void setDesks(withDeskNumbers([...desks, desk]));
     setSelected(desk.id);
   };
 

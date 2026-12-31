@@ -1,6 +1,6 @@
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useAppPick } from "../store/appStore";
-import { AttendanceStatus, BehaviourCode, SEAT_COUNTS } from "../lib/types";
+import { AttendanceStatus, BehaviourCode } from "../lib/types";
 import { displayStudentName } from "../lib/privacy";
 import { seatedInPlan } from "../lib/seating";
 import { groupSeatsByTable } from "../lib/tables";
@@ -62,7 +62,7 @@ export default function TeachingStrip() {
   const { byId, lessonEvents, pointsToday, pointsVisible, statusOf, outNow, outVisitOf } = lesson;
   const batch = useBatchEntry(lesson.logBatch);
 
-  const planSeats = useMemo(() => seatedInPlan(seating, activePlan, byId), [seating, activePlan, byId]);
+  const planSeats = useMemo(() => seatedInPlan(seating, activePlan, byId, desks), [seating, activePlan, byId, desks]);
   const tables = useMemo(
     () => groupSeatsByTable(desks, planSeats, roomConfig.frontEdge),
     [desks, planSeats, roomConfig.frontEdge],
@@ -71,15 +71,14 @@ export default function TeachingStrip() {
   const busy = batch.active;
 
   // Table colours: each table's own strip colour, or the next pastel in turn.
-  // The turn is counted in layout order, so a table keeps its colour from
-  // lesson to lesson whoever happens to sit there.
+  // The turn goes by the table's number, so a table keeps its colour from
+  // lesson to lesson whoever happens to sit there, and whatever else is moved,
+  // added or taken out.
   const [colouring, setColouring] = useState(false);
-  const pastelSlot = useMemo(
-    () => new Map(desks.filter((d) => SEAT_COUNTS[d.shape] > 0).map((d, i) => [d.id, i])),
-    [desks],
-  );
-  const fillOf = (deskId: string) =>
-    desks.find((d) => d.id === deskId)?.stripColor || autoTableColour(pastelSlot.get(deskId) ?? 0);
+  const fillOf = (deskId: string) => {
+    const desk = desks.find((d) => d.id === deskId);
+    return desk?.stripColor || autoTableColour((desk?.number ?? 1) - 1);
+  };
   const setTableColour = (deskId: string, hex: string) =>
     void setDesks(desks.map((d) => (d.id === deskId ? { ...d, stripColor: hex } : d)));
   const side = userPrefs.dockSide;

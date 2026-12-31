@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignRandomSeats, seatSlots, seatedInPlan, spreadSlots } from "./seating";
+import { assignRandomSeats, seatSlots, seatedInPlan, seatsInRoom, spreadSlots, withPlanSeats, wouldLoseSeats } from "./seating";
 import { Desk, SeatAssignment, Student } from "./types";
 import { mulberry32 } from "./demo";
 
@@ -25,6 +25,7 @@ const mkDesk = (id: string, x: number, y: number, shape: Desk["shape"] = "double
   color: "",
   textColor: "",
   stripColor: "",
+  number: 1,
 });
 
 describe("seatSlots", () => {
@@ -54,18 +55,49 @@ describe("seatSlots", () => {
   });
 });
 
-describe("seatedInPlan", () => {
-  const seat = (planName: string, seatIndex: number, studentId: string): SeatAssignment => ({ planName, deskId: "d1", seatIndex, studentId });
+describe("who has a seat", () => {
+  const seat = (planName: string, seatIndex: number, studentId: string, deskId = "d1"): SeatAssignment => ({ planName, deskId, seatIndex, studentId });
   const byId = new Map(["a", "b"].map((id) => [id, mkStudent(id)]));
+  const desks = [mkDesk("d1", 0, 0, "group4"), mkDesk("d2", 0, 200, "single"), mkDesk("t", 300, 0, "teacher")];
 
   it("gives one plan's seats", () => {
     const seating = [seat("Default", 0, "a"), seat("Test", 0, "b"), seat("Default", 1, "b")];
-    expect(seatedInPlan(seating, "Default", byId)).toEqual([seating[0], seating[2]]);
+    expect(seatedInPlan(seating, "Default", byId, desks)).toEqual([seating[0], seating[2]]);
   });
 
   it("counts a seat as empty when its student has left the class, or it has none", () => {
     const seating = [seat("Default", 0, "gone"), seat("Default", 1, ""), seat("Default", 2, "a")];
-    expect(seatedInPlan(seating, "Default", byId)).toEqual([seating[2]]);
+    expect(seatedInPlan(seating, "Default", byId, desks)).toEqual([seating[2]]);
+  });
+
+  it("counts a student as unseated when their desk isn't in the room, or has no such seat", () => {
+    const seating = [seat("Default", 0, "a", "taken-out"), seat("Default", 1, "b", "d2")];
+    expect(seatedInPlan(seating, "Default", byId, desks)).toEqual([]);
+    expect(seatsInRoom([...seating, seat("Test", 0, "a", "d2")], desks)).toEqual([seat("Test", 0, "a", "d2")]);
+    // Nor is there one at the teacher's desk.
+    expect(seatedInPlan([seat("Default", 0, "a", "t")], "Default", byId, desks)).toEqual([]);
+  });
+
+  it("keeps the seat of a student whose desk is gone, until they're given another", () => {
+    const lost = seat("Default", 0, "a", "taken-out");
+    const seating = [seat("Test", 0, "a"), lost, seat("Default", 1, "b")];
+    // Someone else is seated: the desk may still come back.
+    const moved = withPlanSeats(seating, "Default", [seat("Default", 2, "b")], desks);
+    expect(moved).toEqual([seat("Test", 0, "a"), lost, seat("Default", 2, "b")]);
+    expect(seatedInPlan(moved, "Default", byId, [...desks, mkDesk("taken-out", 400, 0)])).toEqual([lost, seat("Default", 2, "b")]);
+    // They get another themselves.
+    expect(withPlanSeats(moved, "Default", [seat("Default", 2, "b"), seat("Default", 0, "a")], desks)).toEqual([
+      seat("Test", 0, "a"),
+      seat("Default", 2, "b"),
+      seat("Default", 0, "a"),
+    ]);
+  });
+
+  it("names who would lose a seat, in any plan, with a desk taken out", () => {
+    const students = [mkStudent("a"), mkStudent("b"), mkStudent("c")];
+    const seating = [seat("Default", 0, "b"), seat("Default", 0, "a", "d2"), seat("Test", 1, "a"), seat("Default", 9, "c"), seat("Default", 1, "left")];
+    expect(wouldLoseSeats(seating, desks, new Set(["d1"]), students).map((s) => s.id)).toEqual(["a", "b"]);
+    expect(wouldLoseSeats(seating, desks, new Set(["t"]), students)).toEqual([]);
   });
 });
 
