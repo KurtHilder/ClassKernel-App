@@ -5,7 +5,7 @@
 
 import { ROOM_H, ROOM_W, ViewBox, boxRound, seenBox } from "./room";
 import { seatGrid } from "./seating";
-import { Desk, FrontEdge } from "./types";
+import { Desk, FrontEdge, SEAT_COUNTS } from "./types";
 
 /** The step that desks move in: half the distance between the dots on the floor. */
 export const STEP = 10;
@@ -189,6 +189,12 @@ export function wallOf(d: Desk): FrontEdge | null {
   return null;
 }
 
+/** The wall that several doors or windows are all on. */
+function sharedWall(desks: Desk[]): FrontEdge | null {
+  const wall = desks.every(isFixture) ? wallOf(desks[0]) : null;
+  return desks.every((d) => wallOf(d) === wall) ? wall : null;
+}
+
 /** A door or window flat against a wall, its middle as near as it can be to `at` along it. */
 function onWall(d: Desk, wall: FrontEdge, at: number): Desk {
   const isUpright = wall === "left" || wall === "right";
@@ -201,7 +207,8 @@ function onWall(d: Desk, wall: FrontEdge, at: number): Desk {
 /**
  * Desks being dragged, `dx` and `dy` from where they were picked up (`start`):
  * they move as one, stop at the walls, and line up with the others that they
- * pass close by. A door or window on its own goes onto the wall it is near.
+ * pass close by. A door or window on its own goes onto the wall it is near;
+ * several on one wall slide along it.
  */
 export function dragged(start: Desk[], others: Desk[], dx: number, dy: number, front: FrontEdge): { desks: Desk[]; guides: Guide[] } {
   if (start.length === 1 && isFixture(start[0])) {
@@ -213,6 +220,12 @@ export function dragged(start: Desk[], others: Desk[], dx: number, dy: number, f
     if (away <= WALL_REACH) return { desks: [onWall(start[0], wall, wall === "top" || wall === "bottom" ? x : y)], guides: [] };
   }
   const from = sizeOf(start);
+  const wall = start.length > 1 ? sharedWall(start) : null;
+  if (wall) {
+    const isAcross = wall === "top" || wall === "bottom";
+    const along = isAcross ? between(round(from.x + dx), 0, ROOM_W - from.w) - from.x : between(round(from.y + dy), 0, ROOM_H - from.h) - from.y;
+    return { desks: shifted(start, isAcross ? along : 0, isAcross ? 0 : along), guides: [] };
+  }
   // Something that stood on the strip along the front wall before may stay there.
   const floor = boxRound([floorOf(front), from])!;
   const free = { ...from, x: from.x + dx, y: from.y + dy };
@@ -288,9 +301,25 @@ export function resized(d: Desk, dw: number, dh: number, front: FrontEdge): Desk
 const ROOMY: ReadonlyArray<{ along: number; deep: number; wall: number }> = [
   { along: 60, deep: 40, wall: 40 },
   { along: 40, deep: 40, wall: 20 },
-  { along: 20, deep: 20, wall: 0 },
+  { along: 20, deep: 20, wall: 10 },
   { along: 0, deep: 0, wall: 0 },
 ];
+
+/** The gaps that most desks have to the next one, along the rows and from row to row: new desks keep them. Null when there's none. */
+export function usualGaps(desks: Desk[], front: FrontEdge): { along: number | null; deep: number | null } {
+  const boxes = desks.filter((d) => SEAT_COUNTS[d.shape] > 0).map(seenBox);
+  const usual = (axis: Axis) => {
+    const all = boxes.map((b) => stretch(b, axis));
+    const count = new Map<number, number>();
+    for (const s of all) {
+      const next = neighbour(s, all, "after");
+      const gap = next ? next.lo - s.hi : -1;
+      if (gap >= 2 * STEP && gap <= WIDEST_GAP) count.set(gap, (count.get(gap) ?? 0) + 1);
+    }
+    return [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ?? null;
+  };
+  return front === "top" || front === "bottom" ? { along: usual("x"), deep: usual("y") } : { along: usual("y"), deep: usual("x") };
+}
 
 /** How far from the front wall the rows of desks start: the teacher's desk goes in front of them. */
 export const FIRST_ROW = 130;
@@ -305,7 +334,7 @@ export function freeSpot(desks: Desk[], size: { w: number; h: number }, front: F
   const isAcross = front === "top" || front === "bottom";
   const floor = floorOf(front);
   const taken = desks.map(seenBox);
-  const seats = desks.filter((d) => !isFixture(d)).map(seenBox);
+  const seats = desks.filter((d) => SEAT_COUNTS[d.shape] > 0).map(seenBox);
   // How far a box's near edge is from the front wall, and back again.
   const depth = (b: ViewBox) => (front === "top" ? b.y : front === "bottom" ? ROOM_H - b.y - b.h : front === "left" ? b.x : ROOM_W - b.x - b.w);
   const at = (along: number, deep: number) =>
@@ -316,16 +345,19 @@ export function freeSpot(desks: Desk[], size: { w: number; h: number }, front: F
   const steps = (lo: number, hi: number) => Array.from({ length: Math.max(0, Math.floor((hi - lo) / (2 * STEP)) + 1) }, (_, i) => lo + i * 2 * STEP);
   const width = isAcross ? ROOM_W : ROOM_H;
   const length = isAcross ? ROOM_H : ROOM_W;
-  const starts = seats.map((b) => (isAcross ? b.x : b.y));
-  const rows = [...new Set(seats.map(depth))].filter((d) => d >= from).sort((a, b) => a - b);
+  // In line with the desks that are there, or next after them with the same gap.
+  const gaps = usualGaps(desks, front);
+  const next = (gap: number | null, ends: number[]) => (gap === null ? [] : ends.map((end) => end + gap));
+  const inOrder = (all: number[]) => [...new Set(all)].sort((a, b) => a - b);
+  const starts = inOrder([...seats.map((b) => (isAcross ? b.x : b.y)), ...next(gaps.along, seats.map((b) => (isAcross ? b.x + b.w : b.y + b.h)))]);
+  const rows = inOrder([...seats.map(depth), ...next(gaps.deep, seats.map((b) => depth(b) + (isAcross ? b.h : b.w)))]).filter((d) => d >= from);
   for (const start of from > BOARD ? [from, BOARD] : [BOARD]) {
     for (const { along, deep, wall } of ROOMY) {
       const clear = grown(floor, -wall, -wall);
       const area = within ? boxIn(clear, within) : clear;
       if (!area) continue;
-      const across = [...new Set([...steps(wall, width), ...starts])].sort((a, b) => a - b);
       for (const row of [...rows, ...steps(start, length)]) {
-        for (const a of across) {
+        for (const a of [...starts, ...steps(wall, width)]) {
           const box = { w: size.w, h: size.h, ...at(a, row) };
           if (!isInside(box, area)) continue;
           const room = isAcross ? grown(box, along, deep) : grown(box, deep, along);
@@ -377,14 +409,28 @@ function gapBeside(box: ViewBox, others: ViewBox[], axis: Axis, usual: number): 
 /**
  * How far from these desks a copy of them goes: beside them with the gap that
  * they have to their neighbours, or behind a row, and never on top of another
- * desk. Null when there's no room for one.
+ * desk. Doors and windows are copied along their wall. Null when there's no
+ * room for one.
  */
 export function copyShift(selected: Desk[], all: Desk[], front: FrontEdge): { dx: number; dy: number } | null {
   const box = sizeOf(selected);
   const chosen = new Set(selected.map((d) => d.id));
-  const isOnlyFixtures = selected.every(isFixture);
-  const floor = isOnlyFixtures ? { x: 0, y: 0, w: ROOM_W, h: ROOM_H } : floorOf(front);
+  const floor = selected.every(isFixture) ? { x: 0, y: 0, w: ROOM_W, h: ROOM_H } : floorOf(front);
   const taken = all.map(seenBox);
+  const isClear = (dx: number, dy: number, gap = 0) =>
+    isInside({ ...box, x: box.x + dx, y: box.y + dy }, floor) &&
+    !selected.some((d) => {
+      const b = seenBox(d);
+      return taken.some((t) => overlaps(grown(t, gap, gap), { ...b, x: b.x + dx, y: b.y + dy }));
+    });
+  const wall = sharedWall(selected);
+  if (wall) {
+    const isAcross = wall === "top" || wall === "bottom";
+    for (let by = (isAcross ? box.w : box.h) + 2 * STEP; by < ROOM_W; by += 2 * STEP) {
+      for (const to of isAcross ? [{ dx: by, dy: 0 }, { dx: -by, dy: 0 }] : [{ dx: 0, dy: by }, { dx: 0, dy: -by }]) if (isClear(to.dx, to.dy, STEP)) return to;
+    }
+    return null;
+  }
   const others = all.filter((d) => !chosen.has(d.id) && !isFixture(d)).map(seenBox);
   const across = box.w + gapBeside(box, others, "x", 60);
   const down = box.h + gapBeside(box, others, "y", 40);
@@ -396,11 +442,7 @@ export function copyShift(selected: Desk[], all: Desk[], front: FrontEdge): { dx
   const sides = front === "right" ? [left, right] : [right, left];
   // A row goes on behind itself; one desk, or a column of them, beside itself.
   const isRow = selected.length > 1 && box.w > box.h;
-  for (const { dx, dy } of isRow ? [...back, ...sides] : [...sides, ...back]) {
-    const to = { ...box, x: box.x + dx, y: box.y + dy };
-    if (isInside(to, floor) && !selected.some((d) => { const b = seenBox(d); const c = { ...b, x: b.x + dx, y: b.y + dy }; return taken.some((t) => overlaps(t, c)); })) return { dx, dy };
-  }
-  if (isOnlyFixtures) return null;
+  for (const to of isRow ? [...back, ...sides] : [...sides, ...back]) if (isClear(to.dx, to.dy)) return to;
   const spot = freeSpot(all, box, front);
   return spot && { dx: spot.x - box.x, dy: spot.y - box.y };
 }

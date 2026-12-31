@@ -1,7 +1,7 @@
 // The seating plan read as a list of tables — what the teaching strip shows
 // instead of the drawn room. Pure, so the ordering is unit-tested.
 
-import { Desk, FrontEdge, SEAT_COUNTS, SeatAssignment } from "./types";
+import { Desk, DeskShape, FrontEdge, SEAT_COUNTS, SeatAssignment } from "./types";
 import { frontness } from "./seating";
 
 const hasSeats = (d: Desk) => SEAT_COUNTS[d.shape] > 0;
@@ -43,13 +43,21 @@ export function withDeskNumbers(desks: Desk[], history: Iterable<string> = []): 
   });
 }
 
+/** What the things without seats are called until they get a name. */
+const PLAIN_NAMES: Partial<Record<DeskShape, string>> = { teacher: "Teacher", door: "Door", window: "Window", label: "Label" };
+
+/** What an item in the room is called without a name of its own: a desk with seats goes by its number. */
+export const plainName = (d: Pick<Desk, "shape" | "number">): string => PLAIN_NAMES[d.shape] ?? `Desk ${d.number}`;
+
+export const itemName = (d: Desk): string => d.label.trim() || plainName(d);
+
 /**
  * Each seat-bearing desk's display label: its own label, or "Desk n" by its
  * number. Lesson history stores these labels, so every view must use the same
  * fallback.
  */
 export function deskDisplayLabels(desks: Desk[]): Map<string, string> {
-  return new Map(desks.filter(hasSeats).map((d) => [d.id, d.label.trim() || `Desk ${d.number}`]));
+  return new Map(desks.filter(hasSeats).map((d) => [d.id, itemName(d)]));
 }
 
 export interface TableGroup {

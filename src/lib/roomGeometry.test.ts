@@ -117,6 +117,30 @@ describe("doors and windows", () => {
     expect(seenBox(wallSpot(desk("door", 0, 0), [], "bottom")!).y).toBeGreaterThan(ROOM_H / 2);
   });
 
+  it("slide along their wall when several are dragged together", () => {
+    const windows = [150, 340].map((y) => dragged([desk("window", 300, y)], [], -360, 0, "top").desks[0]);
+    expect(windows.map(wallOf)).toEqual(["left", "left"]);
+    const { desks } = dragged(windows, [], 300, 57, "top");
+    expect(desks.map(wallOf)).toEqual(["left", "left"]);
+    expect(desks.map((d, i) => seenBox(d).y - seenBox(windows[i]).y)).toEqual([60, 60]);
+    expect(Math.max(...dragged(windows, [], 0, 900, "top").desks.map((d) => seenBox(d).y + seenBox(d).h))).toBe(ROOM_H);
+  });
+
+  it("are copied along their wall, clear of the others on it", () => {
+    const window = wallSpot(desk("window", 0, 0), [], "top")!;
+    const copy = (from: Desk[], all: Desk[]) => {
+      const to = copyShift(from, all, "top");
+      return to && shifted(from, to.dx, to.dy);
+    };
+    const [second] = copy([window], [window])!;
+    expect(wallOf(second)).toBe("left");
+    expect(seenBox(second).y).toBe(seenBox(window).y + 180);
+    const [third] = copy([window], [window, second])!;
+    expect([wallOf(third), seenBox(third).y]).toEqual(["left", seenBox(window).y + 360]);
+    // Three fill the wall.
+    expect(copy([window], [window, second, third])).toBeNull();
+  });
+
   it("go on to another wall when one is full", () => {
     const all: Desk[] = [];
     for (let i = 0; i < 16; i++) {
@@ -218,6 +242,15 @@ describe("a place for something new", () => {
     expect(all.length).toBeGreaterThanOrEqual(20);
     // The first four make the front row, with the same gap between them.
     expect(all.slice(0, 4).map(at)).toEqual([[40, FIRST_ROW], [260, FIRST_ROW], [480, FIRST_ROW], [700, FIRST_ROW]]);
+  });
+
+  it("goes on with the row that is there, then starts the next one under the first desk", () => {
+    const three = [90, 370, 650].map((x) => desk("double", x, 200));
+    const spot = freeSpot(three.slice(0, 2), { w: 160, h: 60 }, "top");
+    expect(spot).toEqual({ x: 650, y: 200 });
+    expect(freeSpot(three, { w: 160, h: 60 }, "top", 200)).toEqual({ x: 90, y: 300 });
+    // The teacher's desk isn't a row.
+    expect(freeSpot([desk("teacher", 380, 40)], { w: 160, h: 60 }, "top")).toEqual({ x: 40, y: FIRST_ROW });
   });
 
   it("starts from the front, whichever wall that is", () => {

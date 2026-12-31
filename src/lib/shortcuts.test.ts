@@ -8,7 +8,8 @@ describe("keyboard shortcuts", () => {
   it("numbers the pages as the navigation rail lists them, then Settings at its foot", () => {
     // Read from the rail's own source, so a page moved there can't leave its key behind.
     const rail = readFileSync("src/components/NavRail.tsx", "utf8");
-    const places = [...rail.matchAll(/\{ views: \["(\w+)"\], icon: "\w+", label: "[^"]+", name: "([^"]+)" \}/g)].map((m) => ({
+    // (The first of a place's pages is the one it opens.)
+    const places = [...rail.matchAll(/\{ views: \["(\w+)"(?:, "\w+")*\], icon: "\w+", label: "[^"]+", name: "([^"]+)" \}/g)].map((m) => ({
       view: m[1],
       name: m[2],
     }));

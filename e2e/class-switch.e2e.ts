@@ -34,6 +34,7 @@ async function addOtherClass(page: Page) {
   await expect(students(page)).toHaveCount(4);
 
   await settingsTab(page, "Room layout");
+  await page.getByRole("button", { name: "Start with an empty room" }).click();
   await page.getByRole("button", { name: "Double", exact: true }).click();
   await nav(page, "Seats");
   await page.locator(".roster-chips .chip").first().click();

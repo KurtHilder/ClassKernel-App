@@ -9,7 +9,7 @@ import { inModal, modalOpen } from "../components/Modal";
  * also leaving teaching mode. A dialog opened over the pop-up keeps both its
  * taps and its Escape.
  */
-export function useDismissOnOutside(ref: RefObject<HTMLElement | null>, open: boolean, onDismiss: () => void) {
+export function useDismissOnOutside(ref: RefObject<HTMLElement | null>, open: boolean, onDismiss: (how: "tap" | "escape") => void) {
   // The latest callback, so the listener needn't be re-added on every render.
   const dismiss = useRef(onDismiss);
   dismiss.current = onDismiss;
@@ -17,12 +17,12 @@ export function useDismissOnOutside(ref: RefObject<HTMLElement | null>, open: bo
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !inModal(e.target)) dismiss.current();
+      if (ref.current && !ref.current.contains(e.target as Node) && !inModal(e.target)) dismiss.current("tap");
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || modalOpen()) return;
       e.preventDefault();
-      dismiss.current();
+      dismiss.current("escape");
     };
     document.addEventListener("pointerdown", onDown, true);
     window.addEventListener("keydown", onKey, true);

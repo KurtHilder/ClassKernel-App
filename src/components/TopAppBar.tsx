@@ -7,6 +7,8 @@ import ClassPicker from "./ClassPicker";
 import AppSwitcher from "./AppSwitcher";
 import { SendStatus } from "./FolderBanner";
 import { DESTINATIONS, SETTINGS_DESTINATION } from "./NavRail";
+import { useRoomPageOrigin } from "./room/origin";
+import RoomTitle from "./room/RoomTitle";
 
 // The bar across the top of every page: where you are on the left, the
 // switcher between the classroom and the open tools, and which class you are
@@ -43,13 +45,16 @@ export default function TopAppBar() {
   const sub = useSubPageStore((st) => (onTool ? null : st.page));
   const title = pageTitle(view, activePlugin);
   const classroomPage = classroomPageTitle(classroomView);
+  const roomOrigin = useRoomPageOrigin();
   const back = sub
     ? { label: `Back to ${title}`, go: sub.onBack }
     : onTool
       ? { label: `Back to the classroom: ${classroomPage}`, go: goToClassroom }
-      : view === "roster" || view === "layout"
-        ? { label: "Back to Settings", go: () => setView("settings") }
-        : null;
+      : view === "layout"
+        ? { label: `Back to ${roomOrigin.name}`, go: roomOrigin.go }
+        : view === "roster"
+          ? { label: "Back to Settings", go: () => setView("settings") }
+          : null;
   const explained = onTool && !!activePlugin && EXPLAINED_TOOLS.has(activePlugin);
   // The title gives up room to the switcher while any tool is open.
   const hasTools = useApp((s) => s.openTools.length > 0);
@@ -70,6 +75,8 @@ export default function TopAppBar() {
             {sub.title}
             {sub.detail && <span className="top-bar-detail"> ({sub.detail})</span>}
           </>
+        ) : view === "layout" ? (
+          <RoomTitle />
         ) : (
           title
         )}

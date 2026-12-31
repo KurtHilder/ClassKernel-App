@@ -9,6 +9,7 @@ import { useBatchEntry } from "../hooks/useBatchEntry";
 import { useDismissOnOutside } from "../hooks/useDismissOnOutside";
 import { usePageKeys } from "../hooks/usePageKeys";
 import RoomCanvas from "./RoomCanvas";
+import { openRoomPage } from "./room/origin";
 import { fitView } from "../lib/room";
 import StudentPicker from "./StudentPicker";
 import StudentActions from "./StudentActions";
@@ -168,8 +169,8 @@ export default function LessonView() {
         ) : null}
         <div className="panel">
           You need a room layout and a seating plan first.{" "}
-          <button className="small" onClick={() => setView(desks.length === 0 ? "layout" : "seating")}>
-            {desks.length === 0 ? "Design your room" : "Create a seating plan"} <Icon name="chevron_right" size={18} />
+          <button className="small" onClick={() => (desks.length === 0 ? openRoomPage({ name: "Lesson", go: () => setView("lesson") }) : setView("seating"))}>
+            {desks.length === 0 ? "Draw the room" : "Create a seating plan"} <Icon name="chevron_right" size={18} />
           </button>
         </div>
       </div>

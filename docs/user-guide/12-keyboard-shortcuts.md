@@ -130,10 +130,20 @@ In any dialog: a question, a note, a comment.
 
 ### Room layout
 
-In **Settings → Room layout** (see [Setting up a class](02-setting-up-a-class.md#room-layout)).
+On the page where you arrange the room (see [Setting up a class](02-setting-up-a-class.md#room-layout)).
 
 | Keys | What they do |
 | --- | --- |
+| **Ctrl+Z** | Undo |
+| **Ctrl+Y** or **Ctrl+Shift+Z** | Redo |
+| **Tab**, then **Enter** | Go to the next desk, and pick it |
+| **Shift+Click** | Pick another one as well |
+| **Ctrl+A** | Pick everything in the room |
+| **←** **→** **↑** **↓** | Move what is picked |
+| **R** | Turn what is picked |
+| **Ctrl+D** | Copy what is picked |
+| **Delete** or **Backspace** | Delete what is picked |
+| **Esc** | Put back what you're dragging, or let go of what is picked |
 | **Ctrl++** / **Ctrl+−** | Zoom in or out (**Ctrl** with the plus or minus key) |
 | **Ctrl+Wheel** or **Alt+Wheel** | Zoom with the mouse wheel |
 | **Ctrl+0** | Fit the whole room |

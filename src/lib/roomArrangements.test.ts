@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Arrangement, ArrangementKind, SEATS_AT, arranged, fitted, mostOf, rowsBeside, seatCount, seatsIn, suggested, teacherSpot } from "./roomArrangements";
+import { Arrangement, ArrangementKind, SEATS_AT, arranged, fitted, mostOf, rowsBeside, seatCount, seatsIn, suggested, suggestedRows, teacherSpot } from "./roomArrangements";
 import { floorOf, overlaps } from "./roomGeometry";
 import { ROOM_H, ROOM_W, boxRound, seenBox } from "./room";
 import { Desk, FrontEdge } from "./types";
@@ -56,6 +56,13 @@ describe("ready arrangements", () => {
           expect(fitted(a, front)).toEqual(a);
           // No more than a row to spare.
           expect(seatsIn(a) - students).toBeLessThan(a.kind === "horseshoe" ? a.seats : a.seats * a.across + a.seats);
+          for (const seats of SEATS_AT[kind]) {
+            const other = suggested(kind, students, front, seats);
+            expect(other.seats).toBe(seats);
+            const max = mostOf(seats, front);
+            const isFull = kind === "horseshoe" ? other.desks === max.desks : other.rows * other.across === max.rows * max.across;
+            expect(seatsIn(other) >= students || isFull).toBe(true);
+          }
         }
       }
     }
@@ -63,7 +70,7 @@ describe("ready arrangements", () => {
 
   it("puts 28 students in five rows of three doubles, in the middle of the room", () => {
     const a = suggested("rows", 28, "top");
-    expect(a).toEqual({ kind: "rows", rows: 5, across: 3, seats: 2, desks: 1 });
+    expect(a).toMatchObject({ kind: "rows", rows: 5, across: 3, seats: 2 });
     expect(seatsIn(a)).toBe(30);
     const box = boxRound(boxes(arranged(a, "top").slice(1)))!;
     expect(box.x).toBe(ROOM_W - box.x - box.w);
@@ -118,11 +125,43 @@ describe("rows added to a room", () => {
     expectFits([...front, ...more], "top");
   });
 
+  it("keep the columns and the gaps of the rows that are there", () => {
+    for (const front of FRONTS) {
+      // Taking out the last two rows of five, and adding two, comes to the same room.
+      const five = arranged(rows(5, 2), front);
+      const more = rowsBeside(rows(2, 2), asDesks(five.slice(0, 7)), front)!;
+      expect(boxes(more)).toEqual(boxes(five.slice(7)));
+    }
+    // A column goes beside the rows, desk for desk in line with them.
+    const three = asDesks(arranged(rows(3, 2), "top"));
+    const column = rowsBeside(rows(3, 1), three, "top")!;
+    expectFits([...three, ...column], "top");
+    expect(column.map((d) => d.y)).toEqual([1, 3, 5].map((i) => three[i].y));
+  });
+
   it("close up when there's less space, and don't go in when there's none", () => {
     const full = asDesks(arranged(rows(5, 4), "top"));
     expect(rowsBeside(rows(1, 3), full, "top")).toBeNull();
     const most = asDesks(arranged(rows(3, 4), "top"));
     expectFits([...most, ...rowsBeside(rows(1, 4), most, "top")!], "top");
+  });
+
+  it("start as many as the class still needs, or as there is space for", () => {
+    expect(suggestedRows([], 24, "top")).toMatchObject({ rows: 4, across: 3 });
+    const some = asDesks(arranged(rows(3, 3), "top"));
+    expect(suggestedRows(some, 24, "top")).toMatchObject({ rows: 1, across: 3 });
+    expect(suggestedRows(some, 10, "top")).toMatchObject({ rows: 1, across: 3 });
+    const full = asDesks(arranged(rows(6, 4), "top"));
+    const last = suggestedRows(full, 60, "top");
+    expect(last.rows * last.across).toBeLessThan(6);
+    expect(rowsBeside(last, full, "top")).toHaveLength(last.rows * last.across);
+  });
+
+  it("have the whole room when it has no seats yet", () => {
+    const teacher = asDesks(arranged(rows(1, 1), "top")).slice(0, 1);
+    const all = rowsBeside(rows(4, 3), teacher, "top")!;
+    expect(all.map((d) => d.x).slice(0, 3)).toEqual([90, 370, 650]);
+    expectFits([...teacher, ...all], "top");
   });
 
   it("face the front of the room, wherever it is", () => {
@@ -136,8 +175,10 @@ describe("rows added to a room", () => {
 
 describe("the teacher's desk", () => {
   it("goes in the middle of the front, unless something is there", () => {
-    expect(teacherSpot([], "top")).toEqual({ x: 380, y: 40 });
-    expect(teacherSpot([], "bottom")).toEqual({ x: 380, y: ROOM_H - 100 });
+    expect(teacherSpot([], "top")).toMatchObject({ x: 380, y: 40, rotation: 0 });
+    expect(teacherSpot([], "bottom")).toMatchObject({ x: 380, y: ROOM_H - 100 });
+    // Along the wall that the whiteboard is on.
+    expect(seenBox(teacherSpot([], "left")!)).toEqual({ x: 40, y: (ROOM_H - 140) / 2, w: 60, h: 140 });
     expect(teacherSpot(asDesks(arranged(suggested("rows", 24, "top"), "top")), "top")).toBeNull();
   });
 });

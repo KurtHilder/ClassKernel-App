@@ -1,10 +1,10 @@
-import { ReactNode } from "react";
-import { Desk, FrontEdge } from "../lib/types";
+import { ReactNode, SVGAttributes, useId } from "react";
+import { Desk, DeskShape, FrontEdge, SEAT_COUNTS } from "../lib/types";
 import { seatSlots, SeatSlot } from "../lib/seating";
-import { GRID, ROOM_H, ROOM_W } from "../lib/room";
+import { GRID, ROOM_H, ROOM_W, ViewBox, seenBox } from "../lib/room";
+import { isFixture, wallOf } from "../lib/roomGeometry";
+import { itemName } from "../lib/tables";
 import { IconGlyph, IconName } from "./Icon";
-
-export { GRID, ROOM_H, ROOM_W };
 
 export interface SeatContent {
   label: string; // short name to show on the seat (fallback when no name parts)
@@ -30,98 +30,84 @@ export interface SeatBadge {
 
 interface Props {
   desks: Desk[];
-  selectedDeskId?: string | null;
+  /** On the room page: the walls and the floor's dots are drawn, and the seats are plain. */
   editable?: boolean;
+  /** The desks picked on the room page. */
+  selected?: ReadonlySet<string>;
+  /** What the room page adds to a desk: a way to pick it, and to move it. */
+  deskProps?: (desk: Desk) => SVGAttributes<SVGGElement>;
   frontEdge?: FrontEdge;
   /** Font size multipliers (1 = default) for names, desk labels and label boxes. */
   seatFontScale?: number;
   deskFontScale?: number;
   labelFontScale?: number;
   /** Show only this region of the room, scaled up to the container width. */
-  crop?: { x: number; y: number; w: number; h: number } | null;
+  crop?: ViewBox | null;
   /**
    * Fill the containing box (teaching mode), drawing the room as large as it
    * fits without distortion, instead of sizing to the container's width.
    */
   fill?: boolean;
-  /** The room designer's zoom (1 = one room unit per pixel); ignored when cropped. */
+  /** The room page's zoom (1 = one room unit per pixel); ignored when cropped. */
   zoom?: number;
   seatContent?: (deskId: string, seatIndex: number) => SeatContent;
   /** x/y are pixel coordinates relative to the .canvas-wrap element (popover anchoring). */
   onSeatClick?: (deskId: string, seatIndex: number, x: number, y: number) => void;
-  onDeskPointerDown?: (deskId: string, e: React.PointerEvent) => void;
-  onCanvasPointerDown?: (e: React.PointerEvent) => void;
-  onCanvasPointerMove?: (e: React.PointerEvent) => void;
-  onCanvasPointerUp?: (e: React.PointerEvent) => void;
+  /** Drawn under the desks and over them. */
+  under?: ReactNode;
   children?: ReactNode;
 }
 
-/**
- * Client position → the designer canvas's room coordinates. With a viewBox
- * (the zoomable designer) it maps across the drawn box, which takes both the
- * designer's zoom and the app display zoom with it; without one it divides
- * out the app display zoom (client rects are in zoomed pixels; the SVG's
- * layout width is not).
- */
-export function svgPointFromClient(svg: SVGSVGElement, clientX: number, clientY: number): { x: number; y: number } {
-  const rect = svg.getBoundingClientRect();
-  const vb = svg.viewBox?.baseVal;
-  if (vb && vb.width > 0 && vb.height > 0 && rect.width > 0 && rect.height > 0) {
-    return { x: vb.x + ((clientX - rect.left) * vb.width) / rect.width, y: vb.y + ((clientY - rect.top) * vb.height) / rect.height };
-  }
-  const zoom = svg.clientWidth > 0 ? rect.width / svg.clientWidth : 1;
-  return { x: (clientX - rect.left) / zoom, y: (clientY - rect.top) / zoom };
+/** The whiteboard: a bar along the front wall that says so. */
+const BOARD = { length: 300, depth: 18 };
+
+/** Anchored to the visible region so it stays on screen when only part of the room is shown. */
+function Whiteboard({ edge, view }: { edge: FrontEdge; view: ViewBox }) {
+  const isAcross = edge === "top" || edge === "bottom";
+  const length = Math.min(BOARD.length, (isAcross ? view.w : view.h) - 8);
+  const x = isAcross ? view.x + view.w / 2 : edge === "left" ? view.x + BOARD.depth / 2 : view.x + view.w - BOARD.depth / 2;
+  const y = !isAcross ? view.y + view.h / 2 : edge === "top" ? view.y + BOARD.depth / 2 : view.y + view.h - BOARD.depth / 2;
+  return (
+    <g className="whiteboard" transform={`translate(${x} ${y})${isAcross ? "" : ` rotate(${edge === "left" ? -90 : 90})`}`}>
+      <rect x={-length / 2} y={-BOARD.depth / 2} width={length} height={BOARD.depth} rx={4} />
+      <text className="front-marker" dominantBaseline="central">
+        Whiteboard · front of the room
+      </text>
+    </g>
+  );
 }
 
-/** Convert a pointer event to room coordinates (designer canvas is unscaled). */
-export function toRoomCoords(e: { clientX: number; clientY: number; currentTarget: EventTarget }): { x: number; y: number } {
-  return svgPointFromClient(e.currentTarget as SVGSVGElement, e.clientX, e.clientY);
-}
-
-const FRONT_TEXT = "▲ FRONT OF ROOM / WHITEBOARD ▲";
-
-/** Anchored to the visible region so it stays on screen when the view is cropped. */
-function FrontMarker({ edge, view }: { edge: FrontEdge; view: { x: number; y: number; w: number; h: number } }) {
-  const mid = { x: view.x + view.w / 2, y: view.y + view.h / 2 };
-  switch (edge) {
-    case "top":
-      return <text className="front-marker" x={mid.x} y={view.y + 14}>{FRONT_TEXT}</text>;
-    case "bottom":
-      return <text className="front-marker" x={mid.x} y={view.y + view.h - 5}>{FRONT_TEXT}</text>;
-    case "left":
-      return (
-        <text className="front-marker" x={view.x + 14} y={mid.y} transform={`rotate(-90 ${view.x + 14} ${mid.y})`}>
-          {FRONT_TEXT}
-        </text>
-      );
-    case "right": {
-      const rx = view.x + view.w - 14;
-      return (
-        <text className="front-marker" x={rx} y={mid.y} transform={`rotate(90 ${rx} ${mid.y})`}>
-          {FRONT_TEXT}
-        </text>
-      );
-    }
-  }
+/** The walls, and a dot on the floor at every square. */
+function Floor() {
+  const dots = `dots-${useId()}`;
+  return (
+    <g className="room-floor">
+      <defs>
+        <pattern id={dots} width={GRID} height={GRID} patternUnits="userSpaceOnUse">
+          <circle className="room-dot" cx={GRID / 2} cy={GRID / 2} r={0.9} />
+        </pattern>
+      </defs>
+      <rect className="room-walls" x={1.5} y={1.5} width={ROOM_W - 3} height={ROOM_H - 3} rx={6} />
+      <rect x={8} y={8} width={ROOM_W - 16} height={ROOM_H - 16} fill={`url(#${dots})`} />
+    </g>
+  );
 }
 
 export default function RoomCanvas({
   desks,
-  selectedDeskId,
-  editable,
+  editable = false,
+  selected,
+  deskProps,
   frontEdge = "top",
   seatFontScale = 1,
   deskFontScale = 1,
   labelFontScale = 1,
   crop,
   fill = false,
-  zoom,
+  zoom = 1,
   seatContent,
   onSeatClick,
-  onDeskPointerDown,
-  onCanvasPointerDown,
-  onCanvasPointerMove,
-  onCanvasPointerUp,
+  under,
   children,
 }: Props) {
   const view = crop ?? { x: 0, y: 0, w: ROOM_W, h: ROOM_H };
@@ -131,43 +117,29 @@ export default function RoomCanvas({
     <div className={`canvas-wrap ${filling ? "fill" : ""}`}>
       <svg
         className={`room-canvas ${editable ? "editable" : ""}`}
+        viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
         {...(scaled
-          ? {
-              viewBox: `${view.x} ${view.y} ${view.w} ${view.h}`,
-              style: filling ? { width: "100%", height: "100%" } : { width: "100%", height: "auto", aspectRatio: `${view.w} / ${view.h}` },
-            }
-          : zoom
-            ? { width: ROOM_W * zoom, height: ROOM_H * zoom, viewBox: `0 0 ${ROOM_W} ${ROOM_H}` }
-            : { width: ROOM_W, height: ROOM_H })}
-        onPointerDown={onCanvasPointerDown}
-        onPointerMove={onCanvasPointerMove}
-        onPointerUp={onCanvasPointerUp}
-        onPointerLeave={onCanvasPointerUp}
+          ? { style: filling ? { width: "100%", height: "100%" } : { width: "100%", height: "auto", aspectRatio: `${view.w} / ${view.h}` } }
+          : { width: ROOM_W * zoom, height: ROOM_H * zoom })}
       >
-        {editable && (
-          <g>
-            {Array.from({ length: Math.floor(ROOM_W / GRID) + 1 }, (_, i) => (
-              <line key={`v${i}`} x1={i * GRID} y1={0} x2={i * GRID} y2={ROOM_H} className="room-grid-line" />
-            ))}
-            {Array.from({ length: Math.floor(ROOM_H / GRID) + 1 }, (_, i) => (
-              <line key={`h${i}`} x1={0} y1={i * GRID} x2={ROOM_W} y2={i * GRID} className="room-grid-line" />
-            ))}
-          </g>
-        )}
-        <FrontMarker edge={frontEdge} view={view} />
-
+        {editable && <Floor />}
+        {under}
+        <Whiteboard edge={frontEdge} view={view} />
         {desks.map((d) => (
           <DeskShapeView
             key={d.id}
             desk={d}
-            selected={d.id === selectedDeskId}
+            isSelected={selected?.has(d.id) ?? false}
+            isPlain={editable}
             seatFontScale={seatFontScale}
-            deskFontScale={deskFontScale}
-            labelFontScale={labelFontScale}
             seatContent={seatContent}
             onSeatClick={onSeatClick}
-            onPointerDown={onDeskPointerDown ? (e) => onDeskPointerDown(d.id, e) : undefined}
+            {...deskProps?.(d)}
           />
+        ))}
+        {/* After all the desks, so that no seat covers a name. */}
+        {desks.map((d) => (
+          <DeskName key={d.id} desk={d} fontScale={d.shape === "label" ? labelFontScale : deskFontScale} />
         ))}
         {children}
       </svg>
@@ -175,81 +147,45 @@ export default function RoomCanvas({
   );
 }
 
+const BODY_CLASS: Partial<Record<DeskShape, string>> = { teacher: "teacher", door: "door", window: "window", label: "label-block" };
+
 function DeskShapeView({
   desk,
-  selected,
+  isSelected,
+  isPlain,
   seatFontScale,
-  deskFontScale,
-  labelFontScale,
   seatContent,
   onSeatClick,
-  onPointerDown,
+  ...rest
 }: {
   desk: Desk;
-  selected: boolean;
+  isSelected: boolean;
+  isPlain: boolean;
   seatFontScale: number;
-  deskFontScale: number;
-  labelFontScale: number;
   seatContent?: (deskId: string, seatIndex: number) => SeatContent;
   onSeatClick?: (deskId: string, seatIndex: number, x: number, y: number) => void;
-  onPointerDown?: (e: React.PointerEvent) => void;
-}) {
-  const cx = desk.x + desk.w / 2;
-  const cy = desk.y + desk.h / 2;
-  const slots = seatSlots(desk);
-  const bodyClass =
-    desk.shape === "teacher"
-      ? "desk-body teacher"
-      : desk.shape === "door"
-        ? "desk-body door"
-        : desk.shape === "window"
-          ? "desk-body window"
-          : desk.shape === "label"
-            ? "desk-body label-block"
-            : "desk-body";
-  const caption =
-    desk.label || (desk.shape === "teacher" ? "Teacher" : desk.shape === "door" ? "Door" : desk.shape === "window" ? "Window" : desk.shape === "label" ? "Label" : "");
-
+} & SVGAttributes<SVGGElement>) {
+  const box = seenBox(desk);
   return (
-    <g className={`desk ${selected ? "selected" : ""}`} onPointerDown={onPointerDown}>
-      <g transform={`rotate(${desk.rotation} ${cx} ${cy})`}>
-        <rect
-          className={bodyClass}
-          x={desk.x}
-          y={desk.y}
-          width={desk.w}
-          height={desk.h}
-          rx={6}
-          style={desk.color ? { fill: desk.color } : undefined}
-        />
-        {caption &&
-          (desk.shape === "label" ? (
-            <text
-              className="label-block-text"
-              x={cx}
-              y={cy}
-              dominantBaseline="central"
-              style={{ fontSize: 14 * labelFontScale, fill: desk.textColor || undefined }}
-            >
-              {caption}
-            </text>
-          ) : (
-            <text
-              className="desk-label"
-              x={cx}
-              y={desk.shape === "door" || desk.shape === "window" ? cy + 3.5 : desk.y + 13}
-              // On a colour the teacher chose, dark ink in either theme.
-              style={{ fontSize: 11 * deskFontScale, fill: desk.textColor || (desk.color ? "var(--on-tint)" : undefined) }}
-            >
-              {caption}
-            </text>
-          ))}
-      </g>
-      {slots.map((slot) => (
+    <g className={`desk ${isSelected ? "selected" : ""}`} data-desk={desk.id} {...rest}>
+      {/* A door is thin: this much round it answers a finger too. */}
+      {isPlain && isFixture(desk) && <rect x={box.x - 14} y={box.y - 14} width={box.w + 28} height={box.h + 28} fill="transparent" />}
+      <rect
+        className={`desk-body ${BODY_CLASS[desk.shape] ?? ""}`}
+        x={desk.x}
+        y={desk.y}
+        width={desk.w}
+        height={desk.h}
+        rx={6}
+        transform={desk.rotation ? `rotate(${desk.rotation} ${desk.x + desk.w / 2} ${desk.y + desk.h / 2})` : undefined}
+        style={desk.color ? { fill: desk.color } : undefined}
+      />
+      {seatSlots(desk).map((slot) => (
         <SeatView
           key={slot.seatIndex}
           slot={slot}
           rotation={desk.rotation}
+          isPlain={isPlain}
           content={seatContent?.(desk.id, slot.seatIndex)}
           fontScale={seatFontScale}
           onSeatClick={onSeatClick ? (x, y) => onSeatClick(desk.id, slot.seatIndex, x, y) : undefined}
@@ -259,16 +195,61 @@ function DeskShapeView({
   );
 }
 
+/** About how wide a letter is, for its size: enough to tell whether a name fits. */
+const LETTER = 0.56;
+
+/**
+ * An item's name, always the right way up: across the front edge of a desk
+ * with seats, in the middle of one without, and beside a door or a window.
+ */
+function DeskName({ desk, fontScale }: { desk: Desk; fontScale: number }) {
+  const hasSeats = SEAT_COUNTS[desk.shape] > 0;
+  // A desk with seats that has only its number is told by who sits there.
+  if (hasSeats && !desk.label.trim()) return null;
+  const name = itemName(desk);
+  const box = seenBox(desk);
+  const middle = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+  const text = (className: string, size: number, at: { x: number; y: number; turn?: number }, halo?: string) => (
+    <text
+      className={className}
+      x={at.x}
+      y={at.y}
+      transform={at.turn ? `rotate(${at.turn} ${at.x} ${at.y})` : undefined}
+      dominantBaseline="central"
+      style={{ fontSize: size, fill: desk.textColor || (desk.color && !isFixture(desk) ? "var(--on-tint)" : undefined), stroke: halo }}
+    >
+      {name}
+    </text>
+  );
+  if (isFixture(desk)) {
+    const size = 13 * fontScale;
+    const off = 4 + size * 0.6;
+    const wall = wallOf(desk);
+    if (wall === "bottom") return text("desk-label beside", size, { x: middle.x, y: box.y - off });
+    if (wall === "right") return text("desk-label beside", size, { x: box.x - off, y: middle.y, turn: 90 });
+    if (box.h > box.w) return text("desk-label beside", size, { x: box.x + box.w + off, y: middle.y, turn: -90 });
+    return text("desk-label beside", size, { x: middle.x, y: box.y + box.h + off });
+  }
+  if (hasSeats) return text("desk-label", 12 * fontScale, { x: middle.x, y: box.y }, desk.color || undefined);
+  // In the middle, and along an upright one if it's too long to go across it.
+  const size = 14 * fontScale;
+  const isLong = box.h > box.w && name.length * size * LETTER > box.w - 8;
+  return text(desk.shape === "label" ? "label-block-text" : "desk-label inside", size, { ...middle, turn: isLong ? -90 : 0 });
+}
+
 /** A single seat drawn as a rounded square filling its cell, with a two-line name. */
 function SeatView({
   slot,
   rotation,
+  isPlain,
   content,
   fontScale,
   onSeatClick,
 }: {
   slot: SeatSlot;
   rotation: number;
+  /** On the room page, where the desks are what matters: only the name, small enough to fit. */
+  isPlain: boolean;
   content?: SeatContent;
   fontScale: number;
   onSeatClick?: (x: number, y: number) => void;
@@ -278,6 +259,8 @@ function SeatView({
   const rw = Math.max(20, slot.w - inset * 2);
   const rh = Math.max(20, slot.h - inset * 2);
   const rx = Math.min(14, Math.min(rw, rh) / 3);
+  // As it is seen, on a desk that's turned.
+  const [seenW, seenH] = rotation % 180 === 0 ? [rw, rh] : [rh, rw];
 
   const hasPoints = content?.points !== undefined && content?.points !== null;
   const first = content?.firstName ?? content?.label ?? "";
@@ -285,7 +268,10 @@ function SeatView({
 
   // Stack the text lines and centre the block vertically in the seat.
   const lines: Array<{ text: string; size: number; className: string }> = [];
-  if (content?.occupied) {
+  if (content?.occupied && isPlain) {
+    const size = 14 * fontScale;
+    lines.push({ text: first, size: Math.max(9, Math.min(size, (seenW - 6) / (first.length * LETTER))), className: "seat-name" });
+  } else if (content?.occupied) {
     if (first) lines.push({ text: first, size: 13 * fontScale, className: "seat-name" });
     if (last) lines.push({ text: last, size: 10 * fontScale, className: "seat-surname" });
     if (hasPoints) {
@@ -362,15 +348,15 @@ function SeatView({
         );
       })}
       {content?.occupied && content.selected && (
-        <IconGlyph name="check" className="seat-check" x={slot.x - rw / 2 + 10} y={slot.y - rh / 2 + 10} size={16} />
+        <IconGlyph name="check" className="seat-check" x={slot.x - seenW / 2 + 10} y={slot.y - seenH / 2 + 10} size={16} />
       )}
       {content?.occupied && content.badge && (
         <g className={`seat-badge ${content.badge.tone}`}>
           <title>{content.badge.label}</title>
           {content.badge.icon ? (
-            <IconGlyph name={content.badge.icon} x={slot.x + rw / 2 - 9} y={slot.y - rh / 2 + 9} size={14} />
+            <IconGlyph name={content.badge.icon} x={slot.x + seenW / 2 - 9} y={slot.y - seenH / 2 + 9} size={14} />
           ) : (
-            <text x={slot.x + rw / 2 - 8} y={slot.y - rh / 2 + 9} dominantBaseline="central">
+            <text x={slot.x + seenW / 2 - 8} y={slot.y - seenH / 2 + 9} dominantBaseline="central">
               {content.badge.text}
             </text>
           )}

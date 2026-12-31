@@ -6,6 +6,7 @@ import { allSeatSlots, seatedInPlan, withPlanSeats } from "../lib/seating";
 import { putBackSeats } from "../lib/undo";
 import { useSeatingShuffle } from "../hooks/useSeatingShuffle";
 import RoomCanvas from "./RoomCanvas";
+import { openRoomPage } from "./room/origin";
 import { fitView } from "../lib/room";
 import Icon from "./Icon";
 import { longDate } from "../lib/format";
@@ -18,7 +19,6 @@ export default function SeatingView() {
     seating,
     setSeating,
     showToast,
-    setView,
     roomConfig,
     userPrefs,
     confirmDialog,
@@ -31,7 +31,6 @@ export default function SeatingView() {
     "seating",
     "setSeating",
     "showToast",
-    "setView",
     "roomConfig",
     "userPrefs",
     "confirmDialog",
@@ -155,6 +154,11 @@ export default function SeatingView() {
         <button onClick={() => void deletePlan()} disabled={isShuffling}>
           Delete plan
         </button>
+        {desks.length > 0 && (
+          <button onClick={() => openRoomPage()} disabled={isShuffling} title="Move, add or take out desks">
+            <Icon name="grid_view" size={20} /> Edit room
+          </button>
+        )}
         <div className="spacer" />
         <button onClick={clearPlan} disabled={planSeats.length === 0 || isShuffling}>
           Clear seats
@@ -185,8 +189,8 @@ export default function SeatingView() {
       {desks.length === 0 ? (
         <div className="panel">
           No room layout yet.{" "}
-          <button className="small" onClick={() => setView("layout")}>
-            Design your room first <Icon name="chevron_right" size={18} />
+          <button className="small" onClick={() => openRoomPage()}>
+            Draw the room first <Icon name="chevron_right" size={18} />
           </button>
         </div>
       ) : (

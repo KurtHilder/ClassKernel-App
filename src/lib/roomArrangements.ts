@@ -4,7 +4,7 @@
 // round to whichever wall the whiteboard is on.
 
 import { ROOM_H, ROOM_W, seenBox } from "./room";
-import { FIRST_ROW, STEP, freeSpot } from "./roomGeometry";
+import { FIRST_ROW, STEP, freeSpot, overlaps, usualGaps } from "./roomGeometry";
 import { DEFAULT_DESK_SIZES, Desk, DeskShape, FrontEdge, SEAT_COUNTS } from "./types";
 
 export type ArrangementKind = "rows" | "groups" | "horseshoe" | "test";
@@ -90,6 +90,9 @@ interface Shoe {
  */
 function horseshoes(seats: number, front: FrontEdge): Map<number, Shoe[]> {
   const { width, depth } = roomFrom(front);
+  const key = `${seats}|${width}`;
+  const known = worked.get(key);
+  if (known) return known;
   const { w, h } = DEFAULT_DESK_SIZES[SHAPES[seats]];
   /** Every one that fits, the outer (0) or the inner (1): its sides stand on the ends of the back, with a way through between them. */
   const fitting = (i: number): Shoe[] => {
@@ -116,8 +119,12 @@ function horseshoes(seats: number, front: FrontEdge): Map<number, Shoe[]> {
       if (v.back * w <= u.back * w - 2 * INSIDE) offer(3 + uneven(u) + uneven(v) + (v.back === 1 ? 4 : 0) + 0.8 * (most - count(u)), u, v);
     }
   }
-  return new Map([...best].map(([n, { shoes }]) => [n, shoes]));
+  const all = new Map([...best].map(([n, { shoes }]) => [n, shoes]));
+  worked.set(key, all);
+  return all;
 }
+/** Worked out once for each kind of desk and way round. */
+const worked = new Map<string, Map<number, Shoe[]>>();
 
 /** The most that fit in the room: rows, desks in a row, or desks in the horseshoe. */
 export function mostOf(seats: number, front: FrontEdge): { rows: number; across: number; desks: number } {
@@ -154,26 +161,37 @@ function grid(count: number, max: { rows: number; across: number }, wider: numbe
 /** A class of no size yet: as many as many classes have. */
 const USUAL_CLASS = 24;
 
-/** The arrangement to start from: enough seats for everyone in the class, where they fit. */
-export function suggested(kind: ArrangementKind, students: number, front: FrontEdge): Arrangement {
+/**
+ * The arrangement to start from: enough seats for everyone in the class, where
+ * they fit, with as many at each desk as asked, or else the usual number.
+ */
+export function suggested(kind: ArrangementKind, students: number, front: FrontEdge, seatsAt?: number): Arrangement {
   const count = students || USUAL_CLASS;
-  const start = { kind, rows: 1, across: 1, desks: 1 };
-  if (kind === "horseshoe") {
-    const seats = Math.ceil(count / 2) <= mostOf(2, front).desks ? 2 : 1;
-    return fitted({ ...start, seats, desks: Math.ceil(count / seats) }, front);
-  }
-  if (kind === "groups") {
-    const four = mostOf(4, front);
-    const seats = Math.ceil(count / 4) <= four.rows * four.across ? 4 : 6;
-    return fitted({ ...start, seats, ...grid(Math.ceil(count / seats), mostOf(seats, front), 1) }, front);
-  }
-  const seats = kind === "test" ? 1 : 2;
+  const holds = (seats: number) => {
+    const most = mostOf(seats, front);
+    return kind === "horseshoe" ? most.desks : most.rows * most.across;
+  };
+  const usual = { rows: [2], groups: [4, 6], horseshoe: [2, 1], test: [1] }[kind];
+  const seats = seatsAt ?? usual.find((n) => holds(n) * n >= count) ?? usual[usual.length - 1];
   const max = mostOf(seats, front);
-  if (kind === "test") return fitted({ ...start, seats, ...grid(count, max, 2) }, front);
-  // Rows: three doubles across leave a way through on both sides; more only when they must.
   const desks = Math.ceil(count / seats);
-  const across = Math.min(max.across, Math.max(3, Math.ceil(desks / max.rows)));
-  return fitted({ ...start, seats, across, rows: Math.ceil(desks / across) }, front);
+  const start = { kind, seats, desks, rows: 1, across: 1 };
+  if (kind === "groups") Object.assign(start, grid(desks, max, 1));
+  if (kind === "test") Object.assign(start, grid(desks, max, 2));
+  if (kind === "rows") {
+    // Three doubles across leave a way through on both sides; more only when they must.
+    start.across = Math.min(max.across, Math.max(seats === 1 ? 5 : 3, Math.ceil(desks / max.rows)));
+    start.rows = Math.ceil(desks / start.across);
+  }
+  return fitted(start, front);
+}
+
+/** Rows to add to a room: for those without a seat yet, or one row, and no more than there is space for. */
+export function suggestedRows(desks: Desk[], students: number, front: FrontEdge): Arrangement {
+  const short = students - seatCount(desks);
+  let a = short > 0 ? suggested("rows", short, front) : { kind: "rows" as const, rows: 1, across: 3, seats: 2, desks: 1 };
+  while (a.rows * a.across > 1 && !rowsBeside(a, desks, front)) a = a.rows > 1 ? { ...a, rows: a.rows - 1 } : { ...a, across: a.across - 1 };
+  return a;
 }
 
 export const seatsIn = (a: Arrangement): number => a.seats * (a.kind === "horseshoe" ? a.desks : a.rows * a.across);
@@ -217,11 +235,17 @@ export function arranged(a: Arrangement, front: FrontEdge): Placed[] {
   return [teachersDesk(front), ...spots.map((s) => stood(s, front))];
 }
 
-/** Rows of desks to add beside the ones that are there, or null when they don't fit in the space that's left. */
+/** Rows of desks to add beside the ones that are there, with the same gaps, or null when they don't fit in the space that's left. */
 export function rowsBeside(a: Arrangement, desks: Desk[], front: FrontEdge): Placed[] | null {
   const shape = SHAPES[a.seats];
   const { w, h } = DEFAULT_DESK_SIZES[shape];
-  for (const { along, deep } of [{ along: 60, deep: 40 }, { along: 40, deep: 40 }, { along: LEAST, deep: LEAST }]) {
+  // The first ones have the whole room to spread out in.
+  if (seatCount(desks) === 0) {
+    const all = rowsOf(a, front).map((s) => stood(s, front));
+    if (!all.some((d) => desks.some((o) => overlaps(seenBox(d), seenBox(o))))) return all;
+  }
+  const now = usualGaps(desks, front);
+  for (const { along, deep } of [{ along: now.along ?? 60, deep: now.deep ?? 40 }, { along: 60, deep: 40 }, { along: 40, deep: 40 }, { along: LEAST, deep: LEAST }]) {
     const wide = a.across * w + (a.across - 1) * along;
     const far = a.rows * h + (a.rows - 1) * deep;
     const isSideways = front === "left" || front === "right";
@@ -236,14 +260,9 @@ export function rowsBeside(a: Arrangement, desks: Desk[], front: FrontEdge): Pla
 }
 
 /** Where a new teacher's desk goes: the middle of the front, if nothing is there. */
-export function teacherSpot(desks: Desk[], front: FrontEdge): { x: number; y: number } | null {
+export function teacherSpot(desks: Desk[], front: FrontEdge): Placed | null {
   const d = teachersDesk(front);
-  const box = seenBox(d);
-  const isFree = desks.every((o) => {
-    const b = seenBox(o);
-    return box.x >= b.x + b.w || b.x >= box.x + box.w || box.y >= b.y + b.h || b.y >= box.y + box.h;
-  });
-  return isFree ? { x: box.x, y: box.y } : null;
+  return desks.some((o) => overlaps(seenBox(d), seenBox(o))) ? null : d;
 }
 
 /** The seats in the room. */

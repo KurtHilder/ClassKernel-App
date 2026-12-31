@@ -84,7 +84,6 @@
   --zone-warn-soft: #fdf3e1;
   --select-highlight: #ffd84d;       /* a seat picked for batch entry */
   --select-stroke: var(--accent);
-  --grid-line: #eef1f4;              /* the room designer's grid */
   --on-alarm: #fbe5e2;               /* small text on an alarm-red fill */
   --zone-loud: #c0392b;              /* the noise meter's "too loud" ink */
   --alarm-still: #f6c7c1;            /* the alarm without its flash (less motion) */
@@ -111,6 +110,7 @@
   --report-accent-soft: #eef5f0;
   --teacher-desk: #dcebe2;           /* the teacher's desk on the room plan, a pale tint of the scheme's colour */
   --teacher-desk-outline: #5d8b70;
+  --on-inverse-danger: #ffb4ab;      /* Delete, on a bar in the inverse colours */
 
   /* The app's original names, now pointing at the roles above, so every view
      and plugin takes on the scheme without being rewritten. */
@@ -174,6 +174,7 @@
     --md-outline: #8a938b;
     --md-outline-variant: #414942;
     --md-inverse-surface: #dfe4dd;
+    --on-inverse-danger: #ba1a1a;
     --md-inverse-on-surface: #2c322d;
     --md-inverse-primary: #2b6a46;
 
@@ -196,7 +197,6 @@
     --zone-loud: #ff8a7a;
     --select-highlight: #6e5c00;
     --select-stroke: #ffd84d;
-    --grid-line: #232923;
     --ink-strong: #e1e5de;
     --seat-ink: var(--md-on-surface);
     --seat-ink-2: var(--md-on-surface-variant);
@@ -298,7 +298,6 @@
 
     --row-hover: #1e2023;
     --mark-done: #282a2e;
-    --grid-line: #232529;
     --chart-grid: #333539;
     --chart-ink: #c2c7d1;
   }
@@ -479,6 +478,7 @@ input[type="checkbox"].switch:focus-visible { outline: 3px solid var(--md-primar
 .top-bar-parent, .top-bar-sep, .top-bar-detail { color: var(--text-dim); }
 .top-bar-sep { margin: 0 8px; }
 .top-bar-detail { font-size: 16px; }
+.top-bar-detail.room-of { margin-left: 12px; font-size: 15px; }
 .class-picker { position: relative; }
 .class-picker-btn {
   height: 40px; padding: 0 8px 0 14px; gap: 8px; max-width: 360px;
@@ -665,22 +665,26 @@ table.data td input.code-input { font-weight: 700; text-transform: uppercase; }
 table.data tr:has(.att-seg :focus-visible) td { background: color-mix(in srgb, var(--md-primary) 10%, transparent); }
 .att-summary { display: flex; gap: 16px; font-size: 13px; color: var(--text-dim); }
 
-/* ---------- layout designer / seating ---------- */
+/* ---------- the room: Seats, Lesson and the room page ---------- */
 .canvas-wrap { background: var(--panel); border: 1px solid var(--md-outline-variant); border-radius: var(--md-shape-m); overflow: auto; position: relative; }
-/* A swipe over the plan scrolls the page; only the room designer, where desks are dragged, takes it. */
+/* A swipe over the plan scrolls the page; only the room page, where desks are dragged, takes it. */
 .room-canvas { display: block; touch-action: manipulation; user-select: none; }
-.room-canvas.editable { touch-action: none; }
-.room-canvas .desk { cursor: grab; }
-.room-canvas .desk.selected .desk-body { stroke: var(--accent); stroke-width: 2.5; }
 .desk-body { fill: var(--md-surface-container-high); stroke: var(--md-outline); stroke-width: 1.5; rx: 6px; }
 .desk-body.teacher { fill: var(--teacher-desk); stroke: var(--teacher-desk-outline); }
 .desk-body.door { fill: #c9a35c; stroke: #a07f38; }
 .desk-body.window { fill: #cfe4f2; stroke: #7aa7c4; }
-.desk-label { font-size: 11px; fill: var(--text-dim); text-anchor: middle; pointer-events: none; }
-/* The fixed-colour furniture keeps a dark label in either theme. */
-.desk-body.teacher + .desk-label, .desk-body.door + .desk-label, .desk-body.window + .desk-label { fill: var(--on-tint); }
-.room-grid-line { stroke: var(--grid-line); }
-.seat-square { fill: var(--field); stroke: var(--md-outline-variant); stroke-width: 1.5; }
+/* A desk's name, over its front edge: the desk's own colour behind it cuts the edge. */
+.desk-label, .label-block-text { text-anchor: middle; pointer-events: none; }
+.desk-label {
+  font-size: 12px; font-weight: 500; fill: var(--text-dim);
+  paint-order: stroke; stroke: var(--md-surface-container-high); stroke-width: 6px; stroke-linejoin: round;
+}
+.desk-label.beside { stroke: var(--panel); }
+/* The teacher's desk keeps a dark label in either theme, as its colour is a fixed one. */
+.desk-label.inside { fill: var(--on-tint); stroke: none; }
+.whiteboard rect { fill: var(--md-on-surface-variant); }
+.front-marker { fill: var(--panel); font-size: 12px; font-weight: 500; text-anchor: middle; pointer-events: none; }
+.seat-square { fill: var(--field); stroke: var(--md-outline); stroke-width: 1.5; }
 .seat-square.occupied { fill: var(--accent-soft); stroke: var(--accent); }
 .seat-square.drop-target { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 5 4; }
 .seat-name { font-size: 13px; text-anchor: middle; fill: var(--seat-ink); pointer-events: none; font-weight: 700; }
@@ -703,10 +707,7 @@ table.data tr:has(.att-seg :focus-visible) td { background: color-mix(in srgb, v
 .room-canvas .seat:focus-visible .seat-square { stroke: var(--md-primary); stroke-width: 4; }
 .seat-check { font-size: 16px; text-anchor: middle; fill: var(--accent); font-weight: 700; pointer-events: none; }
 .desk-body.label-block { fill: #fdf3cf; stroke: #d9c470; }
-.label-block-text { font-size: 14px; font-weight: 700; fill: #4c4018; text-anchor: middle; pointer-events: none; }
-.crop-rect { fill: color-mix(in srgb, var(--accent) 5%, transparent); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 8 6; cursor: move; }
-.crop-handle { fill: var(--accent); cursor: nwse-resize; }
-.front-marker { fill: var(--md-outline); font-size: 11px; letter-spacing: 2px; text-anchor: middle; }
+.label-block-text { font-size: 14px; font-weight: 700; fill: #4c4018; }
 
 .swatch-row { display: inline-flex; align-items: center; gap: 6px; padding: 0 2px; }
 .swatch { width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--md-on-surface) 18%, transparent); }
@@ -731,27 +732,7 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
 .stepper .stepper-label { font-size: 12px; color: var(--text-dim); padding: 0 4px; }
 .stepper > span:not(.stepper-label) { min-width: 40px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
 .stepper button { padding: 0 12px; min-height: 34px; border: none; background: transparent; font-weight: 700; color: var(--text); border-radius: 17px; }
-.template-chip { display: inline-flex; align-items: center; gap: 4px; }
-.template-chip button:first-child { font-weight: 700; }
-
-/* The room designer fills the page: its toolbar and the Add column hold
-   still, and the room scrolls and zooms in its own view below them. */
-.main-pane:has(> .classroom-pane:not([hidden]) > .layout-designer) { display: flex; flex-direction: column; overflow: hidden; }
-.settings-body:has(> .layout-designer) { display: flex; flex-direction: column; }
-.layout-designer { flex: 1; min-height: 360px; display: flex; flex-direction: column; gap: 8px; }
-.layout-toolbar { flex: none; display: flex; flex-direction: column; gap: 6px; }
-.layout-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 32px; }
-.layout-row select { min-height: 32px; padding: 4px 30px 4px 10px; font-size: 13px; background-position: right 6px center; background-size: 20px; }
-.layout-row input.desk-label-input { width: 140px; min-height: 32px; padding: 4px 10px; font-size: 13px; }
-.layout-row .swatch-row { gap: 4px; padding: 0; }
-.layout-row .swatch { width: 24px; height: 24px; min-height: 24px; }
-.layout-row input[type="color"] { width: 30px; height: 28px; min-height: 28px; padding: 1px; }
-.layout-row .stepper button { min-height: 26px; padding: 0 9px; }
-.layout-row .stepper > span:not(.stepper-label) { min-width: 32px; }
-.layout-caption { font-size: 12px; }
-.layout-hint { font-size: 13px; }
-.layout-sep { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--md-outline-variant); }
-.layout-designer button.small.on, .popover-anchor > button.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
+.popover-anchor > button.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); border-color: transparent; }
 /* "Default" colour: the seat's own, shown as a struck-through swatch. */
 .swatch.none {
   background:
@@ -770,28 +751,205 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; text-align: center;
   background: var(--md-secondary-container); color: var(--md-on-secondary-container);
 }
-.layout-work { flex: 1; min-height: 0; display: flex; gap: 6px; }
-/* A column of Add buttons beside the room (which has width to spare); it scrolls on a very short screen. */
-.layout-add { flex: none; display: flex; flex-direction: column; gap: 4px; min-height: 0; padding: 5px; margin: -5px 0 -5px -5px; }
-.layout-add-buttons { min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 5px; margin: -5px; }
-.layout-add-buttons button { flex: none; justify-content: flex-start; padding: 0 12px 0 6px; gap: 4px; }
-.layout-frame {
-  position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden;
-  border: 1px solid var(--md-outline-variant); border-radius: var(--md-shape-m); background: var(--md-surface-container-low);
+
+/* ---------- the room page (components/room/) ----------
+   It fills the pane. The toolbar and the column beside the room hold still;
+   only the room scrolls and zooms, in its own view. Everything to press is at
+   least 44 px (40 in a low window), for a finger on a touch panel. */
+.main-pane:has(> .classroom-pane:not([hidden]) > .room-page) { display: flex; flex-direction: column; overflow: hidden; }
+.room-page { container: room-page / size; flex: 1; min-height: 0; }
+.room-grid { height: 100%; display: grid; gap: 10px 12px; grid-template: "bar bar" auto "side room" minmax(0, 1fr) / auto minmax(0, 1fr); }
+/* An empty room: the choices take the whole height, and the toolbar stays with the room. */
+.room-grid.starting { grid-template: "side bar" auto "side room" minmax(0, 1fr) / auto minmax(0, 1fr); }
+/* The largest text in the smallest window: the choices alone. */
+@container room-page (max-width: 560px) {
+  .room-grid.starting { grid-template: "bar" auto "side" minmax(0, 1fr) / minmax(0, 1fr); }
+  .room-grid.starting .room-start { width: auto; }
+  .room-grid.starting .room-frame { display: none; }
 }
-.layout-viewport { position: absolute; inset: 0; overflow: auto; touch-action: none; overscroll-behavior: contain; }
+.room-page :where(button) { min-height: 44px; border-radius: 22px; }
+.room-page h2, .room-page h3, .room-page p { margin: 0; }
+
+.room-toolbar { container: room-toolbar / inline-size; grid-area: bar; position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
+.room-toolbar .room-icon { width: 44px; padding: 0; border-color: transparent; }
+.room-toolbar .room-icon:not(:disabled) { color: var(--md-on-surface-variant); }
+.room-toolbar-line { width: 1px; height: 24px; margin: 0 4px; background: var(--md-outline-variant); }
+.room-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--text-dim); }
+/* It never wraps, so the room never moves: words go first, then the longer count. */
+.room-count-short { display: none; }
+@container room-toolbar (max-width: 800px) {
+  .room-words, .room-hint { display: none; }
+  .room-toolbar button { padding: 0 14px; }
+}
+@container room-toolbar (max-width: 600px) {
+  .room-toolbar .room-count-words { display: none; }
+  .room-toolbar .room-count-short { display: inline; }
+}
+.room-options-panel { left: auto; right: 0; width: 324px; max-height: calc(100cqh - 60px); gap: 8px; padding: 14px 16px; border-radius: var(--md-shape-m); white-space: normal; }
+.room-options-panel h3 { padding-top: 6px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--text-dim); }
+.room-options-panel h3:first-child { padding-top: 0; }
+.room-options-panel .seg button { min-height: 44px; padding: 0 11px; }
+.room-options-panel .room-stepper { width: 100%; }
+
+.room-count {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px 0 10px; border-radius: 18px;
+  font-size: 14px; line-height: 18px; font-weight: 500; background: var(--md-surface-container-high); color: var(--text-dim);
+}
+.room-count.good { background: var(--good-container); color: var(--on-good-container); }
+.room-count.short { background: var(--warning-container); color: var(--on-warning-container); }
+
+/* Beside the room: what to add, or how many rows. (The padding keeps focus rings from being cut off.) */
+.room-side, .room-start { grid-area: side; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; padding: 5px; margin: -5px; }
+.room-side { width: 186px; }
+.room-side h2 { font-size: 15px; line-height: 20px; font-weight: 500; }
+.room-side p { padding-bottom: 4px; font-size: 13px; line-height: 18px; color: var(--text-dim); }
+.room-items { display: flex; flex-direction: column; gap: 6px; }
+.room-item {
+  flex: none; justify-content: flex-start; gap: 10px; padding: 0 10px; border-radius: var(--md-shape-m);
+  border-color: var(--md-outline-variant); background: var(--panel); color: var(--text); font-size: 14px; touch-action: pan-y;
+}
+.room-item.rows { min-height: 62px; background: var(--md-secondary-container); border-color: transparent; color: var(--md-on-secondary-container); }
+.item-picture { flex: none; width: 44px; height: 30px; }
+.item-picture.rows { height: 44px; }
+@container room-page (max-height: 570px) {
+  .room-side, .room-items { gap: 4px; }
+  .room-item { min-height: 40px; }
+  .room-item.rows { min-height: 50px; }
+  .item-picture.rows { height: 36px; }
+}
+.pic-desk { fill: var(--md-surface-container-high); stroke: var(--md-outline); stroke-width: 1.5; }
+.pic-seat { fill: var(--panel); stroke: var(--md-outline); stroke-width: 1.2; }
+.pic-door { fill: none; stroke: #a07f38; stroke-width: 2.2; }
+.pic-pane { stroke: #7aa7c4; stroke-width: 1.5; }
+.pic-words { stroke: #4c4018; stroke-width: 2; }
+.item-picture .desk-body { rx: 3px; }
+/* The picture under the finger on its way to the room. */
+.room-ghost {
+  position: fixed; z-index: var(--z-menu); transform: translate(-50%, -50%); padding: 8px 10px; pointer-events: none;
+  border-radius: var(--md-shape-m); background: var(--panel); box-shadow: var(--md-elev-3);
+}
+.room-ghost svg { display: block; }
+
+/* An empty room: how do the desks stand? */
+.room-start { width: 328px; gap: 10px; }
+.room-start > * { flex: none; }
+.room-start h2 { font-size: 20px; line-height: 26px; font-weight: 400; }
+.room-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.room-ways button {
+  flex-direction: column; gap: 6px; min-height: 92px; padding: 8px; border-radius: var(--md-shape-m);
+  border-color: var(--md-outline-variant); background: var(--panel); color: var(--text); font-size: 14px;
+}
+.room-ways button[aria-pressed="true"] {
+  border-color: var(--md-primary); box-shadow: inset 0 0 0 1px var(--md-primary);
+  background: var(--md-secondary-container); color: var(--md-on-secondary-container);
+}
+.way-picture { width: 104px; height: 52px; }
+.room-start .room-count { align-self: flex-start; }
+.room-numbers { display: flex; flex-direction: column; gap: 8px; }
+/* The button to press stays in sight in a low window. */
+.room-start > .primary { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 0 0 6px var(--md-surface); }
+.room-start > .text { align-self: flex-start; }
+.room-or { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 18px; color: var(--text-dim); }
+.room-or::before, .room-or::after { content: ""; flex: 1; height: 1px; background: var(--md-outline-variant); }
+@container room-page (max-width: 860px) { .room-start { width: 290px; } }
+@container room-page (max-height: 570px) {
+  .room-start { gap: 6px; }
+  .room-ways button { min-height: 72px; gap: 2px; padding: 4px; }
+  .way-picture { height: 40px; }
+  .room-numbers { gap: 4px; }
+}
+
+.room-stepper { display: flex; align-items: center; justify-content: space-between; gap: 4px 8px; font-size: 14px; line-height: 20px; }
+.room-stepper-box { display: inline-flex; align-items: center; border: 1px solid var(--md-outline); border-radius: 22px; background: var(--panel); }
+.room-stepper-box button { width: 44px; min-height: 42px; padding: 0; border-color: transparent; color: var(--text); }
+.room-stepper-box button[aria-disabled="true"] { cursor: default; color: color-mix(in srgb, var(--md-on-surface) 38%, transparent); }
+.room-stepper-box button[aria-disabled="true"]::before { display: none; }
+.room-stepper-box output { min-width: 34px; text-align: center; font-weight: 500; font-variant-numeric: tabular-nums; }
+.room-options-panel .room-stepper-box output { min-width: 48px; }
+.room-side .room-stepper { flex-direction: column; align-items: stretch; }
+.room-side .room-stepper-box { justify-content: space-between; }
+.room-side .room-count { padding: 8px 10px; }
+
+/* The room in its view. The stage leaves the zoom buttons their place at the side. */
+.room-frame { container: room-frame / inline-size; grid-area: room; position: relative; z-index: 1; min-width: 0; min-height: 0; border-radius: var(--md-shape-m); background: var(--md-surface-container-low); }
+.layout-viewport { position: absolute; inset: 0; overflow: auto; border-radius: inherit; touch-action: none; overscroll-behavior: contain; }
 .layout-viewport:focus { outline: none; }
 .layout-viewport:focus-visible { outline: 3px solid var(--md-primary); outline-offset: -3px; }
 .layout-viewport.hand, .layout-viewport.hand * { cursor: grab !important; }
 .layout-viewport.panning, .layout-viewport.panning * { cursor: grabbing !important; }
-.layout-stage { display: grid; place-items: center; width: max-content; min-width: 100%; min-height: 100%; padding: 12px; }
-.layout-stage > .canvas-wrap { overflow: visible; border-radius: 4px; box-shadow: var(--md-elev-1); }
+.layout-stage { display: grid; place-items: center; width: max-content; min-width: 100%; min-height: 100%; padding: 12px 50px 12px 14px; }
+.layout-stage > .canvas-wrap { overflow: visible; border: none; background: none; }
 .zoom-controls {
-  position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 2px; padding: 3px;
-  border-radius: 20px; background: var(--md-surface-container-high); box-shadow: var(--md-elev-2);
+  position: absolute; right: 3px; bottom: calc(10px + var(--mini-clear, 0px)); display: flex; flex-direction: column; width: 44px;
+  border-radius: 22px; background: var(--md-surface-container-high); box-shadow: var(--md-elev-1);
 }
-.zoom-controls button { border-color: transparent; }
-.zoom-controls .zoom-level { min-width: 56px; font-variant-numeric: tabular-nums; }
+.zoom-controls button { padding: 0; border-color: transparent; font-size: 13px; }
+.zoom-controls button[aria-pressed="true"] { color: var(--text); }
+
+.room-canvas.editable { overflow: visible; touch-action: none; }
+.room-walls { fill: var(--panel); stroke: var(--md-outline); stroke-width: 3; }
+.room-dot { fill: var(--md-outline-variant); }
+.editable .desk { cursor: pointer; outline: none; }
+.editable .desk.selected { cursor: move; }
+.editable .seat-square, .editable .seat-square.occupied { fill: var(--panel); stroke: var(--md-outline); stroke-width: 1.2; rx: 13px; }
+.editable .seat-name { font-weight: 500; fill: var(--text); }
+.editable .desk.selected .desk-body { stroke: var(--md-primary); stroke-width: 3; }
+.editable .desk.selected .desk-body:not(.door, .window, .teacher, .label-block) { fill: var(--md-secondary-container); }
+.editable .desk.selected .seat-square { stroke: var(--md-primary); }
+.editable .desk:focus-visible .desk-body { stroke: var(--md-primary); stroke-width: 5; }
+.editable .desk.preview { cursor: inherit; }
+.editable .desk.preview .desk-body { stroke-dasharray: 6 4; }
+.picked-box { fill: none; stroke: var(--md-primary); stroke-width: 1.5; stroke-dasharray: 7 5; pointer-events: none; }
+.pick-box { fill: color-mix(in srgb, var(--md-primary) 10%, transparent); stroke: var(--md-primary); stroke-width: 1.5; pointer-events: none; }
+/* What a desk on the move lines up with. */
+.room-guides { pointer-events: none; }
+.guide-line { stroke: var(--md-tertiary); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.guide-gap { stroke: var(--md-tertiary); stroke-width: 1.6; }
+.guide-words, .part-outline text { paint-order: stroke; stroke: var(--panel); stroke-width: 6px; stroke-linejoin: round; font-size: 13px; font-weight: 500; dominant-baseline: central; }
+.guide-words { fill: var(--md-tertiary); }
+/* The part of the room that Seats and Lesson show: being chosen, and after. */
+.part-outside { fill: color-mix(in srgb, var(--md-surface) 74%, transparent); pointer-events: none; }
+.part-edge { fill: transparent; stroke: var(--md-primary); stroke-width: 2.5; cursor: move; outline: none; }
+.part-grip { fill: var(--panel); stroke: var(--md-primary); stroke-width: 3; }
+.part-corner { outline: none; }
+.part-edge:focus-visible { stroke-width: 5; }
+.part-corner:focus-visible .part-grip { fill: var(--md-primary); r: 12px; }
+.part-outline { pointer-events: none; }
+.part-outline rect { fill: none; stroke: var(--md-outline); stroke-width: 1.2; stroke-dasharray: 3 7; stroke-linecap: round; }
+.part-outline text { fill: var(--text-dim); stroke-width: 5px; font-size: 12px; font-weight: 400; }
+
+/* What can be done with the picked desks, beside them. */
+.desk-tools { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.desk-bar, .desk-menu { position: absolute; pointer-events: auto; }
+.desk-bar {
+  display: flex; align-items: center; height: 52px; padding: 0 6px; border-radius: 26px; white-space: nowrap; font-size: 14px;
+  background: var(--md-inverse-surface); color: var(--md-inverse-on-surface); box-shadow: var(--md-elev-3);
+}
+.desk-bar b { padding: 0 8px 0 12px; font-weight: 500; }
+.desk-bar button { gap: 6px; padding: 0 11px; border-color: transparent; color: inherit; }
+.desk-bar button[aria-expanded="true"] { background: color-mix(in srgb, currentColor 18%, transparent); }
+.desk-bar button:focus-visible { outline-color: var(--md-inverse-primary); outline-offset: -3px; }
+.desk-bar .bar-name { flex-direction: row-reverse; }
+.desk-bar .bar-name span { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.desk-bar .bar-delete { color: var(--on-inverse-danger); }
+@container room-frame (max-width: 620px) {
+  .desk-bar button:not(.bar-name) span { display: none; }
+  .desk-bar .bar-name span { max-width: 110px; }
+}
+@container room-frame (max-width: 360px) {
+  .desk-bar { flex-wrap: wrap; justify-content: center; height: auto; max-width: calc(100cqw - 12px); }
+}
+.desk-menu {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; overflow-y: auto;
+  border-radius: var(--md-shape-m); background: var(--md-surface-container); box-shadow: var(--md-elev-3);
+}
+.desk-menu .text { justify-content: flex-start; }
+.desk-menu .room-stepper { gap: 16px; }
+.desk-menu .swatch-row { display: grid; grid-template-columns: repeat(4, 44px); gap: 8px; }
+.desk-menu .swatch { width: 44px; height: 44px; min-height: 44px; border-radius: 50%; }
+.desk-menu input.swatch { cursor: pointer; padding: 3px; }
+.desk-menu label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-dim); }
+.desk-menu label input { width: 240px; min-height: 44px; font-size: 15px; }
 
 .seating-canvas { position: relative; }
 .seating-canvas.shuffling .seat-square { transition: none; }
@@ -1339,8 +1497,8 @@ button.send-status.icon-only { padding: 0; width: 32px; justify-content: center;
 @media screen {
   body:has(.mini-stack > *) { --mini-clear: 124px; }
   body:has(.mini-stack > * + *) { --mini-clear: 238px; }
-  body:has(.mini-stack > *) .main-pane:not(:has(> .classroom-pane:not([hidden]) > :is(.layout-designer, .settings-view, .marking-view), > .plugin-view, > .tool-pane:not([hidden]))),
-  body:has(.mini-stack > *) .settings-body:not(:has(> .layout-designer)) { padding-bottom: calc(20px + var(--mini-clear)); }
+  body:has(.mini-stack > *) .main-pane:not(:has(> .classroom-pane:not([hidden]) > :is(.room-page, .settings-view, .marking-view), > .plugin-view, > .tool-pane:not([hidden]))),
+  body:has(.mini-stack > *) .settings-body { padding-bottom: calc(20px + var(--mini-clear)); }
 }
 /* Teaching mode: End lesson is at the bottom of a right-hand bar, or the right
    end of a bottom bar, so the pop-ups move out of its way. */
