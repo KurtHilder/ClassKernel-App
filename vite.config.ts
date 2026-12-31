@@ -17,7 +17,8 @@ export default defineConfig(({ mode }) => ({
     target: "chrome105",
     minify: "esbuild",
     sourcemap: false,
-    ...(mode === "tools" ? { outDir: "dist-tools" } : {}),
+    // (Only the app reads PDFs: the website would get the files for it, and never use them.)
+    ...(mode === "tools" ? { outDir: "dist-tools", rollupOptions: { external: /^pdfjs-dist\// } } : {}),
   },
   test: {
     environment: "node",

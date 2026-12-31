@@ -21,6 +21,7 @@
     "@tauri-apps/plugin-updater": "^2.14.1",
     "marked": "^15.0.0",
     "papaparse": "^5.7.2",
+    "pdfjs-dist": "^6.5.438",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "recharts": "^2.15.0",
