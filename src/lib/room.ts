@@ -13,6 +13,30 @@ export interface ViewBox {
   h: number;
 }
 
+/**
+ * The box a desk takes up in the room as it is drawn, turned about its centre.
+ * Its own x, y, w and h are those from before it was turned.
+ */
+export function seenBox(d: Pick<Desk, "x" | "y" | "w" | "h" | "rotation">): ViewBox {
+  let { w, h } = d;
+  if (d.rotation % 180 !== 0) {
+    const isQuarter = d.rotation % 90 === 0;
+    const rad = (d.rotation * Math.PI) / 180;
+    const cos = isQuarter ? 0 : Math.abs(Math.cos(rad));
+    const sin = isQuarter ? 1 : Math.abs(Math.sin(rad));
+    [w, h] = [d.w * cos + d.h * sin, d.w * sin + d.h * cos];
+  }
+  return { x: d.x + (d.w - w) / 2, y: d.y + (d.h - h) / 2, w, h };
+}
+
+/** The box round several, or null for none. */
+export function boxRound(boxes: readonly ViewBox[]): ViewBox | null {
+  if (boxes.length === 0) return null;
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y };
+}
+
 /** Room units kept around the furniture, so the front-of-room marker still fits. */
 const FIT_MARGIN = 30;
 
@@ -22,28 +46,12 @@ const FIT_MARGIN = 30;
  * come out as large as the screen allows. The whole room when there are no desks.
  */
 export function fitView(desks: Desk[]): ViewBox {
-  if (desks.length === 0) return { x: 0, y: 0, w: ROOM_W, h: ROOM_H };
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  for (const d of desks) {
-    // A rotated desk's corners, about its centre (as the SVG rotates it).
-    const rad = ((d.rotation % 360) * Math.PI) / 180;
-    const cos = Math.abs(Math.cos(rad));
-    const sin = Math.abs(Math.sin(rad));
-    const halfW = (d.w * cos + d.h * sin) / 2;
-    const halfH = (d.w * sin + d.h * cos) / 2;
-    const cx = d.x + d.w / 2;
-    const cy = d.y + d.h / 2;
-    minX = Math.min(minX, cx - halfW);
-    minY = Math.min(minY, cy - halfH);
-    maxX = Math.max(maxX, cx + halfW);
-    maxY = Math.max(maxY, cy + halfH);
-  }
-  const x = Math.max(0, Math.floor(minX - FIT_MARGIN));
-  const y = Math.max(0, Math.floor(minY - FIT_MARGIN));
-  const w = Math.min(ROOM_W, Math.ceil(maxX + FIT_MARGIN)) - x;
-  const h = Math.min(ROOM_H, Math.ceil(maxY + FIT_MARGIN)) - y;
-  return w > 0 && h > 0 ? { x, y, w, h } : { x: 0, y: 0, w: ROOM_W, h: ROOM_H };
+  const whole = { x: 0, y: 0, w: ROOM_W, h: ROOM_H };
+  const box = boxRound(desks.map(seenBox));
+  if (!box) return whole;
+  const x = Math.max(0, Math.floor(box.x - FIT_MARGIN));
+  const y = Math.max(0, Math.floor(box.y - FIT_MARGIN));
+  const w = Math.min(ROOM_W, Math.ceil(box.x + box.w + FIT_MARGIN)) - x;
+  const h = Math.min(ROOM_H, Math.ceil(box.y + box.h + FIT_MARGIN)) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : whole;
 }

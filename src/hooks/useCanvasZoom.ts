@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { modalOpen } from "../components/Modal";
 import { prefersReducedMotion } from "../lib/motion";
+import type { ViewBox } from "../lib/room";
+import { isTyping, overlayUp } from "../lib/shortcuts";
 
-// Zoom and scroll for the room designer's canvas, the way Adobe's apps and a
+// Zoom and scroll for the room page's canvas, the way Adobe's apps and a
 // touch screen do it:
 //   wheel scrolls; Shift + wheel scrolls sideways (the browser's own);
 //   Ctrl (or Alt) + wheel, and a touchpad pinch, zoom about the pointer;
@@ -10,15 +11,19 @@ import { prefersReducedMotion } from "../lib/motion";
 //   hold Space and drag, or drag with the middle button, to pan (the hand tool);
 //   drag the empty floor (finger, pen or mouse) to scroll, with a flick coasting on;
 //   two fingers pinch to zoom and move together to pan.
-// Desks and the crop box keep their own drags; a second finger takes over
-// from a desk drag, so the desk goes back where it was.
+// Desks keep their own drags, and the page may take one on the floor (to draw a
+// box round several); a second finger takes over from either, so a desk goes
+// back where it was.
 
 export const MIN_ZOOM = 0.25;
 export const MAX_ZOOM = 4;
 /** One step of the zoom buttons and Ctrl + / −. */
 const STEP = 1.25;
-/** Room kept around the room at "Fit", in layout pixels (the stage's padding and border, plus a little). */
-const FIT_MARGIN = 32;
+/**
+ * Kept clear around the room at "Fit", in layout pixels: the stage's padding
+ * (.layout-stage), which leaves the zoom buttons their place at the side, and a little more.
+ */
+const FIT_MARGIN = { w: 70, h: 30 };
 /** How far a press moves before it is a drag rather than a tap. */
 const TAP_SLOP = 5;
 
@@ -43,22 +48,23 @@ type Gesture =
     }
   | { kind: "pinch"; startDist: number; startZoom: number; fx: number; fy: number };
 
-function typingIn(el: Element | null): boolean {
-  if (!(el instanceof HTMLElement)) return false;
-  return el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT";
-}
-
 export function useCanvasZoom({
   roomW,
   roomH,
+  isActive,
   itemSelector,
+  takesFloor,
   onGestureStart,
   onFloorTap,
 }: {
   roomW: number;
   roomH: number;
-  /** What a drag should leave alone because it moves itself (desks, the crop box). */
+  /** The page is on the screen, not behind a tool: only then do the keys answer. */
+  isActive: boolean;
+  /** What a drag should leave alone because it moves itself (desks, a frame's handles). */
   itemSelector: string;
+  /** Whether the page has its own use for this press on the floor, so it doesn't scroll. */
+  takesFloor?: (e: React.PointerEvent) => boolean;
   /** A pan or pinch is taking over: drop any desk drag in progress. */
   onGestureStart?: () => void;
   /** A press on the empty floor that didn't move. */
@@ -88,8 +94,8 @@ export function useCanvasZoom({
   const [panning, setPanning] = useState(false);
 
   // The latest callbacks, so listeners needn't be re-added on every render.
-  const callbacks = useRef({ onGestureStart, onFloorTap });
-  callbacks.current = { onGestureStart, onFloorTap };
+  const callbacks = useRef({ takesFloor, onGestureStart, onFloorTap });
+  callbacks.current = { takesFloor, onGestureStart, onFloorTap };
 
   const svg = () => viewportRef.current?.querySelector<SVGSVGElement>("svg.room-canvas") ?? null;
 
@@ -149,8 +155,9 @@ export function useCanvasZoom({
     const vp = viewportRef.current;
     if (!vp) return;
     const measure = () => {
-      const w = vp.clientWidth - FIT_MARGIN;
-      const h = vp.clientHeight - FIT_MARGIN;
+      // The box itself, not the part inside a scroll bar: one that goes with the zoom would bring it back.
+      const w = vp.offsetWidth - FIT_MARGIN.w;
+      const h = vp.offsetHeight - FIT_MARGIN.h;
       if (w > 0 && h > 0) setFit(clampZoom(Math.floor(Math.min(w / roomW, h / roomH) * 100) / 100));
     };
     measure();
@@ -203,8 +210,9 @@ export function useCanvasZoom({
 
   // Keyboard: Ctrl + / − / 0 / 1, and Space held for the hand tool.
   useEffect(() => {
+    if (!isActive) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || modalOpen()) return;
+      if (e.defaultPrevented || overlayUp()) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
         const act =
           e.key === "=" || e.key === "+"
@@ -226,8 +234,8 @@ export function useCanvasZoom({
       const vp = viewportRef.current;
       const at = document.activeElement;
       if (!vp || !(hovering.current || vp.contains(at))) return;
-      // Leave Space to a field being typed in, and to a button reached with the keyboard.
-      if (typingIn(at) || (at instanceof HTMLButtonElement && at.matches(":focus-visible"))) return;
+      // Leave Space to a field being typed in, and to a button or a desk reached with the keyboard.
+      if (isTyping(at) || at?.matches(":is(button, [role=button]):focus-visible")) return;
       e.preventDefault();
       if (!handToolRef.current) holdHand(true);
     };
@@ -242,8 +250,9 @@ export function useCanvasZoom({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", drop);
+      drop();
     };
-  }, [zoomIn, zoomOut, zoomTo]);
+  }, [isActive, zoomIn, zoomOut, zoomTo]);
 
   const startPinch = () => {
     const [a, b] = [...fingers.current.values()];
@@ -278,7 +287,7 @@ export function useCanvasZoom({
     }
     const hand = handToolRef.current || e.button === 1;
     const onItem = (e.target as Element).closest?.(itemSelector) != null;
-    if (!hand && (onItem || e.button !== 0)) return;
+    if (!hand && (onItem || e.button !== 0 || callbacks.current.takesFloor?.(e))) return;
     if (hand) {
       e.preventDefault();
       e.stopPropagation();
@@ -366,15 +375,21 @@ export function useCanvasZoom({
     if (Math.hypot(vx, vy) > 0.3) coastFrom(vx, vy);
   };
 
-  /** The middle of what's on screen, in room units: where a new desk goes. */
-  const visibleCentre = useCallback((): { x: number; y: number } | null => {
+  /** The part of the room that's on the screen, in room units. */
+  const visibleBox = useCallback((): ViewBox | null => {
     const vp = viewportRef.current?.getBoundingClientRect();
     const r = svg()?.getBoundingClientRect();
     if (!vp || !r || r.width === 0 || r.height === 0) return null;
-    const cx = (Math.max(vp.left, r.left) + Math.min(vp.right, r.right)) / 2;
-    const cy = (Math.max(vp.top, r.top) + Math.min(vp.bottom, r.bottom)) / 2;
-    return { x: ((cx - r.left) / r.width) * roomW, y: ((cy - r.top) / r.height) * roomH };
+    const x = ((Math.max(vp.left, r.left) - r.left) / r.width) * roomW;
+    const y = ((Math.max(vp.top, r.top) - r.top) / r.height) * roomH;
+    return { x, y, w: ((Math.min(vp.right, r.right) - r.left) / r.width) * roomW - x, h: ((Math.min(vp.bottom, r.bottom) - r.top) / r.height) * roomH - y };
   }, [roomW, roomH]);
+
+  /** Whether there's more of the room than fits in the view. */
+  const canScroll = () => {
+    const vp = viewportRef.current;
+    return !!vp && (vp.scrollWidth > vp.clientWidth + 1 || vp.scrollHeight > vp.clientHeight + 1);
+  };
 
   return {
     zoom,
@@ -383,7 +398,8 @@ export function useCanvasZoom({
     zoomOut,
     fitRoom: () => zoomTo("fit"),
     actualSize: () => zoomTo(1),
-    visibleCentre,
+    visibleBox,
+    canScroll,
     canZoomIn: zoom < MAX_ZOOM - 1e-4,
     canZoomOut: zoom > MIN_ZOOM + 1e-4,
     viewportProps: {

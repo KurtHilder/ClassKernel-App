@@ -22,5 +22,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
+    // For a test that hangs. The slowest take 4 s, and longer on a busy or slower computer, such as GitHub's.
+    testTimeout: 30_000,
   },
 }));

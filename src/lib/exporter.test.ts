@@ -11,6 +11,7 @@ import {
 } from "./exporter";
 import { SheetSpec } from "./xlsx";
 import { setTimeZone } from "./time";
+import { DEFAULT_ROOM_CONFIG } from "./types";
 
 const DIR = "/data";
 const CLS = "7B-Science";
@@ -77,7 +78,8 @@ beforeEach(async () => {
     questions,
   );
   await repo.saveDesks(DIR, CLS, [
-    { id: "d1", label: "Front left", shape: "double", x: 0, y: 0, w: 160, h: 60, rotation: 0, color: "", textColor: "", stripColor: "" },
+    { id: "d1", label: "Front left", shape: "double", x: 0, y: 0, w: 160, h: 60, rotation: 0, color: "", textColor: "", stripColor: "", number: 1 },
+    { id: "d2", label: "", shape: "double", x: 0, y: 100, w: 160, h: 60, rotation: 0, color: "", textColor: "", stripColor: "", number: 7 },
   ]);
   await repo.saveSeating(DIR, CLS, [
     { planName: "Default", deskId: "d1", seatIndex: 0, studentId: "s1" },
@@ -107,6 +109,13 @@ describe("loadExportData", () => {
     await repo.saveMarks(DIR, CLS, data.bundles[0].marks.map((m) => (m.studentId === "s2" ? { ...m, mark: 4 } : m)));
     const { marks } = (await loadExportData(DIR, [CLS])).bundles[0];
     expect(marks.map((m) => [m.assessmentId, m.studentId, m.mark])).toEqual([["a1", "s1", 18], ["a1", "s2", 10], ["a2", "s1", 25]]);
+  });
+
+  it("has the desks of the room that the class shares", async () => {
+    await repo.saveSharedRoom(DIR, "Lab 2", { desks: data.bundles[0].desks.map((d) => ({ ...d, label: `Shared ${d.number}` })), config: DEFAULT_ROOM_CONFIG });
+    await repo.saveClassInfo(DIR, { ...data.bundles[0].info, layout: "Lab 2" });
+    const loaded = await loadExportData(DIR, [CLS]);
+    expect(loaded.bundles[0].desks.map((d) => d.label)).toEqual(["Shared 1", "Shared 7"]);
   });
 
   it("does not fall over on a class with no files yet", async () => {
@@ -244,6 +253,17 @@ describe("buildSheets", () => {
     const lessons = sheet(sheets, "Lesson history");
     expect(cell(lessons, 0, "Seatmates")).toBe("Ben Clark");
     expect(cell(lessons, 0, "Points")).toBe(2);
+  });
+
+  it("names an unlabelled desk by its number, and lists nobody at a desk that isn't in the room", async () => {
+    await repo.saveSeating(DIR, CLS, [
+      { planName: "Default", deskId: "d2", seatIndex: 1, studentId: "s1" },
+      { planName: "Default", deskId: "taken-out", seatIndex: 0, studentId: "s2" },
+    ]);
+    const plans = sheet(buildSheets(await loadExportData(DIR, [CLS]), { sections: ["seating"] }), "Seating plans");
+    expect(plans.rows).toHaveLength(1);
+    expect(cell(plans, 0, "Desk label")).toBe("Desk 7");
+    expect(cell(plans, 0, "Student")).toBe("Anna Brown");
   });
 
   it("builds desk and pair insights from the lesson history", () => {

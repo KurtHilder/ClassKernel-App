@@ -2,8 +2,8 @@
 
 [← Attendance](03-attendance.md) · [Contents](../README.md) · Next: [Lesson →](05-lesson.md)
 
-Open **Seats** in the navigation rail. The seating plan is drawn on the room you designed in
-[Settings → Room layout](02-setting-up-a-class.md#room-layout), with the front of the room marked.
+Open **Seats** in the navigation rail. The seating plan is shown in
+[the room you've drawn](02-setting-up-a-class.md#room-layout), with the front of the room marked.
 
 ![The Seats page](../images/seats.png)
 
@@ -16,11 +16,13 @@ Open **Seats** in the navigation rail. The seating plan is drawn on the room you
 | **Plan menu** (e.g. *Default*) | Switches between the class's seating plans. |
 | **New plan** | Starts another named plan, e.g. a *Test* layout beside a *Group work* layout. |
 | **Delete plan** | Deletes the plan shown (asks first). |
+| **Edit room** | Opens the page where you [draw the room](02-setting-up-a-class.md#room-layout), to move, add or take out desks. **Done** brings you back. |
 | **Clear seats** | Empties every seat in the plan (with Undo). |
 | **Randomise** | Rerolls the seating, honouring your [seating rules](02-setting-up-a-class.md#seating-rules). Once per lesson — see below. |
 | **Print** | Prints the plan on one landscape A4 page, headed with the class, room, plan and date — e.g. for a cover teacher. |
 
-The panel under the toolbar lists **Unseated** students and the room's **capacity** (seats for students).
+The panel under the toolbar lists **Unseated** students and the room's **capacity** (seats for students). A student whose
+desk has been taken out of the room is listed there too.
 
 ## Seating students by hand
 

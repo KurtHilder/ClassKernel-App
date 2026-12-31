@@ -2,8 +2,8 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { create } from "zustand";
 import { useApp, useAppPick } from "../../store/appStore";
 import RosterView from "../RosterView";
-import LayoutDesigner from "../LayoutDesigner";
 import ExportView from "../ExportView";
+import { openRoomPage } from "../room/origin";
 import Icon, { IconName } from "../Icon";
 import GeneralTab from "./GeneralTab";
 import BehaviourButtonsTab from "./BehaviourButtonsTab";
@@ -61,7 +61,8 @@ export default function SettingsView() {
                 role="tab"
                 aria-selected={tab === t.id}
                 className={`md-tab ${tab === t.id ? "active" : ""}`}
-                onClick={() => setTab(t.id)}
+                // The room has a page of its own, with the way back to here.
+                onClick={() => (t.id === "layout" && currentClass ? openRoomPage({ name: "Settings", go: () => openSettingsTab(tab) }) : setTab(t.id))}
               >
                 <Icon name={t.icon} size={20} />
                 {t.label}
@@ -94,8 +95,6 @@ export default function SettingsView() {
             </div>
           ) : tab === "students" ? (
             <RosterView key={currentClass} />
-          ) : tab === "layout" ? (
-            <LayoutDesigner key={currentClass} />
           ) : (
             <SeatingRulesEditor key={currentClass} />
           ))}

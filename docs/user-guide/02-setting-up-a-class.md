@@ -93,28 +93,84 @@ one workbook (`Classes and students.xlsx`), and a class named in the file that d
 
 ## Room layout
 
-Go to **Settings → Room layout** and draw the room the way it really is. This layout is what the seating plan and
-the live lesson are drawn on.
+Draw the room once, the way it really is. The seating plan and the live lesson are drawn on it. Open the page with
+**Settings → Room layout**, or with **Edit room** on the [Seats](04-seats.md) page.
 
-![The room layout designer, with a desk selected](../images/room-layout.png)
+![The room page, with a desk picked](../images/room-layout.png)
 
-The two rows of buttons at the top and the **Add** buttons on the left stay where they are. Only the room moves: it
-zooms and scrolls in its own window.
+The top bar says which room this is and which class it is for. Every change is saved at once, and can be
+[undone](#undo-and-redo). **Done**, or the arrow at the top left, takes you back to the page you came from.
 
-### Add furniture
+### Start with an empty room
 
-![The buttons that add furniture](../images/layout-add-buttons.png)
+A class without desks starts with a question: *How are the desks arranged?*
 
-| Button | Adds | Seats |
-| --- | --- | --- |
-| **Single** | A one-person desk | 1 |
-| **Double** | A two-person desk | 2 |
-| **Group of 4** / **Group of 6** | A group table | 4 / 6 |
-| **Teacher** | Your desk | – |
-| **Door**, **Window** | Room features, for orientation | – |
-| **Label box** | A free-text box (e.g. *Book corner*, *Fume cupboard*) | – |
+![An empty room: choosing how the desks stand](../images/room-start.png)
 
-New items appear in the middle of the part of the room you can see. **Drag** them into place; they snap to the grid.
+1. Choose **Rows**, **Groups**, **Horseshoe** or **Test: one each**. The room shows what you'd get, with dashed edges.
+   There is already a seat for everyone in the class.
+2. Change the number of rows, desks or seats with **−** and **+**. The line below says whether there are enough seats.
+3. Press **Put these desks in**. After that you can still move, add or take out any of them.
+
+Under the button there are two other ways to start:
+
+- **Use a room you've already drawn** lists the rooms of your other classes. Press one to share it with them (see
+  [One room for several classes](#one-room-for-several-classes)).
+- **Start with an empty room**, to put the desks in one by one.
+
+### Add desks and other things
+
+**Tap** something in the **Add** column to put it in the next free place, or **drag** it to where you want it.
+
+| Button | What it adds |
+| --- | --- |
+| **Rows of desks** | Several rows at once, in line with the desks that are there. Choose how many, look at them in the room, then press **Put these in**. |
+| **Single**, **Double** | A desk for one or two |
+| **Group of 4**, **Group of 6** | A table for four or six |
+| **Teacher** | Your own desk |
+| **Door**, **Window** | They go onto a wall |
+| **Label** | A box with your own words, e.g. *Book corner* or *Fume cupboard* |
+
+The seats show who sits there, in the seating plan that Seats opens with. The **seat count** at the top right says
+whether there are enough: *24 seats for 24 students*, or else what's wrong, such as *2 too few* or *3 without a seat*.
+
+### Change a desk
+
+**Drag** a desk to move it. A line shows when it lines up with another desk, and *same gap* when it stands as far from
+its neighbours as they do from each other.
+
+**Tap** a desk to pick it. What you can do with it shows beside it:
+
+![The bar beside the picked desk](../images/room-desk-bar.png)
+
+| Button | What it does |
+| --- | --- |
+| *Desk 5* (its name) | Gives the desk a name, e.g. *Front left*. The teaching side panel and the seating insights use it. A desk without a name has a number, which it keeps, even when another desk is taken out. |
+| **Turn** | A quarter turn to the right |
+| **Copy** | Puts another one beside it, or in the nearest free place |
+| **Size** | Wider or narrower, deeper or less deep |
+| **Colour** | The colour of the desk, and of the name on it. The crossed-out circle puts back the usual colour, and the last one lets you choose any colour. |
+| **Delete** | Takes it out |
+
+If students sit at a desk that you delete, ClassKernel first says who. They then have no seat: the Seats page lists them
+under **Unseated** until you give them one. **Undo** brings back the desk, and their seats with it.
+
+### Several desks at once
+
+Press **Select several**, then tap desks one by one, or drag a box round them. With a mouse you can also hold **Shift**
+and click.
+
+![Three desks picked, with the choices of Line up](../images/room-line-up.png)
+
+What you do next is for all of them. Drag one and they all move; **Turn**, **Copy**, **Colour** and **Delete** work on
+all of them too. **Line up** puts them in neat rows and columns, in one row, in one column, or the same gap apart.
+
+### Undo and redo
+
+The two arrows at the top left take your changes back, one by one, and put them back again: **Ctrl+Z** and **Ctrl+Y**.
+They work until you close the app or change another room, even if you've been to another page meanwhile.
+
+You can also arrange the desks with the keyboard alone: see [Keyboard shortcuts](12-keyboard-shortcuts.md#room-layout).
 
 ### Zoom and scroll
 
@@ -127,57 +183,67 @@ touch screen:
 
 | To | Mouse and keyboard | Touch screen |
 | --- | --- | --- |
-| Scroll | Mouse wheel (**Shift** + wheel scrolls sideways), or drag the empty floor | Drag the empty floor with one finger; a flick carries on for a moment |
-| Zoom in or out | **Ctrl** + wheel (or **Alt** + wheel), **Ctrl +** / **Ctrl −**, a touchpad pinch, or **−** / **+** | Pinch with two fingers |
+| Zoom in or out | **Ctrl** + wheel (or **Alt** + wheel), **Ctrl +** / **Ctrl −**, a touchpad pinch, or **+** / **−** | Pinch with two fingers |
+| Scroll, once you're zoomed in | Mouse wheel (**Shift** + wheel scrolls sideways), or drag the empty floor | Drag the empty floor with one finger; a flick carries on for a moment |
 | Pan, even over a desk | Hold **Space** and drag, or drag with the middle mouse button | Move two fingers together |
 | Fit the whole room | **Ctrl 0**, or **Fit** | **Fit** |
-| Actual size (100%) | **Ctrl 1**, or press the percentage | Press the percentage |
+| Actual size (100%) | **Ctrl 1** | – |
 
-A drag that starts on a desk moves the desk, and one inside the dashed view crop box moves the box (see below). To
-scroll from there, use two fingers, or hold **Space**.
+While the whole room fits on the screen there is nothing to scroll. A drag over the empty floor then draws a box, which
+picks the desks in it.
 
-### Change the selected item
+### Room options
 
-Click an item to select it (it gets a coloured outline). The second row of buttons then changes it. With nothing
-selected, that row says how to zoom and scroll.
+**Room options** has what you choose once for the whole room:
 
-![The toolbar for the selected desk](../images/layout-desk-toolbar.png)
+![Room options](../images/room-options.png)
 
-| Control | What it does |
+| Choice | What it does |
 | --- | --- |
-| **Desk label** | A name for the desk (e.g. *Front left*), used by the teaching side panel and the seating insights. Unlabelled desks are numbered *Desk 1*, *Desk 2*, … |
-| **Rotate** (the circular arrow) | Turns it 90°. |
-| **Duplicate** (the two sheets) | Adds a copy beside it — the quickest way to build rows of desks. |
-| **Fill** swatches / colour box | The desk's colour. The struck-through swatch puts back the usual colour. |
-| **Text** (usual, black, white or any colour) | The colour of the label. |
-| **W** / **H** − + | Width and height, in grid steps. |
-| **Delete** | Removes it (with Undo). |
+| **Classes in this room** | Which classes share this room (see [below](#one-room-for-several-classes)). It shows once you have more than one class. |
+| **Whiteboard, at the front of the room** | The side with the whiteboard. Randomise fills the front desks first, and *Sit near the front* goes by it too. |
+| **Size of the names** | Makes the names of students and desks, and the words on labels, bigger or smaller (50% to 300%), for a large classroom panel, say. |
+| **Seats and Lesson show** | **All the desks**, or **Part of the room**: drag the frame, or one of its corners, round the part you teach in, then press **Show this part**. Those two pages then fill the screen with it. |
+| **Start again** | Takes everything out, after asking, and starts with *How are the desks arranged?* once more |
 
-### The whole room
+![Choosing the part of the room to show](../images/room-part.png)
 
-| Control | What it does |
-| --- | --- |
-| **Front: top / right / bottom / left** | Which edge is the front of the room (the whiteboard). Randomise fills front desks first, and *Sit near the front* rules use this edge. |
-| **Set view crop** | Draws a dashed box around the furniture. Seats and Lesson then zoom to just that part of the room. Drag the box to move it and its corner handle to resize. **Remove view crop** undoes it. Without a crop, Seats and Lesson zoom to fit all the furniture anyway; a crop is for showing less than that. |
-| **Clear room** | Removes every item (with Undo). |
+### One room for several classes
 
-![A view crop around the used part of the room](../images/room-layout-crop.png)
+Do several of your classes use the same lab? Draw it once and let them share it. What you change in the room for one
+class then changes for all of them. **Each class keeps its own seating plans.**
 
-### Text size and templates
+![Choosing the classes that use this room](../images/room-classes.png)
 
-![The Text size pop-up](../images/layout-text-size.png)
+1. Open the room in the class that you've drawn it for.
+2. Press **Room options**, then **Share with other classes…**.
+3. Check the room's name, and tick the classes. Beside each one you see what it means for it: *Everyone keeps their
+   seat*, say, or how many students lose theirs.
+4. Press **Share this room**.
 
-- **Text size** opens the **Seats / Desks / Labels** steppers, which scale the student names on seats, desk labels
-  and label boxes (50%–300%). Make them bigger for a large classroom panel.
+It works the other way round too. In a class that needs another room, press **Room options → Use another room…** and
+choose one you've drawn:
 
-![The Templates pop-up, with one template saved](../images/layout-templates.png)
+![Choosing another room](../images/room-use-another.png)
 
-- **Templates** (with the number saved beside it) opens **Save as template**, which stores this room under a name.
-  Saved templates are listed under it in **every** class: press one to apply that layout (it replaces the class's
-  current desks), or its **✕** to delete the template. Useful when several classes are taught in the same lab. If a
-  template can't be read (for example, it was deleted on another computer and the sync hasn't caught up), the room
-  is left as it was and a message says so. If a template can't be saved, the red *Couldn't save* banner appears with
-  **Try again**; if one can't be deleted, it stays in the list and a message says so.
+- **What the classes share:** the desks and everything else in the room, the side with the whiteboard, the size of the
+  names, and the part that Seats and Lesson show. Seating plans and seating rules stay each class's own.
+- **Who keeps their seat:** every student whose place is there in the shared room. The Seats page lists anyone else under
+  **Unseated**.
+- **Changed your mind?** Press **Undo** in the message, or **Ctrl+Z**. Every class has its own room and seats back.
+- **One class needs it differently?** In that class, press **Room options → Give 10A its own copy** (with that class's
+  name). It starts from the room as it is now, and the others keep sharing.
+- **Another name, or other classes?** Press **Room options → Classes that use this room…**.
+- **A room you no longer need** can be deleted under **Use another room…**, with the bin beside it. The bin shows only
+  once no class uses the room.
+- **Templates** that you saved in an older version are in that list too, as rooms that no class uses yet.
+
+> **More than one computer?** Update ClassKernel on all of them before you share a room. An older version doesn't know
+> about shared rooms: it shows each class the drawing it had before.
+
+If a shared room can't be opened, for example because it's still on its way from your other computer, the class shows
+its own earlier drawing and a message says so. Nothing is saved over the shared room, and the class has it back as soon
+as it can be opened.
 
 ## Seating rules
 

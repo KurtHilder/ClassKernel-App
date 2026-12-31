@@ -130,10 +130,20 @@ In any dialog: a question, a note, a comment.
 
 ### Room layout
 
-In **Settings → Room layout** (see [Setting up a class](02-setting-up-a-class.md#room-layout)).
+On the page where you arrange the room (see [Setting up a class](02-setting-up-a-class.md#room-layout)).
 
 | Keys | What they do |
 | --- | --- |
+| **Ctrl+Z** | Undo |
+| **Ctrl+Y** or **Ctrl+Shift+Z** | Redo |
+| **Tab**, then **Enter** | Go to the next desk, and pick it |
+| **Shift+Click** | Pick another one as well |
+| **Ctrl+A** | Pick everything in the room |
+| **←** **→** **↑** **↓** | Move what is picked |
+| **R** | Turn what is picked |
+| **Ctrl+D** | Copy what is picked |
+| **Delete** or **Backspace** | Delete what is picked |
+| **Esc** | Put back what you're dragging, or let go of what is picked |
 | **Ctrl++** / **Ctrl+−** | Zoom in or out (**Ctrl** with the plus or minus key) |
 | **Ctrl+Wheel** or **Alt+Wheel** | Zoom with the mouse wheel |
 | **Ctrl+0** | Fit the whole room |
@@ -205,13 +215,14 @@ six seconds, or until you open another class. **Ctrl+Z** presses that button for
 - clearing a seating plan
 - deleting a behaviour entry, a trip outside or a note
 - removing a student
-- deleting a desk, or clearing the room, in the room layout
+- sharing a room with other classes, or choosing another room for a class
 - discarding a batch selection (**Restore**)
 
 It takes back only that one change: anything else done since, on this computer or another, stays.
 
-**Ctrl+Z** does nothing once the message has gone, and it leaves a tool's own undo alone: in Circuits it
-undoes your last change to the circuit. While you're typing in a box, it undoes your typing, as it always does.
+**Ctrl+Z** does nothing once the message has gone. Two places keep an undo of their own, which takes back one change
+after another: the page where you [arrange the room](#room-layout), and Circuits. There, **Ctrl+Y** puts a change back
+again. While you're typing in a box, **Ctrl+Z** undoes your typing, as it always does.
 
 ## Taking the register from the keyboard
 

@@ -8,7 +8,7 @@ import TopAppBar from "./components/TopAppBar";
 import HomeView from "./components/HomeView";
 import RosterView from "./components/RosterView";
 import AttendanceView from "./components/AttendanceView";
-import LayoutDesigner from "./components/LayoutDesigner";
+import RoomPage from "./components/room/RoomPage";
 import SeatingView from "./components/SeatingView";
 import LessonView from "./components/LessonView";
 import TeachingStrip from "./components/TeachingStrip";
@@ -251,7 +251,7 @@ export default function App() {
                   {classroomView === "home" && <HomeView />}
                   {classroomView === "roster" && <RosterView />}
                   {classroomView === "attendance" && <AttendanceView />}
-                  {classroomView === "layout" && <LayoutDesigner />}
+                  {classroomView === "layout" && <RoomPage />}
                   {classroomView === "seating" && <SeatingView />}
                   {classroomView === "lesson" && <LessonView />}
                   {classroomView === "behaviourLog" && <BehaviourLogView />}

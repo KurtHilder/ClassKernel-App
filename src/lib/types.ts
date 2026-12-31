@@ -15,6 +15,8 @@ export interface ClassInfo {
   archived: boolean;
   /** Colour-coding for the class (a BEHAVIOUR_COLOURS shade); "" = none. */
   color: string;
+  /** The room it shares with other classes, by its folder under layouts/. Left out or "": it has a drawing of its own. */
+  layout?: string;
 }
 
 export interface Student {
@@ -110,6 +112,12 @@ export interface Desk {
    * from the room-plan fill; "" = the next pastel in turn.
    */
   stripColor: string;
+  /**
+   * Which one it is, for a desk with seats and no label of its own: "Desk 4".
+   * Given once (tables.ts), so it stays Desk 4 when another is taken out, and
+   * the seating history goes on under one name. 0 for anything without seats.
+   */
+  number: number;
 }
 
 export type FrontEdge = "top" | "right" | "bottom" | "left";

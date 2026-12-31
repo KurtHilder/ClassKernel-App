@@ -14,6 +14,7 @@ const desk = (x: number, y: number, w = 80, h = 60, rotation = 0): Desk => ({
   color: "",
   textColor: "",
   stripColor: "",
+  number: 1,
 });
 
 describe("fitView", () => {

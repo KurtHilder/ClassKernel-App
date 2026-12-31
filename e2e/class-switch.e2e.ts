@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { expect, nav, reveal, settingsTab, test } from "./fixtures";
+import { addClass, expect, nav, openClass, reveal, settingsTab, test } from "./fixtures";
 
 // Changing class: whatever was going on in the one before stays there. Its Undo
 // goes, a Randomise under way stops, and the pages start afresh.
@@ -12,28 +12,12 @@ const seats = (page: Page) => page.locator(".seat-square.occupied");
 /** The students in Settings → Students, one row each. */
 const students = (page: Page) => page.locator("table.data tbody tr");
 
-async function openClass(page: Page, name: string) {
-  await page.locator(".top-bar .class-picker-btn").click();
-  await page.locator(".top-bar .menu .menu-item", { hasText: name }).click();
-  await expect(page.locator(".top-bar .class-picker-name")).toHaveText(name);
-}
-
 /** A second class: four students, one double desk with one of them at it. Ends back in the demo class. */
 async function addOtherClass(page: Page) {
-  await page.locator(".top-bar .class-picker-btn").click();
-  await page.locator(".top-bar .menu .menu-item", { hasText: "New class" }).click();
-  await page.locator(".modal input").first().fill(OTHER);
-  await page.locator(".modal button.primary").click();
-  await expect(page.locator(".top-bar .class-picker-name")).toHaveText(OTHER);
-
-  await settingsTab(page, "Students");
-  await reveal(page);
-  await page.getByRole("button", { name: /Import list/ }).click();
-  await page.locator(".modal textarea").fill("Zane Zulu\nYusuf Young\nXola Xaba\nWill White");
-  await page.locator(".modal button.primary").click();
-  await expect(students(page)).toHaveCount(4);
+  await addClass(page, OTHER, ["Zane Zulu", "Yusuf Young", "Xola Xaba", "Will White"]);
 
   await settingsTab(page, "Room layout");
+  await page.getByRole("button", { name: "Start with an empty room" }).click();
   await page.getByRole("button", { name: "Double", exact: true }).click();
   await nav(page, "Seats");
   await page.locator(".roster-chips .chip").first().click();

@@ -8,7 +8,7 @@
 //   classes/<class>/attendance.csv        date,student_id,status,note
 //   classes/<class>/behaviour.csv         timestamp,student_id,code,points,note
 //   classes/<class>/bathroom.csv          date,student_id,start,end,duration_seconds
-//   classes/<class>/desks.csv             desk_id,label,shape,x,y,w,h,rotation,color,text_color,strip_color
+//   classes/<class>/desks.csv             desk_id,label,shape,x,y,w,h,rotation,color,text_color,strip_color,number
 //   classes/<class>/seating.csv           plan_name,desk_id,seat_index,student_id
 //   classes/<class>/seating_prefs.csv     type,a,b   (random-seating constraints)
 //   classes/<class>/lessons.csv           session_id,date,timestamp,student_id,desk_id,desk_label,seatmates,points,positives,negatives
@@ -20,17 +20,19 @@
 //   classes/<class>/notes.csv             id,timestamp,student_id,kind,section,text,tags  (see notes.ts)
 //   behaviours.csv, topics.csv, cognitive_levels.csv, settings.csv   app-wide (root)
 //   note_sections.csv                     name  (the notes' sections and tags, app-wide)
-//   layouts/<name>/desks.csv + room.csv   reusable room templates
+//   layouts/<name>/desks.csv + room.csv   the rooms that classes share (class.md: layout)
 //   backups/<stamp>/...                   rolling snapshots: the older ones (now they're
 //                                         kept on this computer: offline.ts localPaths)
 
 import { isValidTimeZone } from "./time";
 import { snapBehaviourColour } from "./behaviourColours";
-import { NotSaved, getFS } from "./fs";
-import { NOT_COPIED, isDataFile } from "./dataFiles";
+import { NotSaved, folderFinds, getFS } from "./fs";
+import { NOT_COPIED, isDataFile, isEmptied } from "./dataFiles";
 import { CsvRecord, stringifyCsv, num, numOrNull } from "./csv";
 import { readRows } from "./dataRows";
 import { visitSeconds } from "./stats";
+import { withDeskNumbers } from "./tables";
+import { safeRoomName } from "./sharedRooms";
 import { DEFAULT_NOTE_SECTIONS, Note, asKind, notesToRows, renameSectionInNotes, rowsToNotes } from "./notes";
 import {
   ANSWER_BEHAVIOURS,
@@ -45,7 +47,6 @@ import {
   CognitiveLevel,
   DEFAULT_BEHAVIOURS,
   DEFAULT_COGNITIVE_LEVELS,
-  DEFAULT_ROOM_CONFIG,
   DEFAULT_SEATING_PREFS,
   defaultKind,
   Desk,
@@ -110,6 +111,7 @@ export async function ensureDataDir(dataDir: string, create = true): Promise<voi
 //   subject: Science
 //   room: Lab 2
 //   archived: false
+//   layout: Lab 2        (only in a class that shares its room: see layouts/)
 //   ---
 //   Anything below is free-form notes.
 
@@ -122,6 +124,7 @@ export function serializeClassMd(info: ClassInfo): string {
     `room: ${info.room}`,
     `archived: ${info.archived}`,
     `color: ${info.color ?? ""}`,
+    ...(info.layout ? [`layout: ${info.layout}`] : []),
     "---",
     "",
   ].join("\n");
@@ -129,7 +132,7 @@ export function serializeClassMd(info: ClassInfo): string {
 }
 
 export function parseClassMd(name: string, text: string): ClassInfo {
-  const info: ClassInfo = { name, year: "", subject: "", room: "", notes: "", archived: false, color: "" };
+  const info: ClassInfo = { name, year: "", subject: "", room: "", notes: "", archived: false, color: "", layout: "" };
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
   if (m) {
     for (const line of m[1].split(/\r?\n/)) {
@@ -142,6 +145,7 @@ export function parseClassMd(name: string, text: string): ClassInfo {
       else if (key === "room") info.room = value;
       else if (key === "archived") info.archived = value === "true";
       else if (key === "color") info.color = /^#[0-9a-f]{6}$/i.test(value) ? value : "";
+      else if (key === "layout") info.layout = safeRoomName(value);
     }
     info.notes = text.slice(m[0].length).replace(/^\r?\n/, "");
   } else {
@@ -169,6 +173,11 @@ export async function listClasses(dataDir: string): Promise<ClassInfo[]> {
       }),
   );
   return classes.filter((c) => c !== null).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** One class's details, as they are on the disk now. */
+export async function loadClassInfo(dataDir: string, className: string): Promise<ClassInfo> {
+  return parseClassMd(className, (await getFS().readTextIfExists(p(classDir(dataDir, className), "class.md"))) ?? "");
 }
 
 export async function saveClassInfo(dataDir: string, info: ClassInfo): Promise<void> {
@@ -373,12 +382,11 @@ export async function saveBathroomVisits(dataDir: string, className: string, vis
 
 // ---------- desks + seating ----------
 
-const DESK_COLS = ["desk_id", "label", "shape", "x", "y", "w", "h", "rotation", "color", "text_color", "strip_color"];
+const DESK_COLS = ["desk_id", "label", "shape", "x", "y", "w", "h", "rotation", "color", "text_color", "strip_color", "number"];
 const VALID_SHAPES: DeskShape[] = ["single", "double", "group4", "group6", "teacher", "door", "window", "label"];
 
-export async function loadDesks(dataDir: string, className: string): Promise<Desk[]> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "desks.csv"));
-  return rows
+function rowsToDesks(rows: CsvRecord[]): Desk[] {
+  const desks = rows
     .filter((r) => r.desk_id)
     .map((r) => ({
       id: r.desk_id,
@@ -392,10 +400,12 @@ export async function loadDesks(dataDir: string, className: string): Promise<Des
       color: r.color ?? "",
       textColor: r.text_color ?? "",
       stripColor: r.strip_color ?? "",
+      number: num(r.number),
     }));
+  return withDeskNumbers(desks);
 }
 
-export async function saveDesks(dataDir: string, className: string, desks: Desk[]): Promise<void> {
+function desksText(desks: Desk[]): string {
   const rows = desks.map((d) => ({
     desk_id: d.id,
     label: d.label,
@@ -408,8 +418,22 @@ export async function saveDesks(dataDir: string, className: string, desks: Desk[
     color: d.color,
     text_color: d.textColor,
     strip_color: d.stripColor,
+    number: d.number || "",
   }));
-  await getFS().save(p(classDir(dataDir, className), "desks.csv"), stringifyCsv(rows, DESK_COLS));
+  return stringifyCsv(rows, DESK_COLS);
+}
+
+/** Whose drawing: a class's own (by its name), or a room that classes share. */
+export type RoomOf = string | { shared: string };
+
+const roomDir = (dataDir: string, room: RoomOf) => (typeof room === "string" ? classDir(dataDir, room) : sharedRoomDir(dataDir, room.shared));
+
+export async function loadDesks(dataDir: string, room: RoomOf): Promise<Desk[]> {
+  return rowsToDesks(await loadCsvFile(p(roomDir(dataDir, room), "desks.csv")));
+}
+
+export async function saveDesks(dataDir: string, room: RoomOf, desks: Desk[]): Promise<void> {
+  await getFS().save(p(roomDir(dataDir, room), "desks.csv"), desksText(desks));
 }
 
 // ---------- room configuration (room.csv: key,value) ----------
@@ -423,8 +447,8 @@ const scale = (v: string | undefined) => {
   return n > 0 ? Math.min(3, Math.max(0.5, n)) : 1;
 };
 
-export async function loadRoomConfig(dataDir: string, className: string): Promise<RoomConfig> {
-  const rows = await loadCsvFile(p(classDir(dataDir, className), "room.csv"));
+export async function loadRoomConfig(dataDir: string, room: RoomOf): Promise<RoomConfig> {
+  const rows = await loadCsvFile(p(roomDir(dataDir, room), "room.csv"));
   const kv = new Map(rows.map((r) => [r.key, r.value ?? ""]));
   const frontEdge = (VALID_EDGES.includes(kv.get("front_edge") as FrontEdge) ? kv.get("front_edge") : "top") as FrontEdge;
   const cw = num(kv.get("crop_w"));
@@ -438,7 +462,7 @@ export async function loadRoomConfig(dataDir: string, className: string): Promis
   };
 }
 
-export async function saveRoomConfig(dataDir: string, className: string, config: RoomConfig): Promise<void> {
+export async function saveRoomConfig(dataDir: string, room: RoomOf, config: RoomConfig): Promise<void> {
   const rows: Array<{ key: string; value: string | number }> = [
     { key: "front_edge", value: config.frontEdge },
     { key: "seat_font_scale", value: config.seatFontScale },
@@ -453,7 +477,7 @@ export async function saveRoomConfig(dataDir: string, className: string, config:
       { key: "crop_h", value: config.crop.h },
     );
   }
-  await getFS().save(p(classDir(dataDir, className), "room.csv"), stringifyCsv(rows, ROOM_COLS));
+  await getFS().save(p(roomDir(dataDir, room), "room.csv"), stringifyCsv(rows, ROOM_COLS));
 }
 
 const SEATING_COLS = ["plan_name", "desk_id", "seat_index", "student_id"];
@@ -645,14 +669,16 @@ export async function saveLessons(dataDir: string, className: string, lessons: L
   await getFS().save(p(classDir(dataDir, className), "lessons.csv"), stringifyCsv(rows, LESSON_COLS));
 }
 
-// ---------- reusable room layout templates (shared across classes) ----------
-// Each template is a folder under layouts/ holding the same desks.csv / room.csv
-// files a class uses, so saving and applying reuses the serialisers above.
+// ---------- rooms that classes share ----------
+// Each is a folder under layouts/ with the same desks.csv and room.csv that a
+// class has for a drawing of its own. A class says in its class.md which one it
+// uses; its own files then stay as they are. (Older versions of the app keep
+// their layout templates here: those are rooms that no class uses yet.)
 
 const layoutsDir = (dataDir: string) => p(dataDir, "layouts");
-const templateDir = (dataDir: string, name: string) => p(layoutsDir(dataDir), name);
+export const sharedRoomDir = (dataDir: string, name: string) => p(layoutsDir(dataDir), name);
 
-export async function listLayoutTemplates(dataDir: string): Promise<string[]> {
+export async function listSharedRooms(dataDir: string): Promise<string[]> {
   const fs = getFS();
   const dir = layoutsDir(dataDir);
   if (!(await fs.exists(dir))) return [];
@@ -661,77 +687,54 @@ export async function listLayoutTemplates(dataDir: string): Promise<string[]> {
   return names.filter((_, i) => !left[i]).sort((a, b) => a.localeCompare(b));
 }
 
-export async function saveLayoutTemplate(
-  dataDir: string,
-  name: string,
-  desks: Desk[],
-  config: RoomConfig,
-): Promise<void> {
-  const dir = templateDir(dataDir, name);
-  const deskRows = desks.map((d) => ({
-    desk_id: d.id,
-    label: d.label,
-    shape: d.shape,
-    x: d.x,
-    y: d.y,
-    w: d.w,
-    h: d.h,
-    rotation: d.rotation,
-    color: d.color,
-    text_color: d.textColor,
-    strip_color: d.stripColor,
-  }));
-  // Template keeps display settings but not a class-specific crop.
-  const roomRows: Array<{ key: string; value: string | number }> = [
-    { key: "front_edge", value: config.frontEdge },
-    { key: "seat_font_scale", value: config.seatFontScale },
-    { key: "desk_font_scale", value: config.deskFontScale },
-    { key: "label_font_scale", value: config.labelFontScale },
-  ];
-  const fs = getFS();
-  await allSaved([fs.save(p(dir, "desks.csv"), stringifyCsv(deskRows, DESK_COLS)), fs.save(p(dir, "room.csv"), stringifyCsv(roomRows, ROOM_COLS))]);
+/** What is in a room, and how it's shown. */
+export interface RoomDrawing {
+  desks: Desk[];
+  config: RoomConfig;
 }
 
-export async function loadLayoutTemplate(
-  dataDir: string,
-  name: string,
-): Promise<{ desks: Desk[]; config: RoomConfig }> {
-  const dir = templateDir(dataDir, name);
-  const deskRows = await loadCsvFile(p(dir, "desks.csv"));
-  const desks: Desk[] = deskRows
-    .filter((r) => r.desk_id)
-    .map((r) => ({
-      id: r.desk_id,
-      label: r.label ?? "",
-      shape: (VALID_SHAPES.includes(r.shape as DeskShape) ? r.shape : "single") as DeskShape,
-      x: num(r.x),
-      y: num(r.y),
-      w: num(r.w, 80),
-      h: num(r.h, 60),
-      rotation: num(r.rotation),
-      color: r.color ?? "",
-      textColor: r.text_color ?? "",
-      stripColor: r.strip_color ?? "",
-    }));
-  const roomRows = await loadCsvFile(p(dir, "room.csv"));
-  const kv = new Map(roomRows.map((r) => [r.key, r.value ?? ""]));
-  const frontEdge = (VALID_EDGES.includes(kv.get("front_edge") as FrontEdge) ? kv.get("front_edge") : "top") as FrontEdge;
-  const config: RoomConfig = {
-    ...DEFAULT_ROOM_CONFIG,
-    frontEdge,
-    seatFontScale: scale(kv.get("seat_font_scale")),
-    deskFontScale: scale(kv.get("desk_font_scale")),
-    labelFontScale: scale(kv.get("label_font_scale")),
-    crop: null,
-  };
-  return { desks, config };
+/** A shared room, or null if it isn't there: a room with nothing in it still has its file, with the headings. */
+export async function loadSharedRoom(dataDir: string, name: string): Promise<RoomDrawing | null> {
+  const path = p(sharedRoomDir(dataDir, name), "desks.csv");
+  const text = await readFile(path);
+  if (text === null || isEmptied(text)) return null;
+  return { desks: rowsToDesks(readRows(path, text)), config: await loadRoomConfig(dataDir, { shared: name }) };
 }
 
-export async function deleteLayoutTemplate(dataDir: string, name: string): Promise<void> {
+/** The room that a class has now: the shared one of this name, or its own. */
+export interface ClassDrawing extends RoomDrawing {
+  shared: string | null;
+  /** The shared room it should have, which can't be read just now. */
+  lost: string | null;
+}
+
+/**
+ * A class's room: the one it shares, or else its own. It has its own too while
+ * the shared one can't be read, or while the data folder shows only a part of
+ * it: nothing is ever saved over a room that isn't on screen.
+ */
+export async function loadRoomOf(dataDir: string, { name, layout }: Pick<ClassInfo, "name" | "layout">): Promise<ClassDrawing> {
+  if (layout) {
+    const drawing = await loadSharedRoom(dataDir, layout).catch((e) => console.warn(`Couldn't read the room ${layout}`, e));
+    if (drawing && folderFinds().notShown(sharedRoomDir(dataDir, layout)).length === 0) return { ...drawing, shared: layout, lost: null };
+  }
+  const [desks, config] = await Promise.all([loadDesks(dataDir, name), loadRoomConfig(dataDir, name)]);
+  return { desks, config, shared: null, lost: layout || null };
+}
+
+export async function saveSharedRoom(dataDir: string, name: string, { desks, config }: RoomDrawing): Promise<void> {
+  await allSaved([saveDesks(dataDir, { shared: name }, desks), saveRoomConfig(dataDir, { shared: name }, config)]);
+}
+
+/** Give a shared room another name. (Its classes' class.md say which they use: those have to follow.) */
+export async function renameSharedRoom(dataDir: string, from: string, to: string): Promise<void> {
+  await getFS().rename(sharedRoomDir(dataDir, from), sharedRoomDir(dataDir, to));
+}
+
+export async function deleteSharedRoom(dataDir: string, name: string): Promise<void> {
   // No recursive delete in the FS abstraction; rename the folder out to a
-  // trash area so it disappears from the template list.
-  const trash = p(dataDir, "layouts", `.trash-${name}-${Date.now()}`);
-  await getFS().rename(templateDir(dataDir, name), trash);
+  // trash area so it disappears from the list.
+  await getFS().rename(sharedRoomDir(dataDir, name), p(layoutsDir(dataDir), `.trash-${name}-${Date.now()}`));
 }
 
 // ---------- assessments + marks ----------

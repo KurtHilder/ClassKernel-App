@@ -84,9 +84,17 @@ test("a second class of the same name is refused, in the dialog and when renamin
 });
 
 test("every Settings tab opens", async ({ page }) => {
-  for (const tab of ["General", "Behaviour", "Teaching mode", "Assessments", "Tools", "Export", "Students", "Room layout", "Seating rules"]) {
+  for (const tab of ["General", "Behaviour", "Teaching mode", "Assessments", "Tools", "Export", "Students", "Seating rules"]) {
     await settingsTab(page, tab);
     await expect(page.locator(".md-tabs .md-tab.active")).toContainText(tab);
+  }
+  // The room has a page of its own; the way back is to the tab that was open.
+  for (const back of ["Done", "Back to Settings"]) {
+    await page.locator(".md-tabs .md-tab", { hasText: "Room layout" }).click();
+    await expect(page.locator(".top-bar-title")).toContainText("Lab 2");
+    await expect(page.locator(".room-page")).toBeVisible();
+    await page.getByRole("button", { name: back }).click();
+    await expect(page.locator(".md-tabs .md-tab.active")).toContainText("Seating rules");
   }
 });
 

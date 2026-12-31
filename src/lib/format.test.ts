@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtDecimal, gradeLabel, joinAnd, longDate, parseDecimal, shortDate } from "./format";
+import { fmtDecimal, gradeLabel, joinAnd, joinFew, longDate, parseDecimal, shortDate } from "./format";
 
 describe("fmtDecimal", () => {
   it("writes a decimal comma and drops trailing zeros", () => {
@@ -51,6 +51,14 @@ describe("joinAnd", () => {
     expect(joinAnd([])).toBe("");
     expect(joinAnd(["G10"])).toBe("G10");
     expect(joinAnd(["G10", "G11", "G12"])).toBe("G10, G11 and G12");
+  });
+});
+
+describe("joinFew", () => {
+  it("names up to three, and of more the first two and how many others", () => {
+    expect(joinFew([])).toBe("");
+    expect(joinFew(["Will", "Xena", "Yusuf"])).toBe("Will, Xena and Yusuf");
+    expect(joinFew(["Will", "Xena", "Yusuf", "Zane"])).toBe("Will, Xena and 2 others");
   });
 });
 

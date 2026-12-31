@@ -47,3 +47,14 @@ export function putBackSeats(now: SeatAssignment[], seats: SeatAssignment[]): Se
     );
   return [...now, ...seats.filter(free)];
 }
+
+/**
+ * The seating with what an action made of it (`made`) put back to what it was
+ * before. A student who isn't in the seat that the action left them in was
+ * given another since, and keeps it.
+ */
+export function takeBackSeats(now: SeatAssignment[], made: SeatAssignment[], before: SeatAssignment[]): SeatAssignment[] {
+  const key = (s: SeatAssignment) => JSON.stringify([s.planName, s.studentId, s.deskId, s.seatIndex]);
+  const left = new Set(made.map(key));
+  return putBackSeats(now.filter((s) => !left.has(key(s))), before);
+}

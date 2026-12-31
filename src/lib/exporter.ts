@@ -9,7 +9,9 @@
 import * as repo from "./repo";
 import { deskSitCounts, pairInsights, studentDeskStats } from "./lessons";
 import { withQuestionCounts, withQuestionTotals } from "./questionMarks";
+import { seatsInRoom } from "./seating";
 import { GRADE_SCALES, assessmentStats, attendanceByStudent, behaviourByStudent, formatDuration, gradeForPct, percentage, visitSeconds } from "./stats";
+import { deskDisplayLabels } from "./tables";
 import { SheetSpec } from "./xlsx";
 import { dateInZone, timeInZone } from "./time";
 import {
@@ -125,7 +127,7 @@ export async function loadExportData(dataDir: string, classNames: string[]): Pro
       archived: false,
       color: "",
     };
-    const [students, attendance, behaviour, bathroom, assessments, marks, questions, questionMarks, seating, desks, lessons] =
+    const [students, attendance, behaviour, bathroom, assessments, marks, questions, questionMarks, seating, { desks }, lessons] =
       await Promise.all([
         repo.loadStudents(dataDir, name),
         repo.loadAttendance(dataDir, name),
@@ -136,7 +138,7 @@ export async function loadExportData(dataDir: string, classNames: string[]): Pro
         repo.loadAssessmentQuestions(dataDir, name),
         repo.loadQuestionMarks(dataDir, name),
         repo.loadSeating(dataDir, name),
-        repo.loadDesks(dataDir, name),
+        repo.loadRoomOf(dataDir, info),
         repo.loadLessons(dataDir, name),
       ]);
     // As on screen (loadClassData).
@@ -541,8 +543,8 @@ const seatingSheet: Builder = (bundles) => [
     columns: ["Class", "Plan", "Desk", "Desk label", "Seat", "Student ID", "Student"],
     rows: bundles.flatMap((b) => {
       const nameOf = nameLookup(b.students);
-      const deskLabel = new Map(b.desks.map((d) => [d.id, d.label]));
-      return b.seating
+      const deskLabel = deskDisplayLabels(b.desks);
+      return seatsInRoom(b.seating, b.desks)
         .filter((s) => s.studentId)
         .map((s) => [
           b.info.name,

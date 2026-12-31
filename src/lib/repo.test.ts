@@ -70,6 +70,15 @@ describe("class.md", () => {
     expect(repo.parseClassMd("X", "---\nname: X\ncolor: red\n---\n").color).toBe("");
   });
 
+  it("has a line for the shared room only in a class with one, and takes no path from it", async () => {
+    expect(fs.files.get(`${DIR}/classes/${CLS}/class.md`)).not.toContain("layout");
+    const info = repo.parseClassMd("X", "---\nname: X\nlayout: Lab 2\n---\nNotes");
+    expect(info).toMatchObject({ layout: "Lab 2", notes: "Notes" });
+    expect(repo.parseClassMd("X", repo.serializeClassMd(info))).toEqual(info);
+    expect(repo.parseClassMd("X", "---\nname: X\n---\n").layout).toBe("");
+    expect(repo.parseClassMd("X", "---\nname: X\nlayout: ../classes/9A\n---\n").layout).toBe("classes9A");
+  });
+
   it("survives values containing colons", () => {
     const info = repo.parseClassMd("X", "---\nname: X\nroom: Block B: Lab 2\narchived: false\n---\n");
     expect(info.room).toBe("Block B: Lab 2");
@@ -152,14 +161,23 @@ describe("bathroom.csv", () => {
 describe("desks + seating", () => {
   it("round-trips desk geometry, colour and label boxes", async () => {
     await repo.saveDesks(DIR, CLS, [
-      { id: "d1", label: "Front", shape: "double", x: 120, y: 140, w: 160, h: 60, rotation: 90, color: "#dcebf7", textColor: "#000000", stripColor: "#d7ecda" },
-      { id: "d2", label: "Book corner", shape: "label", x: 0, y: 0, w: 140, h: 40, rotation: 0, color: "", textColor: "", stripColor: "" },
+      { id: "d1", label: "Front", shape: "double", x: 120, y: 140, w: 160, h: 60, rotation: 90, color: "#dcebf7", textColor: "#000000", stripColor: "#d7ecda", number: 4 },
+      { id: "d2", label: "Book corner", shape: "label", x: 0, y: 0, w: 140, h: 40, rotation: 0, color: "", textColor: "", stripColor: "", number: 0 },
     ]);
     const desks = await repo.loadDesks(DIR, CLS);
     expect(desks[0]).toMatchObject({ x: 120, y: 140, w: 160, h: 60, rotation: 90, shape: "double", color: "#dcebf7" });
     expect(desks[0].textColor).toBe("#000000");
     expect(desks[0].stripColor).toBe("#d7ecda");
     expect(desks[1]).toMatchObject({ shape: "label", label: "Book corner", color: "" });
+    expect(desks.map((d) => d.number)).toEqual([4, 0]);
+  });
+
+  it("numbers the desks of an older desks.csv as they were counted then", async () => {
+    await fs.writeAtomic(
+      `${DIR}/classes/${CLS}/desks.csv`,
+      "desk_id,label,shape,x,y,w,h,rotation\r\nt,,teacher,0,0,140,60,0\r\na,,single,20,40,80,60,0\r\nb,Bench,double,20,140,160,60,0\r\nc,,single,20,240,80,60,0\r\n",
+    );
+    expect((await repo.loadDesks(DIR, CLS)).map((d) => d.number)).toEqual([0, 1, 2, 3]);
   });
 
   it("loads pre-colour desks.csv files (missing color columns)", async () => {
@@ -265,35 +283,64 @@ describe("lessons.csv", () => {
   });
 });
 
-describe("layout templates", () => {
-  it("saves a room as a template and applies it to another class", async () => {
-    const desks = [
-      { id: "d1", label: "Front", shape: "double" as const, x: 120, y: 140, w: 160, h: 60, rotation: 0, color: "", textColor: "", stripColor: "" },
-    ];
-    await repo.saveLayoutTemplate(DIR, "Exam rows", desks, {
-      frontEdge: "top",
-      crop: null,
-      seatFontScale: 1.2,
-      deskFontScale: 1,
-      labelFontScale: 1,
-    });
-    expect(await repo.listLayoutTemplates(DIR)).toContain("Exam rows");
-    const loaded = await repo.loadLayoutTemplate(DIR, "Exam rows");
-    expect(loaded.desks).toEqual(desks);
-    expect(loaded.config.seatFontScale).toBe(1.2);
-    expect(loaded.config.crop).toBeNull();
+describe("rooms that classes share", () => {
+  const config = { frontEdge: "left" as const, crop: { x: 10, y: 20, w: 300, h: 200 }, seatFontScale: 1.2, deskFontScale: 1, labelFontScale: 1 };
+  const desks = [
+    { id: "d1", label: "Front", shape: "double" as const, x: 120, y: 140, w: 160, h: 60, rotation: 0, color: "", textColor: "", stripColor: "", number: 3 },
+  ];
+  const cls = { name: CLS, year: "7", subject: "Science", room: "Lab 2", notes: "", archived: false, color: "" };
+
+  it("are saved and listed with all that a class's own room has", async () => {
+    await repo.saveSharedRoom(DIR, "Lab 2", { desks, config });
+    expect(await repo.listSharedRooms(DIR)).toEqual(["Lab 2"]);
+    expect(await repo.loadSharedRoom(DIR, "Lab 2")).toEqual({ desks, config });
+    // The same files as a class's own, so either can be opened in Excel and copied over the other.
+    await repo.saveDesks(DIR, CLS, desks);
+    await repo.saveRoomConfig(DIR, CLS, config);
+    for (const file of ["desks.csv", "room.csv"]) expect(fs.files.get(`${DIR}/layouts/Lab 2/${file}`)).toBe(fs.files.get(`${DIR}/classes/${CLS}/${file}`));
   });
 
-  it("deletes a template so it no longer lists", async () => {
-    await repo.saveLayoutTemplate(DIR, "Temp", [], { frontEdge: "top", crop: null, seatFontScale: 1, deskFontScale: 1, labelFontScale: 1 });
-    expect(await repo.listLayoutTemplates(DIR)).toContain("Temp");
-    await repo.deleteLayoutTemplate(DIR, "Temp");
-    expect(await repo.listLayoutTemplates(DIR)).not.toContain("Temp");
+  it("are a class's once its class.md says so; other classes keep their own", async () => {
+    await repo.saveSharedRoom(DIR, "Lab 2", { desks, config });
+    expect(await repo.loadRoomOf(DIR, cls)).toMatchObject({ desks: [], shared: null, lost: null });
+    await repo.saveClassInfo(DIR, { ...cls, layout: "Lab 2" });
+    const info = await repo.loadClassInfo(DIR, CLS);
+    expect(info.layout).toBe("Lab 2");
+    expect(await repo.loadRoomOf(DIR, info)).toEqual({ desks, config, shared: "Lab 2", lost: null });
   });
 
-  it("doesn't list one that was deleted on another computer, which leaves its folder here", async () => {
+  it("are lost, and the class has its own, when their files aren't there or have nothing in them", async () => {
+    await repo.saveDesks(DIR, CLS, [{ ...desks[0], id: "own" }]);
+    const lost = async () => {
+      const room = await repo.loadRoomOf(DIR, { ...cls, layout: "Lab 2" });
+      return [room.lost, room.shared, room.desks[0]?.id];
+    };
+    expect(await repo.loadSharedRoom(DIR, "Lab 2")).toBeNull();
+    expect(await lost()).toEqual(["Lab 2", null, "own"]);
+    await fs.writeAtomic(`${DIR}/layouts/Lab 2/desks.csv`, "\0\0\0");
+    expect(await lost()).toEqual(["Lab 2", null, "own"]);
+    // A room that was cleared is there, with no desks in it.
+    await repo.saveSharedRoom(DIR, "Lab 2", { desks: [], config });
+    expect(await lost()).toEqual([null, "Lab 2", undefined]);
+  });
+
+  it("can be renamed", async () => {
+    await repo.saveSharedRoom(DIR, "Lab 2", { desks, config });
+    await repo.renameSharedRoom(DIR, "Lab 2", "Lab 3");
+    expect(await repo.listSharedRooms(DIR)).toEqual(["Lab 3"]);
+    expect((await repo.loadSharedRoom(DIR, "Lab 3"))?.desks).toEqual(desks);
+  });
+
+  it("no longer list once deleted", async () => {
+    await repo.saveSharedRoom(DIR, "Temp", { desks: [], config });
+    expect(await repo.listSharedRooms(DIR)).toContain("Temp");
+    await repo.deleteSharedRoom(DIR, "Temp");
+    expect(await repo.listSharedRooms(DIR)).not.toContain("Temp");
+  });
+
+  it("aren't listed when they were deleted on another computer, which leaves their folder here", async () => {
     await fs.mkdirs(`${DIR}/layouts/Temp`);
-    expect(await repo.listLayoutTemplates(DIR)).toEqual([]);
+    expect(await repo.listSharedRooms(DIR)).toEqual([]);
   });
 });
 
@@ -703,7 +750,7 @@ describe("joining rules", () => {
     await repo.saveCognitiveLevels(DIR, []);
     await repo.saveTimerPresets(DIR, []);
     await repo.saveUserPrefs(DIR, DEFAULT_USER_PREFS);
-    await repo.saveLayoutTemplate(DIR, "Lab", [], DEFAULT_ROOM_CONFIG);
+    await repo.saveSharedRoom(DIR, "Lab", { desks: [], config: DEFAULT_ROOM_CONFIG });
     const saved = [...fs.files.keys()].map((k) => k.slice(DIR.length + 1)).filter((k) => !k.startsWith("backups/"));
     expect(saved.length).toBeGreaterThan(20);
     for (const rel of saved) {

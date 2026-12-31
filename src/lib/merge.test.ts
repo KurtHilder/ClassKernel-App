@@ -438,4 +438,16 @@ describe("mergeFile — class.md", () => {
     expect(r.text).toContain("new notes");
     expect(r.clashes).toEqual([]);
   });
+
+  it("joins the room that a class shares with the rest of its details", () => {
+    const rel = "classes/10A/class.md";
+    const md = (layout: string, notes: string) =>
+      `---\nname: 10A\nyear: 10\nsubject: PS\nroom: Lab 3\narchived: false\ncolor: \n${layout && `layout: ${layout}\n`}---\n${notes}`;
+    // Shared there, with notes typed here; and the other way round.
+    expect(merged(mergeFile(rel, md("", "old"), md("", "new"), md("Lab 3", "old"))).text).toBe(md("Lab 3", "new"));
+    expect(merged(mergeFile(rel, md("Lab 3", "old"), md("", "old"), md("Lab 3", "new"))).text).toBe(md("", "new"));
+    const both = merged(mergeFile(rel, md("", ""), md("Lab 3", ""), md("Lab 5", "")));
+    expect(both.text).toBe(md("Lab 3", ""));
+    expect(both.clashes).toMatchObject([{ what: "class shared room", ours: "Lab 3", theirs: "Lab 5" }]);
+  });
 });

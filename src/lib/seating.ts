@@ -1,6 +1,6 @@
 // Seat geometry + the constrained random seat assigner.
 
-import { Desk, FrontEdge, SEAT_COUNTS, SeatAssignment, Student } from "./types";
+import { Desk, DeskShape, FrontEdge, SEAT_COUNTS, SeatAssignment, Student } from "./types";
 import { ROOM_H, ROOM_W } from "./room";
 
 export interface SeatSlot {
@@ -15,13 +15,18 @@ export interface SeatSlot {
   h: number;
 }
 
+/** How a desk's seats stand before it is turned: 1 row for a single or double, 2 for a group. */
+export function seatGrid(shape: DeskShape): { cols: number; rows: number } {
+  const count = SEAT_COUNTS[shape];
+  const cols = shape === "group4" ? 2 : shape === "group6" ? 3 : count;
+  return { cols, rows: count > 0 ? Math.ceil(count / cols) : 0 };
+}
+
 /** Compute the seat slot positions for a desk, honoring its rotation. */
 export function seatSlots(desk: Desk): SeatSlot[] {
   const count = SEAT_COUNTS[desk.shape];
   if (count === 0) return [];
-  // Lay seats out on an unrotated desk: 1 row for <=2 or 3-wide rows for groups.
-  const cols = desk.shape === "group4" ? 2 : desk.shape === "group6" ? 3 : count;
-  const rows = Math.ceil(count / cols);
+  const { cols, rows } = seatGrid(desk.shape);
   const cellW = desk.w / cols;
   const cellH = desk.h / rows;
   const slots: SeatSlot[] = [];
@@ -50,12 +55,41 @@ export function allSeatSlots(desks: Desk[]): SeatSlot[] {
   return desks.flatMap(seatSlots);
 }
 
+/** Whether a seat is in the room: its desk may have been taken out since, or be in another room that the class had. */
+function seatInRoom(desks: Desk[]): (s: SeatAssignment) => boolean {
+  const seats = new Map(desks.map((d) => [d.id, SEAT_COUNTS[d.shape]]));
+  return (s) => s.seatIndex < (seats.get(s.deskId) ?? 0);
+}
+
+/** The seats that are in the room now. */
+export const seatsInRoom = (seating: SeatAssignment[], desks: Desk[]): SeatAssignment[] => seating.filter(seatInRoom(desks));
+
 /**
  * Who sits where in one plan. A seat still kept for a student who is no longer
- * in the class (removed on another computer, say) counts as empty.
+ * in the class (removed on another computer, say) counts as empty, and a
+ * student whose seat isn't in the room any more as unseated.
  */
-export function seatedInPlan(seating: SeatAssignment[], planName: string, byId: Map<string, Student>): SeatAssignment[] {
-  return seating.filter((s) => s.planName === planName && byId.has(s.studentId));
+export function seatedInPlan(seating: SeatAssignment[], planName: string, byId: Map<string, Student>, desks: Desk[]): SeatAssignment[] {
+  const isInRoom = seatInRoom(desks);
+  return seating.filter((s) => s.planName === planName && byId.has(s.studentId) && isInRoom(s));
+}
+
+/**
+ * The seating with one plan's seats changed by hand to `seats`. A student whose
+ * seat isn't in the room any more, and who isn't given another, keeps it on
+ * file: if the desk comes back (Undo, or the class's other room), so do they.
+ */
+export function withPlanSeats(seating: SeatAssignment[], planName: string, seats: SeatAssignment[], desks: Desk[]): SeatAssignment[] {
+  const isInRoom = seatInRoom(desks);
+  const seated = new Set(seats.map((s) => s.studentId));
+  return [...seating.filter((s) => s.planName !== planName || (!isInRoom(s) && !seated.has(s.studentId))), ...seats];
+}
+
+/** The students who have a seat in the room now, in any plan, and would lose it with these desks taken out. */
+export function wouldLoseSeats(seating: SeatAssignment[], desks: Desk[], gone: ReadonlySet<string>, students: Student[]): Student[] {
+  const isInRoom = seatInRoom(desks);
+  const ids = new Set(seating.filter((s) => gone.has(s.deskId) && isInRoom(s)).map((s) => s.studentId));
+  return students.filter((s) => ids.has(s.id));
 }
 
 /**

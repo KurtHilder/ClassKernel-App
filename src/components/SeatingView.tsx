@@ -2,10 +2,11 @@ import { useMemo, useState } from "react";
 import { useApp, useAppPick } from "../store/appStore";
 import { SeatAssignment, studentName } from "../lib/types";
 import { displayStudentName, seatSurname } from "../lib/privacy";
-import { allSeatSlots, seatedInPlan } from "../lib/seating";
+import { allSeatSlots, seatedInPlan, withPlanSeats } from "../lib/seating";
 import { putBackSeats } from "../lib/undo";
 import { useSeatingShuffle } from "../hooks/useSeatingShuffle";
 import RoomCanvas from "./RoomCanvas";
+import { openRoomPage } from "./room/origin";
 import { fitView } from "../lib/room";
 import Icon from "./Icon";
 import { longDate } from "../lib/format";
@@ -18,7 +19,6 @@ export default function SeatingView() {
     seating,
     setSeating,
     showToast,
-    setView,
     roomConfig,
     userPrefs,
     confirmDialog,
@@ -31,7 +31,6 @@ export default function SeatingView() {
     "seating",
     "setSeating",
     "showToast",
-    "setView",
     "roomConfig",
     "userPrefs",
     "confirmDialog",
@@ -55,7 +54,7 @@ export default function SeatingView() {
   const activePlan = planNames.includes(plan) ? plan : planNames[0];
 
   const byId = useMemo(() => new Map(students.map((s) => [s.id, s])), [students]);
-  const planSeats = seatedInPlan(seating, activePlan, byId);
+  const planSeats = seatedInPlan(seating, activePlan, byId, desks);
   // The student picked up to be seated, unless they have left the class since.
   const picked = pickedStudent ? byId.get(pickedStudent) : undefined;
   // With no view crop set, zoom to the furniture (as the Lesson page does).
@@ -72,7 +71,7 @@ export default function SeatingView() {
     shownSeats.find((s) => s.deskId === deskId && s.seatIndex === seatIndex);
 
   const replacePlan = (assignments: SeatAssignment[]) => {
-    void setSeating([...seating.filter((s) => s.planName !== activePlan), ...assignments]);
+    void setSeating(withPlanSeats(seating, activePlan, assignments, desks));
   };
 
   const onSeatClick = (deskId: string, seatIndex: number) => {
@@ -122,7 +121,7 @@ export default function SeatingView() {
 
   const clearPlan = () => {
     const cleared = seating.filter((s) => s.planName === activePlan);
-    replacePlan([]);
+    void setSeating(seating.filter((s) => s.planName !== activePlan));
     showToast(`Cleared "${activePlan}"`, {
       label: "Undo",
       run: () => void setSeating(putBackSeats(useApp.getState().seating, cleared)),
@@ -155,6 +154,11 @@ export default function SeatingView() {
         <button onClick={() => void deletePlan()} disabled={isShuffling}>
           Delete plan
         </button>
+        {desks.length > 0 && (
+          <button onClick={() => openRoomPage()} disabled={isShuffling} title="Move, add or take out desks">
+            <Icon name="grid_view" size={20} /> Edit room
+          </button>
+        )}
         <div className="spacer" />
         <button onClick={clearPlan} disabled={planSeats.length === 0 || isShuffling}>
           Clear seats
@@ -185,8 +189,8 @@ export default function SeatingView() {
       {desks.length === 0 ? (
         <div className="panel">
           No room layout yet.{" "}
-          <button className="small" onClick={() => setView("layout")}>
-            Design your room first <Icon name="chevron_right" size={18} />
+          <button className="small" onClick={() => openRoomPage()}>
+            Draw the room first <Icon name="chevron_right" size={18} />
           </button>
         </div>
       ) : (

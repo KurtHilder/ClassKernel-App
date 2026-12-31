@@ -7,7 +7,7 @@ the interface**: tap a student's seat to record behaviour or attendance for them
 
 ![The Lesson page](../images/lesson.png)
 
-A lesson needs a room layout and a seating plan. Without them the page links you to the step that's missing.
+A lesson needs a room and a seating plan. Without them the page has a button to the step that's missing.
 
 ## The toolbar
 

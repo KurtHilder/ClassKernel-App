@@ -115,7 +115,7 @@ export const longDraftKey = ({ kind, noteId, studentId }: Pick<NoteEditorRequest
 /** Something about the teacher's files that they should know. It stays above the page until it's dismissed, or over. */
 export interface Notice {
   /** What it's about: a newer one takes its place. */
-  id: "backup" | "emptied" | "unreadable";
+  id: "backup" | "emptied" | "unreadable" | "room";
   title: string;
   /** One for each file or value. */
   items: string[];
@@ -311,7 +311,12 @@ export interface AppState {
   /** The notes' sections, which are also the quick notes' tags (note_sections.csv, app-wide). */
   noteSections: string[];
   roomConfig: RoomConfig;
-  layoutTemplates: string[];
+  /** The room that the open class shares with others, whose drawing `desks` and `roomConfig` are. Null: they're the class's own. */
+  sharedRoom: string | null;
+  /** The shared room that the open class should have, but that can't be read just now. It has its own for so long. */
+  lostRoom: string | null;
+  /** Every room that classes share or can share (store/sharedRooms.ts). */
+  sharedRooms: string[];
   // App-wide, loaded once with the data folder.
   topics: TopicEntry[];
   cognitiveLevels: CognitiveLevel[];
@@ -448,14 +453,6 @@ export interface AppState {
   setCognitiveLevels(levels: CognitiveLevel[]): Promise<void>;
   setUserPrefs(prefs: UserPrefs): Promise<void>;
   setTimerPresets(presets: TimerPreset[]): Promise<void>;
-
-  refreshLayoutTemplates(): Promise<void>;
-  /** False when it couldn't be written (the save-error banner says so). */
-  saveLayoutTemplate(name: string): Promise<boolean>;
-  /** False when the template couldn't be read (the room is left as it was). */
-  applyLayoutTemplate(name: string): Promise<boolean>;
-  /** False when it couldn't be deleted (a message says so; it stays in the list). */
-  deleteLayoutTemplate(name: string): Promise<boolean>;
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -540,12 +537,12 @@ async function tryAgain(): Promise<boolean> {
       isSaved = false;
     }
   }
-  // A new class or template can be listed now.
+  // A new class or shared room can be listed now.
   const { dataDir } = useApp.getState();
   const isListed = failed.some((file) => file.endsWith("/class.md") || file.includes("/layouts/"));
   if (dataDir && isSaved && isListed) {
-    const lists = await Promise.all([repo.listClasses(dataDir), repo.listLayoutTemplates(dataDir)]).catch(() => null);
-    if (lists && useApp.getState().dataDir === dataDir) useApp.setState({ classes: lists[0], layoutTemplates: lists[1] });
+    const lists = await Promise.all([repo.listClasses(dataDir), repo.listSharedRooms(dataDir)]).catch(() => null);
+    if (lists && useApp.getState().dataDir === dataDir) useApp.setState({ classes: lists[0], sharedRooms: lists[1] });
   }
   showUnsaved();
   return isSaved;
@@ -570,37 +567,42 @@ function closeSwitchedOff(s: Pick<AppState, "openTools" | "switchOrder">, prefs:
   return { openTools: kept.open, switchOrder: kept.order };
 }
 
-export const useApp = create<AppState>((set, get) => {
-  // Wrap every file write so a failure surfaces as a banner instead of a
-  // silent unhandled rejection. The in-memory edit is kept either way.
-  // Resolves false when the write failed and the banner is showing for it.
-  // What was to be in a file that couldn't be written is kept, and written
-  // with the next save that works. `asWhole`: that isn't enough, as what comes
-  // after it in `fn` has to be done as well.
-  const guarded = (label: string, fn: () => Promise<void>, asWhole = false): Promise<boolean> => {
-    const save = tryToSave(label, fn, asWhole);
-    saves.add(save);
-    void save.then(() => saves.delete(save));
-    return save;
-  };
-  const tryToSave = async (label: string, fn: () => Promise<void>, asWhole: boolean): Promise<boolean> => {
-    const { dataDir, currentClass } = get();
-    try {
-      await fn();
-      toRedo.delete(label);
-      showUnsaved();
-      if (get().saveError && !savingAgain) void saveFailedAgain();
-      return true;
-    } catch (e) {
-      console.error(`Save failed: ${label}`, e);
-      const inClass = dataDir && currentClass ? `${repo.classDir(dataDir, currentClass)}/` : null;
-      for (const file of e instanceof NotSaved ? e.paths : []) unsavedLabels.set(file, { label, cls: inClass && file.startsWith(inClass) ? currentClass : null });
-      if (asWhole || !(e instanceof NotSaved)) toRedo.set(label, fn);
-      showUnsaved();
-      return false;
-    }
-  };
+/**
+ * Wrap every file write so a failure surfaces as a banner instead of a silent
+ * unhandled rejection. The in-memory edit is kept either way. Resolves false
+ * when the write failed and the banner is showing for it. What was to be in a
+ * file that couldn't be written is kept, and written with the next save that
+ * works. `asWhole`: that isn't enough, as what comes after it in `fn` has to be
+ * done as well.
+ */
+export function guarded(label: string, fn: () => Promise<void>, asWhole = false): Promise<boolean> {
+  const save = tryToSave(label, fn, asWhole);
+  saves.add(save);
+  void save.then(() => saves.delete(save));
+  return save;
+}
+async function tryToSave(label: string, fn: () => Promise<void>, asWhole: boolean): Promise<boolean> {
+  const { dataDir, currentClass } = useApp.getState();
+  try {
+    await fn();
+    toRedo.delete(label);
+    showUnsaved();
+    if (useApp.getState().saveError && !savingAgain) void saveFailedAgain();
+    return true;
+  } catch (e) {
+    console.error(`Save failed: ${label}`, e);
+    const inClass = dataDir && currentClass ? `${repo.classDir(dataDir, currentClass)}/` : null;
+    for (const file of e instanceof NotSaved ? e.paths : []) unsavedLabels.set(file, { label, cls: inClass && file.startsWith(inClass) ? currentClass : null });
+    if (asWhole || !(e instanceof NotSaved)) toRedo.set(label, fn);
+    showUnsaved();
+    return false;
+  }
+}
 
+/** Where the drawing on screen is kept: in the open class's folder, or in the room that it shares. */
+const roomOnScreen = ({ sharedRoom, currentClass }: AppState): repo.RoomOf | null => (sharedRoom ? { shared: sharedRoom } : currentClass);
+
+export const useApp = create<AppState>((set, get) => {
   return {
   booted: false,
   demoMode: false,
@@ -645,7 +647,9 @@ export const useApp = create<AppState>((set, get) => {
   noteEditor: null,
   noteSections: [...DEFAULT_NOTE_SECTIONS],
   roomConfig: DEFAULT_ROOM_CONFIG,
-  layoutTemplates: [],
+  sharedRoom: null,
+  lostRoom: null,
+  sharedRooms: [],
   topics: [],
   cognitiveLevels: [],
   userPrefs: DEFAULT_USER_PREFS,
@@ -794,12 +798,12 @@ export const useApp = create<AppState>((set, get) => {
     takeInUntil = inCopy && kind === "data" ? Date.now() + folderTiming.takeInMs : 0;
     if (inCopy) await takeInFirst(paths, path, null, takeInUntil);
     else await filesInBackups(paths, path).then((files) => folderFinds().expect(files), (e) => console.warn("Couldn't look in the backups", e));
-    const { classes, behaviourCodes, layoutTemplates, topics, cognitiveLevels, userPrefs, timerPresets, noteSections } =
+    const { classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, noteSections } =
       await loadAppWide(path);
     setTimeZone(userPrefs.timeZone);
     const previous = get().currentClass;
     set({ noteSections });
-    set({ dataDir: path, classes, behaviourCodes, layoutTemplates, topics, cognitiveLevels, userPrefs, timerPresets, currentClass: null, ...closeSwitchedOff(get(), userPrefs) });
+    set({ dataDir: path, classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, currentClass: null, ...closeSwitchedOff(get(), userPrefs) });
     if (kind === "copy") set({ folderStatus: { kind: "copy", realDir: path, copyRefreshedAt: "", back: false } });
     else if (inCopy) workBatched(path);
     else set({ folderStatus: null });
@@ -1179,6 +1183,7 @@ export const useApp = create<AppState>((set, get) => {
       toast: isUndo(toast) && name !== currentClass ? null : toast,
     });
     showUnsaved();
+    tellRoom();
     // Another class is a natural pause: send what's waiting, and take in changes made elsewhere.
     if (batchedStatus()) void send(true);
   },
@@ -1326,15 +1331,17 @@ export const useApp = create<AppState>((set, get) => {
   },
 
   async setDesks(desks) {
-    const { dataDir, currentClass } = get();
+    const { dataDir } = get();
+    const room = roomOnScreen(get());
     set({ desks });
-    if (dataDir && currentClass) await guarded("the room layout", () => repo.saveDesks(dataDir, currentClass, desks));
+    if (dataDir && room) await guarded("the room layout", () => repo.saveDesks(dataDir, room, desks));
   },
 
   async setRoomConfig(roomConfig) {
-    const { dataDir, currentClass } = get();
+    const { dataDir } = get();
+    const room = roomOnScreen(get());
     set({ roomConfig });
-    if (dataDir && currentClass) await guarded("room settings", () => repo.saveRoomConfig(dataDir, currentClass, roomConfig));
+    if (dataDir && room) await guarded("room settings", () => repo.saveRoomConfig(dataDir, room, roomConfig));
   },
 
   async setSeating(seating) {
@@ -1433,66 +1440,6 @@ export const useApp = create<AppState>((set, get) => {
     const next = [...lessons, ...records];
     set({ lessons: next });
     if (dataDir && currentClass) await guarded("lesson history", () => repo.saveLessons(dataDir, currentClass, next));
-  },
-
-  async refreshLayoutTemplates() {
-    const { dataDir } = get();
-    if (dataDir) set({ layoutTemplates: await repo.listLayoutTemplates(dataDir) });
-  },
-
-  async saveLayoutTemplate(name) {
-    const { dataDir, desks, roomConfig } = get();
-    if (!dataDir) return false;
-    // Try again on the banner saves this same layout and then lists it.
-    return guarded(`the layout template "${name}"`, async () => {
-      await repo.saveLayoutTemplate(dataDir, name, desks, roomConfig);
-      await get().refreshLayoutTemplates();
-    });
-  },
-
-  async applyLayoutTemplate(name) {
-    const { dataDir, currentClass, roomConfig } = get();
-    if (!dataDir || !currentClass) return false;
-    let template: Awaited<ReturnType<typeof repo.loadLayoutTemplate>> | null = null;
-    try {
-      template = await repo.loadLayoutTemplate(dataDir, name);
-    } catch (e) {
-      console.error(`Couldn't read layout template ${name}`, e);
-    }
-    // No desks means the template's files are missing (deleted on another
-    // computer, say): applying it would clear the room, so leave it alone.
-    if (!template || template.desks.length === 0) {
-      get().showToast(`Couldn't read the layout "${name}" — this room is unchanged`);
-      return false;
-    }
-    // Keep this class's own view crop; take everything else from the template.
-    const nextConfig: RoomConfig = { ...template.config, crop: roomConfig.crop };
-    set({ desks: template.desks, roomConfig: nextConfig });
-    // Applied either way; if the files can't be written, the banner says so and offers Try again.
-    await guarded("the room layout", async () => {
-      await repo.allSaved([repo.saveDesks(dataDir, currentClass, template.desks), repo.saveRoomConfig(dataDir, currentClass, nextConfig)]);
-    });
-    return true;
-  },
-
-  async deleteLayoutTemplate(name) {
-    const { dataDir, folderStatus } = get();
-    if (!dataDir || (folderStatus && folderStatus.kind !== "batched")) return false;
-    try {
-      // Moves a folder: done in the data folder itself, not sent file by file.
-      if ((await inDataFolder(async () => repo.deleteLayoutTemplate(dataDir, name).then(() => true))) === undefined) return false;
-    } catch (e) {
-      console.error(`Couldn't delete layout template ${name}`, e);
-      await get().refreshLayoutTemplates().catch(() => {});
-      // Already gone (deleted on another computer, say) is what was wanted.
-      if (get().layoutTemplates.includes(name)) {
-        get().showToast(`Couldn't delete the template "${name}" — it's still there`);
-        return false;
-      }
-      return true;
-    }
-    await get().refreshLayoutTemplates();
-    return true;
   },
 
   async setAssessments(assessments) {
@@ -1748,9 +1695,9 @@ function backUpAndCopy(paths: LocalPaths, realDir: string, opening: number): voi
       }
       armSendTimer();
       void send(true);
-      // A class or a template that the folder didn't show at first is in the copy by now.
-      const [classes, layoutTemplates] = await Promise.all([repo.listClasses(realDir), repo.listLayoutTemplates(realDir)]);
-      if (useApp.getState().dataDir === realDir) useApp.setState({ classes, layoutTemplates });
+      // A class or a shared room that the folder didn't show at first is in the copy by now.
+      const [classes, sharedRooms] = await Promise.all([repo.listClasses(realDir), repo.listSharedRooms(realDir)]);
+      if (useApp.getState().dataDir === realDir) useApp.setState({ classes, sharedRooms });
     })
     .catch((e) => {
       console.warn("Couldn't back up the data folder, or copy it to this computer", e);
@@ -1849,7 +1796,7 @@ function send(atPause: boolean): Promise<boolean> {
       if (!(await isReady(s.realDir))) throw new FolderAway(`${s.realDir} can't be read just now`);
       const paths = await localPaths();
       const { currentClass } = useApp.getState();
-      const report = await sendChanges(paths, s.realDir, backupStamp(), atPause, reloadFromCopy, missing, putBack);
+      const report = await sendChanges(paths, s.realDir, backupStamp(), atPause, readAgain, missing, putBack);
       showSyncReport(report);
       tellEmptied(report.emptied, atPause);
       unsent = false;
@@ -1982,18 +1929,40 @@ function showSyncReport(report: SyncReport): void {
   if (needsALook(report)) useApp.setState({ syncReport: report });
 }
 
-/** How often a send has had this computer's copy read again (readClass). */
+/** Say that the open class's shared room can't be read just now, and what's on screen instead; or no longer say so. */
+function tellRoom(): void {
+  const { currentClass, lostRoom } = useApp.getState();
+  if (!lostRoom) return untell("room");
+  tell({
+    id: "room",
+    title: `The room ${lostRoom} can't be opened just now`,
+    items: [`Until it's back, ${currentClass} has a drawing of its own. ${lostRoom} itself isn't changed.`],
+    advice: "It may still be on its way from another computer. If it's gone for good, choose another room under Room options, where you arrange the room.",
+    action: { label: "Look again", run: () => void lookForRoom() },
+  });
+}
+/** Look once more for the open class's shared room. */
+export async function lookForRoom(): Promise<void> {
+  const name = useApp.getState().lostRoom;
+  if (batchedStatus()) await send(true);
+  await readAgain();
+  const { lostRoom, showToast } = useApp.getState();
+  if (name) showToast(lostRoom ? `${lostRoom} still can't be opened` : `${name} is back`);
+}
+
+/** How often this computer's copy has been read again (readClass). */
 let reloads = 0;
 
 /**
- * Read again what a send changed here: the whole-folder lists, and the open
- * class, keeping the screen as it is. What is typed or tapped while that's
- * being read is saved too, so then it's read once more, rather than put back
- * to how it was. If the class has gone (renamed or removed on another
- * computer), the first one opens instead: saving something in it from here
- * would make its folder again.
+ * Read again what was changed in the files behind the screen's back (by a send
+ * that took something in, or as classes came to share a room): the whole-folder
+ * lists, and the open class, keeping the screen as it is. What is typed or
+ * tapped while that's being read is saved too, so then it's read once more,
+ * rather than put back to how it was. If the class has gone (renamed or removed
+ * on another computer), the first one opens instead: saving something in it
+ * from here would make its folder again.
  */
-async function reloadFromCopy(): Promise<void> {
+export async function readAgain(): Promise<void> {
   reloads++;
   for (;;) {
     const before = useApp.getState();
@@ -2006,7 +1975,7 @@ async function reloadFromCopy(): Promise<void> {
     if ((Object.keys(data) as Array<keyof typeof data>).some((k) => now[k] !== before[k])) continue;
     setTimeZone(data.userPrefs.timeZone);
     useApp.setState(data);
-    if (!isGone) return;
+    if (!isGone) return tellRoom();
     const next = data.classes.find((c) => !c.archived);
     if (next) await useApp.getState().openClass(next.name);
     else useApp.setState({ currentClass: null });
@@ -2109,11 +2078,11 @@ async function removeCopy(paths: LocalPaths): Promise<void> {
 
 /**
  * Do something to the data folder itself that a file-by-file send can't carry
- * (a class renamed, a template deleted): everything sent first, then the change
- * made there directly, and in this computer's copy with it. Resolves undefined
- * if the folder couldn't be reached first.
+ * (a class or a shared room renamed or deleted): everything sent first, then the
+ * change made there directly, and in this computer's copy with it. Resolves
+ * undefined if the folder couldn't be reached first.
  */
-async function inDataFolder<T>(fn: () => Promise<T>): Promise<T | undefined> {
+export async function inDataFolder<T>(fn: () => Promise<T>): Promise<T | undefined> {
   const { dataDir } = useApp.getState();
   if (!(await stopBatchingNow())) {
     useApp
@@ -2176,17 +2145,17 @@ export function sendWhileHidden(): void {
 
 /** Everything the app holds for the whole data folder (not one class). */
 async function loadAppWide(path: string) {
-  const [classes, behaviourCodes, layoutTemplates, topics, cognitiveLevels, userPrefs, timerPresets, noteSections] = await Promise.all([
+  const [classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, noteSections] = await Promise.all([
     repo.listClasses(path),
     repo.loadBehaviourCodes(path),
-    repo.listLayoutTemplates(path),
+    repo.listSharedRooms(path),
     repo.loadTopics(path),
     repo.loadCognitiveLevels(path),
     repo.loadUserPrefs(path),
     repo.loadTimerPresets(path),
     repo.loadNoteSections(path),
   ]);
-  return { classes, behaviourCodes, layoutTemplates, topics, cognitiveLevels, userPrefs, timerPresets, noteSections };
+  return { classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, noteSections };
 }
 
 /** Since when the data folder itself hasn't shown all of a class's files. */
@@ -2206,11 +2175,13 @@ async function readClass(dataDir: string, name: string) {
     if (before !== reloads) continue;
     if (folderFinds().notShown(repo.classDir(dataDir, name)).length === 0) {
       notShownSince.delete(name);
-      return data;
+      // The room it shares may only be hidden for a moment too. That doesn't keep the class shut, as nothing is saved in it then.
+      if (!data.lostRoom || useApp.getState().folderStatus || looks === 3) return data;
+    } else {
+      const since = notShownSince.get(name) ?? Date.now();
+      notShownSince.set(name, since);
+      if (Date.now() - since >= REMOVED_AFTER_MS) return data;
     }
-    const since = notShownSince.get(name) ?? Date.now();
-    notShownSince.set(name, since);
-    if (Date.now() - since >= REMOVED_AFTER_MS) return data;
     if (looks++ === 3) return null;
     await new Promise((resolve) => setTimeout(resolve, folderTiming.lookAgainMs));
   }
@@ -2223,7 +2194,7 @@ async function loadClassData(dataDir: string, name: string) {
     attendance,
     behaviourEvents,
     bathroomVisits,
-    desks,
+    room,
     seating,
     seatingPrefs,
     lessons,
@@ -2231,7 +2202,6 @@ async function loadClassData(dataDir: string, name: string) {
     marks,
     assessmentQuestions,
     questionMarks,
-    roomConfig,
     reportComments,
     notes,
   ] = await Promise.all([
@@ -2239,7 +2209,7 @@ async function loadClassData(dataDir: string, name: string) {
     repo.loadAttendance(dataDir, name),
     repo.loadBehaviourEvents(dataDir, name),
     repo.loadBathroomVisits(dataDir, name),
-    repo.loadDesks(dataDir, name),
+    repo.loadClassInfo(dataDir, name).then((info) => repo.loadRoomOf(dataDir, info)),
     repo.loadSeating(dataDir, name),
     repo.loadSeatingPrefs(dataDir, name),
     repo.loadLessons(dataDir, name),
@@ -2247,7 +2217,6 @@ async function loadClassData(dataDir: string, name: string) {
     repo.loadMarks(dataDir, name),
     repo.loadAssessmentQuestions(dataDir, name),
     repo.loadQuestionMarks(dataDir, name),
-    repo.loadRoomConfig(dataDir, name),
     repo.loadReportComments(dataDir, name),
     repo.loadNotes(dataDir, name),
   ]);
@@ -2257,7 +2226,10 @@ async function loadClassData(dataDir: string, name: string) {
     attendance,
     behaviourEvents,
     bathroomVisits,
-    desks,
+    desks: room.desks,
+    roomConfig: room.config,
+    sharedRoom: room.shared,
+    lostRoom: room.lost,
     seating,
     seatingPrefs,
     lessons,
@@ -2265,7 +2237,6 @@ async function loadClassData(dataDir: string, name: string) {
     marks: withQuestionTotals(counted, questionMarks, marks),
     assessmentQuestions,
     questionMarks,
-    roomConfig,
     reportComments,
     notes,
   };
@@ -2365,8 +2336,8 @@ async function returnToFolder(realDir: string): Promise<void> {
 
 /**
  * Whether the app is working from this computer's copy, with the data folder
- * away. A few actions wait for it: a class rename or template deletion can't
- * be copied back safely, and "Save to data folder" has nowhere to go.
+ * away. A few actions wait for it: a class or a shared room that is renamed or
+ * deleted can't be copied back safely, and "Save to data folder" has nowhere to go.
  */
 export function useWorkingFromCopy(): boolean {
   return useApp((s) => s.folderStatus?.kind === "copy");
