@@ -1,6 +1,6 @@
 // Seat geometry + the constrained random seat assigner.
 
-import { Desk, FrontEdge, SEAT_COUNTS, SeatAssignment, Student } from "./types";
+import { Desk, DeskShape, FrontEdge, SEAT_COUNTS, SeatAssignment, Student } from "./types";
 import { ROOM_H, ROOM_W } from "./room";
 
 export interface SeatSlot {
@@ -15,13 +15,18 @@ export interface SeatSlot {
   h: number;
 }
 
+/** How a desk's seats stand before it is turned: 1 row for a single or double, 2 for a group. */
+export function seatGrid(shape: DeskShape): { cols: number; rows: number } {
+  const count = SEAT_COUNTS[shape];
+  const cols = shape === "group4" ? 2 : shape === "group6" ? 3 : count;
+  return { cols, rows: count > 0 ? Math.ceil(count / cols) : 0 };
+}
+
 /** Compute the seat slot positions for a desk, honoring its rotation. */
 export function seatSlots(desk: Desk): SeatSlot[] {
   const count = SEAT_COUNTS[desk.shape];
   if (count === 0) return [];
-  // Lay seats out on an unrotated desk: 1 row for <=2 or 3-wide rows for groups.
-  const cols = desk.shape === "group4" ? 2 : desk.shape === "group6" ? 3 : count;
-  const rows = Math.ceil(count / cols);
+  const { cols, rows } = seatGrid(desk.shape);
   const cellW = desk.w / cols;
   const cellH = desk.h / rows;
   const slots: SeatSlot[] = [];
