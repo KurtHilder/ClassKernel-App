@@ -380,6 +380,32 @@ describe("a shared room that isn't there", () => {
   });
 });
 
+describe("a shared room that is still on its way from another computer", () => {
+  // 9A's class.md is here already, and says which room it has. Nothing of that room is.
+  beforeEach(async () => {
+    await repo.saveClassInfo(DIR, { ...(await repo.loadClassInfo(DIR, "9A")), layout: "Lab 2" });
+    await readAgain();
+  });
+
+  it("keeps its name for itself: no other room is called that meanwhile", async () => {
+    expect(await shareRoom("lab 2", ["10C"])).toBe(false);
+    expect(said()).toBe("There is already a room called Lab 2");
+    expect(await repo.listSharedRooms(DIR)).toEqual([]);
+
+    expect(await shareRoom("Lab 7", ["10C"])).toBe(true);
+    expect(await renameRoom("Lab 7", "Lab 2")).toBe(false);
+    expect(await onDisk("9A")).toBe("Lab 2");
+  });
+
+  it("nor one that gets its name by itself", async () => {
+    const rooms = await loadRooms();
+    expect(roomChoices(rooms, rooms.classes.find((c) => c.info.name === "10C")!).map((c) => c.name)).toEqual(["Lab 2 (7B)"]);
+    await app().openClass("10C");
+    expect(await chooseRoom("7B")).toBe(true);
+    expect(await Promise.all(["7B", "9A", "10C"].map(onDisk))).toEqual(["Lab 2 (7B)", "Lab 2", "Lab 2 (7B)"]);
+  });
+});
+
 describe("another name for a shared room", () => {
   beforeEach(() => shareRoom("Lab 2", ["9A"]));
 

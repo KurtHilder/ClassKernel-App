@@ -23,6 +23,13 @@ export const classesWith = <T extends Pick<ClassInfo, "name" | "layout">>(room: 
 export const whoHas = (room: string, classes: ClassInfo[], open: string | null): string[] =>
   classesWith(room, classes).flatMap((c) => (!c.archived || c.name === open ? [c.name] : []));
 
+/**
+ * The names that rooms have. Also that of a room which a class should have, but
+ * which isn't there: its files may still turn up, and would get mixed with
+ * those of another room of that name.
+ */
+export const takenNames = (rooms: string[], classes: Array<Pick<ClassInfo, "layout">>): string[] => [...rooms, ...classes.flatMap((c) => c.layout || [])];
+
 /** What to call the room that a class has had to itself, once others share it: what the class calls it, if no other room has that name. */
 export function nameForRoom({ name, room }: Pick<ClassInfo, "name" | "room">, taken: string[]): string {
   const called = safeRoomName(room);

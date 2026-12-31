@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import { joinAnd } from "../../lib/format";
 import { seatCount } from "../../lib/roomArrangements";
-import { inOrder, isSameRoom, nameForRoom, safeRoomName, whoHas } from "../../lib/sharedRooms";
+import { inOrder, isSameRoom, nameForRoom, safeRoomName, takenNames, whoHas } from "../../lib/sharedRooms";
 import { seatsInRoom } from "../../lib/seating";
 import { NEEDS_DATA_FOLDER, lookForRoom, useApp, useAppPick, useWorkingFromCopy } from "../../store/appStore";
 import { ClassRoom, RoomChoice, Rooms, chooseRoom, deleteRoom, loadRooms, moveTo, ownRoom, roomChoices, shareRoom } from "../../store/sharedRooms";
@@ -117,7 +117,7 @@ function Meaning({ of: c, here, isIn, isTicked }: { of: ClassRoom; here: ClassRo
 export function ClassesDialog({ rooms, onClose }: { rooms: Rooms; onClose: () => void }) {
   const here = useHere();
   const { classes, sharedRoom, sharedRooms } = useAppPick("classes", "sharedRoom", "sharedRooms");
-  const [name, setName] = useState(() => sharedRoom ?? (here ? nameForRoom(here.info, sharedRooms) : ""));
+  const [name, setName] = useState(() => sharedRoom ?? (here ? nameForRoom(here.info, takenNames(sharedRooms, classes)) : ""));
   const isIn = (layout?: string) => !!sharedRoom && isSameRoom(layout ?? "", sharedRoom);
   const [ticked, setTicked] = useState(() => new Set(classes.filter((c) => isIn(c.layout)).map((c) => c.name)));
   const [isSaving, setSaving] = useState(false);

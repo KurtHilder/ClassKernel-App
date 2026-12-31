@@ -6,7 +6,7 @@ import { folderFinds } from "../lib/fs";
 import { joinAnd } from "../lib/format";
 import * as repo from "../lib/repo";
 import { seatCount } from "../lib/roomArrangements";
-import { Floor, carrySeats, classesWith, inOrder, isSameRoom, losingSeats, nameForRoom, safeRoomName, whoHas } from "../lib/sharedRooms";
+import { Floor, carrySeats, classesWith, inOrder, isSameRoom, losingSeats, nameForRoom, safeRoomName, takenNames, whoHas } from "../lib/sharedRooms";
 import { ClassInfo, SeatAssignment, Student } from "../lib/types";
 import { takeBackSeats } from "../lib/undo";
 import { guarded, inDataFolder, readAgain, useApp } from "./appStore";
@@ -78,7 +78,7 @@ export interface RoomChoice {
 /** Every room that a class can have, the likely ones first: called what the class's own room is, then those that classes of this year have. */
 export function roomChoices({ classes, shared }: Rooms, here: ClassRoom): RoomChoice[] {
   const { name, layout, room } = here.info;
-  const taken = shared.map((r) => r.name);
+  const taken = takenNames(shared.map((r) => r.name), classes.map((c) => c.info));
   const choice = (of: repo.RoomOf, called: string, users: ClassInfo[], drawing: repo.RoomDrawing): RoomChoice => ({
     of,
     name: called,
@@ -127,7 +127,7 @@ async function moveOut(dataDir: string, { info, room, seating }: ClassRoom): Pro
   return { info, from: info.layout ?? "", to: "", seating: { before: seating, after: seating }, losing: 0, own: { before: { desks, config }, after: room } };
 }
 /** A class's own drawing becomes the shared room `to`: nothing else changes for it. */
-const moveWith = ({ info, seating }: ClassRoom, to: string): Move => ({ info, from: "", to, seating: { before: seating, after: seating }, losing: 0, isTheirs: true });
+const moveWith = ({ info, seating }: ClassRoom, to: string): Move => ({ info, from: info.layout ?? "", to, seating: { before: seating, after: seating }, losing: 0, isTheirs: true });
 
 /** Save it all, and read it again for the screen. A new shared room is `made`. */
 async function carryOut(dataDir: string, label: string, moves: Move[], made: { name: string; room: repo.RoomDrawing } | null = null): Promise<void> {
@@ -178,6 +178,8 @@ function withoutSeats(moves: Move[]): string {
   return all ? `. ${all} ${all === 1 ? "student has" : "students have"} no seat in it: ${joinAnd(some.map((m) => `${m.losing} of ${m.info.name}`))}` : "";
 }
 
+const namesNow = async (dataDir: string) => takenNames(...(await Promise.all([repo.listSharedRooms(dataDir), repo.listClasses(dataDir)])));
+
 function isTaken(name: string, rooms: string[]): boolean {
   const taken = rooms.find((r) => isSameRoom(r, name));
   if (taken) app().showToast(`There is already a room called ${taken}`);
@@ -194,7 +196,7 @@ async function share(typed: string, chosen: string[]): Promise<boolean> {
   const { dataDir, currentClass, sharedRoom, showToast } = app();
   const name = safeRoomName(typed);
   if (!dataDir || !currentClass || !name) return false;
-  if (!sharedRoom && isTaken(name, await repo.listSharedRooms(dataDir))) return false;
+  if (!sharedRoom && isTaken(name, await namesNow(dataDir))) return false;
   const isRenamed = !!sharedRoom && name !== sharedRoom;
   if (isRenamed && !(await renameRoom(sharedRoom, name))) return false;
 
@@ -244,7 +246,7 @@ async function choose(of: repo.RoomOf): Promise<boolean> {
     showToast(`Couldn't read ${typeof of === "string" ? `the room of ${of}` : `the room ${of.shared}`}. This class's room is as it was`);
     return false;
   }
-  const name = known || nameForRoom(owner!.info, await repo.listSharedRooms(dataDir));
+  const name = known || nameForRoom(owner!.info, await namesNow(dataDir));
   if (isSameRoom(here.info.layout ?? "", name)) return true;
   const moves = [moveTo(here, name, room), ...(owner ? [moveWith(owner, name)] : [])];
   const label = `the room ${name}`;
@@ -279,7 +281,7 @@ async function own(): Promise<boolean> {
 export async function renameRoom(from: string, to: string): Promise<boolean> {
   const { dataDir, folderStatus, showToast } = app();
   if (!dataDir || (folderStatus && folderStatus.kind !== "batched")) return false;
-  const names = await repo.listSharedRooms(dataDir);
+  const names = await namesNow(dataDir);
   if (isTaken(to, names.filter((n) => !isSameRoom(n, from)))) return false;
   let isRenamed = false;
   try {
