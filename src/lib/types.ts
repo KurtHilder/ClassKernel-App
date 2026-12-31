@@ -15,6 +15,8 @@ export interface ClassInfo {
   archived: boolean;
   /** Colour-coding for the class (a BEHAVIOUR_COLOURS shade); "" = none. */
   color: string;
+  /** The room it shares with other classes, by its folder under layouts/. Left out or "": it has a drawing of its own. */
+  layout?: string;
 }
 
 export interface Student {

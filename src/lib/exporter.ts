@@ -127,7 +127,7 @@ export async function loadExportData(dataDir: string, classNames: string[]): Pro
       archived: false,
       color: "",
     };
-    const [students, attendance, behaviour, bathroom, assessments, marks, questions, questionMarks, seating, desks, lessons] =
+    const [students, attendance, behaviour, bathroom, assessments, marks, questions, questionMarks, seating, { desks }, lessons] =
       await Promise.all([
         repo.loadStudents(dataDir, name),
         repo.loadAttendance(dataDir, name),
@@ -138,7 +138,7 @@ export async function loadExportData(dataDir: string, classNames: string[]): Pro
         repo.loadAssessmentQuestions(dataDir, name),
         repo.loadQuestionMarks(dataDir, name),
         repo.loadSeating(dataDir, name),
-        repo.loadDesks(dataDir, name),
+        repo.loadRoomOf(dataDir, info),
         repo.loadLessons(dataDir, name),
       ]);
     // As on screen (loadClassData).

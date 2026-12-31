@@ -11,6 +11,7 @@ import {
 } from "./exporter";
 import { SheetSpec } from "./xlsx";
 import { setTimeZone } from "./time";
+import { DEFAULT_ROOM_CONFIG } from "./types";
 
 const DIR = "/data";
 const CLS = "7B-Science";
@@ -108,6 +109,13 @@ describe("loadExportData", () => {
     await repo.saveMarks(DIR, CLS, data.bundles[0].marks.map((m) => (m.studentId === "s2" ? { ...m, mark: 4 } : m)));
     const { marks } = (await loadExportData(DIR, [CLS])).bundles[0];
     expect(marks.map((m) => [m.assessmentId, m.studentId, m.mark])).toEqual([["a1", "s1", 18], ["a1", "s2", 10], ["a2", "s1", 25]]);
+  });
+
+  it("has the desks of the room that the class shares", async () => {
+    await repo.saveSharedRoom(DIR, "Lab 2", { desks: data.bundles[0].desks.map((d) => ({ ...d, label: `Shared ${d.number}` })), config: DEFAULT_ROOM_CONFIG });
+    await repo.saveClassInfo(DIR, { ...data.bundles[0].info, layout: "Lab 2" });
+    const loaded = await loadExportData(DIR, [CLS]);
+    expect(loaded.bundles[0].desks.map((d) => d.label)).toEqual(["Shared 1", "Shared 7"]);
   });
 
   it("does not fall over on a class with no files yet", async () => {

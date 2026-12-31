@@ -22,8 +22,16 @@ interface RoomEdits {
 
 const useRoomEdits = create<RoomEdits>(() => ({ room: "", past: [], future: [], lastKey: null, lastAt: 0 }));
 
-type Where = Pick<ReturnType<typeof useApp.getState>, "dataDir" | "currentClass">;
-const roomId = ({ dataDir, currentClass }: Where) => JSON.stringify([dataDir, currentClass]);
+type Where = Pick<ReturnType<typeof useApp.getState>, "dataDir" | "currentClass" | "sharedRoom">;
+/** A room that classes share is the same room in each of them. */
+const roomId = ({ dataDir, currentClass, sharedRoom }: Where) => JSON.stringify([dataDir, sharedRoom ? { shared: sharedRoom } : currentClass]);
+
+// The same drawing, kept somewhere else from now on (other classes share it, or this one has its own copy): its steps go along.
+useApp.subscribe((now, was) => {
+  if (now.sharedRoom === was.sharedRoom || now.currentClass !== was.currentClass || now.dataDir !== was.dataDir) return;
+  const room = ({ desks, roomConfig }: typeof now): Room => ({ desks, config: roomConfig });
+  if (useRoomEdits.getState().room === roomId(was) && !stepBetween(room(was), room(now))) useRoomEdits.setState({ room: roomId(now) });
+});
 
 function edits(): RoomEdits {
   const room = roomId(useApp.getState());

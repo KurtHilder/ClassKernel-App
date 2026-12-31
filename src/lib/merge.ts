@@ -291,7 +291,7 @@ function mergeWhole(base: string | null, ours: string, theirs: string): MergeRes
   return { status: "merged", text: ours, clashes: [{ what: "", ours: "", theirs: "" }] };
 }
 
-const CLASS_FIELDS: Array<keyof ClassInfo> = ["year", "subject", "room", "archived", "color", "notes"];
+const CLASS_FIELDS: Array<keyof ClassInfo> = ["year", "subject", "room", "archived", "color", "layout", "notes"];
 
 function mergeClassMd(rel: string, base: string | null, ours: string, theirs: string): MergeResult {
   const name = rel.split("/")[1] ?? "";
@@ -302,7 +302,7 @@ function mergeClassMd(rel: string, base: string | null, ours: string, theirs: st
     const [bv, ov, tv] = [String(b[f]), String(o[f]), String(t[f])];
     if (ov === bv) continue;
     (merged as unknown as Record<string, unknown>)[f] = o[f];
-    if (tv !== bv && tv !== ov) clashes.push({ what: `class ${f}`, ours: ov, theirs: tv });
+    if (tv !== bv && tv !== ov) clashes.push({ what: `class ${f === "layout" ? "shared room" : f}`, ours: ov, theirs: tv });
   }
   return { status: "merged", text: serializeClassMd(merged), clashes };
 }
