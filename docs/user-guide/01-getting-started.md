@@ -75,7 +75,7 @@ Attendance, Seats, Lesson, Behaviour, Marks, Notes, the per-class Settings tabs 
 ![The class menu, open](../images/class-menu.png)
 
 - Each class shows with its colour dot and its subject and room.
-- **New class** creates a class (see [Setting up a class](02-setting-up-a-class.md)).
+- **New class** creates a class (see [Setting up a class](02-setting-up-a-class.md#create-a-class)).
 - Archived classes are tucked under **Archived** at the bottom of the menu.
 - **Ctrl+O** opens the menu from the keyboard: **↑** and **↓** choose a class, **Enter** opens it.
 
@@ -94,7 +94,8 @@ Home shows every active class as a card.
 | **Marks** | Opens the class's Marks page. |
 | **Lesson** (the big button) | Opens the class's live Lesson page. |
 | **Open class** | Opens the class's Class page: its details, colour and notes. |
-| **New class** (top right of Home) | Creates a class. |
+| **Import class lists** (top right of Home) | Makes your classes, with their students, from the school's lists (see [Setting up a class](02-setting-up-a-class.md#import-your-class-lists)). |
+| **New class** (beside it) | Creates a class by hand. |
 
 A class with a colour (set on its [Class](02-setting-up-a-class.md#the-class-page-details-colour-and-notes) page)
 shows it along the top of its card and in the circle with its initials.

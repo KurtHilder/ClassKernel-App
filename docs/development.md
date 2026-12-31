@@ -41,15 +41,37 @@ another computer would (`src/lib/demoMissingFolder.ts`, used by `e2e/offline.e2e
 
 | Layer | Where | Notes |
 | --- | --- | --- |
-| UI | `src/components/` | React + TypeScript, built with Vite. Material Design 3 styling in `src/styles.css` (colours named by meaning in its `:root`, with dark values under `:root[data-theme="dark"]` for the screen only, so printing stays light, and the navy-and-gold scheme's roles under `:root[data-palette="navy"]` (and with `[data-theme="dark"]`); the theme choice lives in `lib/theme.ts` and `store/theme.ts`; each tool's own styles beside it in `src/plugins/`); dialogs share `components/Modal.tsx`; icons in `components/Icon.tsx`. Settings has a folder of its own (`components/settings/`, one file per tab or panel), as do the Marks screens (`components/marks/`) and the page where the room is arranged (`components/room/`). Charts with Recharts, Markdown with marked. |
-| State | `src/store/appStore.ts` | One Zustand store: the open class's data, preferences, navigation, dialogs and toasts. Every setter saves to disk straight away. Beside it: `roomEdit.ts` (each change on the room page, with its undo steps) and `sharedRooms.ts` (one room for several classes). |
+| UI | `src/components/` | React + TypeScript, built with Vite. Material Design 3 styling in `src/styles.css` (colours named by meaning in its `:root`, with dark values under `:root[data-theme="dark"]` for the screen only, so printing stays light, and the navy-and-gold scheme's roles under `:root[data-palette="navy"]` (and with `[data-theme="dark"]`); the theme choice lives in `lib/theme.ts` and `store/theme.ts`; each tool's own styles beside it in `src/plugins/`); dialogs share `components/Modal.tsx`; icons in `components/Icon.tsx`. Settings has a folder of its own (`components/settings/`, one file per tab or panel), as do the Marks screens (`components/marks/`), the page where the room is arranged (`components/room/`) and the one for importing students (`components/import/`). Charts with Recharts, Markdown with marked. |
+| State | `src/store/appStore.ts` | One Zustand store: the open class's data, preferences, navigation, dialogs and toasts. Every setter saves to disk straight away. Beside it: `roomEdit.ts` (each change on the room page, with its undo steps), `sharedRooms.ts` (one room for several classes) and `importStudents.ts` (carries out an import, and takes it back). |
 | Hooks | `src/hooks/` | The live lesson (`useLessonSession`), batch entry and the animated seat shuffle, shared by the room plan and the side panel. The keyboard: the keys that work on every screen (`useAppShortcuts`) and a page's single letters (`usePageKeys`), with the list F1 shows and the rules they share in `lib/shortcuts.ts` (a unit test checks the user guide names every key). |
-| Domain logic | `src/lib/` | Pure, unit-tested modules: `seating.ts` (seat assigner), `stats.ts` (marks, weighting, ranks) and `insights.ts` (dashboards, reports, written summaries), `lessons.ts` (seating insights), `exporter.ts` + `xlsx.ts` (spreadsheet export, with a small built-in `.xlsx` writer instead of a dependency), `markSheet.ts` and `rosterSheet.ts` (marks and class-list templates and their import, read by the built-in `xlsxRead.ts`), `questionMarks.ts` (marks moving with their questions, their totals, and the questions' ids), `undo.ts` (taking one change back), `roomGeometry.ts` (where things stand in the room), `roomArrangements.ts` (rows, groups, a horseshoe), `roomHistory.ts` (undo steps on the room page) and `sharedRooms.ts` (who keeps their seat in another room), `format.ts` (SA number formatting), `time.ts` (UTC storage, zone display), `pin.ts`, `privacy.ts`. |
+| Domain logic | `src/lib/` | Pure, unit-tested modules: `seating.ts` (seat assigner), `stats.ts` (marks, weighting, ranks) and `insights.ts` (dashboards, reports, written summaries), `lessons.ts` (seating insights), `exporter.ts` + `xlsx.ts` (spreadsheet export, with a small built-in `.xlsx` writer instead of a dependency), `markSheet.ts` (marks templates and their import, read by the built-in `xlsxRead.ts`), `rosterSheet.ts` (the workbook of classes and students), the import of class lists (see [Reading class lists](#reading-class-lists)), `questionMarks.ts` (marks moving with their questions, their totals, and the questions' ids), `undo.ts` (taking one change back), `roomGeometry.ts` (where things stand in the room), `roomArrangements.ts` (rows, groups, a horseshoe), `roomHistory.ts` (undo steps on the room page) and `sharedRooms.ts` (who keeps their seat in another room), `format.ts` (SA number formatting), `time.ts` (UTC storage, zone display), `pin.ts`, `privacy.ts`. |
 | Storage | `src/lib/repo.ts`, `src/lib/csv.ts`, `src/lib/dataRows.ts`, `src/lib/fs.ts` | `repo.ts` maps everything onto the `.csv` / `.md` files (see [Data file reference](data-files.md)). `fs.ts` is either the Tauri backend or an in-memory file system for demo mode, wrapped in `MirrorFS` (repeats each save in this computer's copy, or works in that copy under the data folder's own paths) and `QueuedFS` (writes to one file in order, a burst collapsed, all held back while something needs the folder to stay as it is). |
 | This computer's copy | `src/lib/offline.ts`, `src/lib/batchSync.ts`, `src/lib/merge.ts`, `src/lib/totals.ts`, `src/lib/clashes.ts` | `offline.ts`: the copy itself, its starting point and the marker, and the decision at boot. `batchSync.ts` sends this computer's changes to the data folder, in batches while it's there and all at once when it's back, with a 3-way, row-by-row join (`merge.ts`; `FILE_RULES` in `repo.ts` says how each file joins). `totals.ts` then puts right the totals of tests marked per question and what those tests are out of, and `clashes.ts` says in words what both computers changed. |
 | Tools | `src/plugins/` | Optional tools, compiled in and lazily loaded, switched on in Settings → Tools. See [`src/plugins/README.md`](../src/plugins/README.md) to add one. |
 | Desktop shell | `src-tauri/` | Minimal Rust (Tauri 2): `read_text`, `read_text_opt`, `write_atomic`, `write_binary`, `path_exists`, `mkdirs`, `list_dir`, `rename_path`, `snapshot_backup` (which also refreshes this computer's copy), and `copy_folder` / `remove_local` (only inside the app's own local folder), all on the blocking pool; the file operations are in `fsops.rs` with tests (`rustc --edition 2021 --test src-tauri/src/fsops.rs`, likewise `backup_policy.rs` and `links.rs`; CI runs all three). Plus the dialog plugin for folder and save-as pickers, and the single-instance plugin so a second launch focuses the open window. The window opens hidden (`tauri.conf.json`) and the page shows it once its first screen is drawn and the window is painted in the theme's colours (`store/theme.ts`), so a dark theme never flashes white; `lib.rs` shows it anyway after 4 s if the page never gets that far. A strict CSP (`default-src 'self'`); the page makes no network requests. A link that leads out of the app (in a class's notes) is opened in the computer's browser instead of in the window (`links.rs`, with the `open` crate). The updater plugin (Rust side) fetches the release list and installer from GitHub, only when asked (`lib/updates.ts`, Settings → General → Updates). |
 | Tools website | `src/tools/`, `.github/workflows/tools-site.yml` | `vite build --mode tools` renders `ToolsApp` instead of `App` (`main.tsx`): the tools whose manifest isn't marked `needsClassData` or `fullToolbox` (`webTools()`; the 17 `fullToolbox` tools are on ClassKernel Science behind its password, and this site has none), each at its own `#/<id>` address, on the app's store started as in demo mode, always in the navy-and-gold palette. The front page (`ToolsHome.tsx`) lists them under the manifest's `group` (`TOOL_GROUPS` in `registry.ts`: Classroom, Assessment Tools, Physics, Chemistry, Phone Sensors; an empty group isn't shown), with a search by topic (`find.ts`); its own styles are in `tools-site.css`, all under `.tools-site`. Published to GitHub Pages only when that workflow is started by hand (this fork doesn't use it), and by this workflow alone (a second Pages workflow would publish the unbuilt files over it: a blank page). |
+
+### Reading class lists
+
+A list goes through four steps, each a module of its own in `src/lib/`:
+
+1. **`listFile.ts`** opens it, by what's in the file and not by its name: `.xlsx` (`xlsxRead.ts`), Excel's older `.xls`
+   (`xlsRead.ts`), a PDF, a `.csv`, a web page that calls itself `.xls`, or pasted text. Each becomes rows of cells.
+   For a PDF, `pdfRead.ts` works out where each piece of text stands, with Mozilla's pdf.js (`pdfjs-dist`), and
+   `pdfTable.ts` makes rows and columns of them. pdf.js is only loaded when somebody picks a PDF, and runs on this
+   computer like everything else.
+2. **`classList.ts`** finds the classes, the headings and the students in those rows, with `listColumns.ts` (what a column
+   holds, from its heading or from what's in it), `classTitles.ts` (what the name of a class says) and `names.ts` (first
+   names and surnames, and which names may be the same person's).
+3. **`importPlan.ts`** works out what an import would do: which class each list goes into, and who is new, changed or not
+   on it. It changes nothing. The page shows this plan, and adds what the teacher settles (`Choices`).
+4. **`importStudents.ts`** (in `src/store/`) makes the plan again from the files as they are when **Import** is pressed. If
+   it's the same as the one on screen, it's saved, and what it changed is kept for **Undo**. If not, nothing is saved and
+   the page shows the new one.
+
+A wrong guess must be easy to see and to put right, and what can't be known is asked. So a similar name is never taken
+for the same person, and nobody is taken out without a tick. For a list that isn't read well, first add a made-up one of
+the same kind to `classList.test.ts` or `listFile.test.ts`: never a real one, as the repository is public.
 
 Design points worth keeping:
 
@@ -159,11 +181,12 @@ would stop the SmartScreen warning when the installer is first run; the project 
   insights, the spreadsheet export, the seat lock, the PIN, table grouping, time zones and the tools' maths (the
   motion graphs are checked by differentiating the position and integrating the velocity back). They run in CI.
 - **Browser tests** — `e2e/*.e2e.ts`, run by Playwright against the built app in demo mode, with a fresh demo
-  class for every test and a fake microphone for the noise meter. They cover every page and Settings tab, a lesson
-  from register to End lesson, changing class part-way through something, marking (including the row highlighting) and
-  each tool, and fail if anything reaches the browser console as an error (except `page-crash.e2e.ts`, which breaks a
-  page on purpose). `tools-site.e2e.ts` does the same for the tools website, served on a second port. They run in CI
-  beside the installer build (a failure shows on the pull request but doesn't stop the installer).
+  class for every test and a fake microphone for the noise meter. They cover every page and Settings tab, importing the
+  class lists in `e2e/lists/` (made-up names, in files made by the programs that school systems use), a lesson from
+  register to End lesson, changing class part-way through something, marking (including the row highlighting) and each
+  tool, and fail if anything reaches the browser console as an error (except `page-crash.e2e.ts`, which breaks a page on
+  purpose). `tools-site.e2e.ts` does the same for the tools website, served on a second port. They run in CI beside the
+  installer build (a failure shows on the pull request but doesn't stop the installer).
 
 ## The screenshots
 

@@ -63,21 +63,15 @@ Every setting saves as soon as you change it.
 **Show the shortcuts** opens the list of every keyboard shortcut, as **F1** does on any screen. Nothing here needs
 setting up. See [Keyboard shortcuts](12-keyboard-shortcuts.md).
 
-### Classes and students from a spreadsheet
+### Classes and students from a list
 
-![Classes and students from a spreadsheet](../images/settings-classes-spreadsheet.png)
+![Classes and students from a list](../images/settings-class-lists.png)
 
-For setting up a whole year at once, for example from the school's class lists:
-
-- **Template** saves one workbook (`Classes and students.xlsx`) of every active class: a **Classes** sheet (*Class,
-  Grade, Subject, Room*) and a **Students** sheet (*Class, Surname, Name, Adam number, Gender, Flags, Notes,
-  Student ID*).
-- **Import classes and students** reads it back. A class named in the file that doesn't exist yet is **created**;
-  new students are added to their class and changed details updated. The preview lists every change, anyone not in
-  the file, and every row skipped and why, before anything is saved. Nobody is removed.
-
-For one class, use **Template** and **Import spreadsheet** on its Students tab (see
-[Setting up a class](02-setting-up-a-class.md#from-a-spreadsheet)).
+- **Import class lists** opens the same page as the button on Home. It reads the school's lists, from Excel, a PDF or
+  pasted text, for all your classes at once (see
+  [Import your class lists](02-setting-up-a-class.md#import-your-class-lists)).
+- **Template** saves a workbook of all your classes and students, to [fill in and
+  import](02-setting-up-a-class.md#fill-in-a-spreadsheet-instead).
 
 ### Time zone
 

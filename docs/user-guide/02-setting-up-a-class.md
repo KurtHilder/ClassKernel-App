@@ -2,12 +2,113 @@
 
 [← Getting started](01-getting-started.md) · [Contents](../README.md) · Next: [Attendance →](03-attendance.md)
 
-Setting up a class takes four steps, all done once: **create the class**, **add students**, **draw the room**, and
-(optionally) **set seating rules**. The class-specific setup lives under **Settings**, out of sight of the class.
+Setting up takes three steps, all done once: **import your class lists**, which makes the classes with their students,
+**draw the room**, and (optionally) **set seating rules**. You can also [create a class](#create-a-class) yourself and
+add its students by hand. The class-specific setup lives under **Settings**, out of sight of the class.
+
+## Import your class lists
+
+Press **Import class lists** on Home. One import can set up all your classes. Later in the year, a newer list brings
+them up to date: who is new, who has left and who has changed classes.
+
+For one class, **Settings → Students → Import students…** opens the same page. A list that doesn't say which class it is
+then goes into that one.
+
+### Give ClassKernel the list
+
+![The Import students page: a file on the left, pasted or typed names on the right](../images/import-start.png)
+
+Use the list just as you have it. The headings, the order of the columns and any extra columns don't matter.
+
+| Your list is | Do this |
+| --- | --- |
+| **An Excel file or a PDF**, for example from Adam | Drop it on the page, or press **Choose files…**. One file can hold all your classes, each on its own tab or page, and you can choose more than one file. |
+| **On the screen**, in Adam, an e-mail, Word or Excel | Copy it, press `Ctrl`+`V` on this page, then **Read the list**. If you copy columns, copy their headings too. |
+| **On paper** | Type one student on each line, as `Adams, Ben` or `Ben Adams`, then press **Read the list**. As you type, the line under the box shows how each name is read. |
+
+If the list doesn't say which class it is, type the class above the names (`10A`). You can put several classes under each
+other in this way.
+
+Excel's older files (`.xls`) and `.csv` files work too. A scan or a photo doesn't: there is only a picture in it, so ask
+for the Excel file or type the names. If a file can't be read, the page says why, and what to do instead.
+
+### Check what will happen
+
+![Three new classes on a list, before they are imported](../images/import-review.png)
+
+Nothing is saved yet. The page shows each class on the list, and what will happen to every student:
+
+- **Goes into** is the class that the list is for: one you have, or **A new class**. ClassKernel goes by who is on the
+  list, then by the class's name. For a new class you can change the name, grade, subject and room.
+- New classes have the year in their names (*10A 2027*) from November to February, so that next year's 10A isn't mixed up
+  with this year's. From November on, that's the next year. At other times they only have it if your other classes do.
+  Untick **Year in the new names**, or change the name, if you don't want it.
+- Untick a class on the left to leave it out.
+- The **pencil** puts a student's details right, and **✕** leaves a student out.
+- **Columns…** shows what ClassKernel took each column for, so you can change one that's wrong:
+
+  ![Columns on the list, each with what it holds](../images/import-columns.png)
+
+- **3 lines left out** (only there if there are any) shows the lines that weren't taken as students, such as a teacher's
+  name or a total.
+
+If it isn't plain which part of a name is the surname, the page asks once, for the whole list: *Is Tyler the first name,
+and Jordan the surname?*
+
+**Import** saves all of it. **Cancel** saves nothing. If you open another page first, the list waits for you until you
+close ClassKernel.
+
+### A newer list for a class you have
+
+![A newer list of 10A: one question, three new students, and two who aren't on it](../images/import-changes.png)
+
+You can import a list again at any time. Nobody comes in twice, and nobody is taken out unless you say so:
+
+| Under this heading | What it means |
+| --- | --- |
+| **Is this the same person as in 10A?** | Two names are nearly the same, such as *Matt* and *Matthew Pillay*. Choose **Same person** or **Someone else**: ClassKernel never decides this for you. |
+| **New in 10A** | They come into the class. If a student is still in another of your classes for that grade, tick **Take out of 10B** to move them. |
+| **In 10A already, with something new** | The list has something else, such as an Adam number that was missing. A different name is only used if you tick **Call them …, as on the list**. |
+| **In 10A already, nothing new** | Nothing changes. Press the heading to see who they are. |
+| **In 10A, but not on this list** | They stay, unless you tick **Take out of 10A**. Their seat becomes free. Their marks, attendance and notes stay in the class's files. |
+
+Students are recognised by their **Adam number**, or by their name if there's no number to go by. An empty cell on the
+list never clears anything.
+
+**Are first names and surnames mixed up in a class**, or is everybody in it twice? Older versions could do that with some
+lists. Import the class's list again: press **All the same person**, then **Call all … as on the list**. If they're in it
+twice, the page says so, and you can take the second ones out.
+
+### Next year's classes
+
+Import next year's lists in the same way. A student who was in one of your classes before is recognised, and their Adam
+number, gender, flags and notes come along into the new class. The list says which class they were in (*Was in 10A 2026:
+flags and notes come along*). If it's somebody else with the same name, press the pencil and choose **Not the one from
+10A 2026**.
+
+This year's class stays as it is, with its marks. [Archive it](#the-class-page-details-colour-and-notes) when you're
+done with it.
+
+### Take an import back
+
+**Undo** on the message takes back the whole import. New classes go, and anyone who was taken out is back in their seat.
+Once the message has gone, **Take it back** on the import page does the same, until you close ClassKernel. What you
+changed after the import stays.
+
+### Fill in a spreadsheet instead
+
+For flags and notes, or to correct many details at once, use ClassKernel's own workbook:
+
+1. **Template** saves it with everyone who is in now: every class from **Settings → General** (`Classes and
+   students.xlsx`), or one class from its Students tab (`Students - 10A.xlsx`). Its **Classes** sheet has *Class, Grade,
+   Subject, Room*. Its **Students** sheet has *Class, Surname, Name, Adam number, Gender, Flags, Notes, Student ID*.
+2. Change it in Excel, Google Sheets or LibreOffice, and add rows for new students. Flags may be separated by `;` or `,`.
+   Leave the last column as it is: it's how ClassKernel knows who is who, even if you change a name.
+3. Save it, and import it like any other list.
 
 ## Create a class
 
-Press **New class** on Home, or open the class menu (top right) and choose **New class**.
+To make a class yourself, press **New class** on Home, or open the class menu (top right) and choose **New class**.
 
 ![The New class dialog](../images/new-class-dialog.png)
 
@@ -17,7 +118,8 @@ Press **New class** on Home, or open the class menu (top right) and choose **New
 | **Grade** | The grade the class is in, as a number: `8`, `10`, `12`. It picks the topic list used when you tag test questions (see [Marks](07-marks.md)) and the grade's weighting, and shows as *G08*, *G10* and so on. Type just the grade: not the year (`2026`) and not a leading zero (`08`), or the class won't match the grade's topic list. |
 | **Subject**, **Room** | Shown on the class's Home card and in the class menu. |
 
-Press **Create class**. The new class becomes the one you're working with.
+Press **Create class**, or **Create and import students…** to go straight on to its [class list](#import-your-class-lists).
+The new class becomes the one you're working with.
 
 ## The Class page: details, colour and notes
 
@@ -42,11 +144,11 @@ Go to **Settings → Students**. Like every per-class Settings tab, it works on 
 
 ![The Students tab](../images/students.png)
 
+- **Import students…** reads a list of the class, or a newer one (see [Import your class lists](#import-your-class-lists)).
+  **Template** saves the class as a [spreadsheet to fill in](#fill-in-a-spreadsheet-instead).
 - **Add student** adds an empty row; type straight into it. Every change saves as you type.
-- **Template** and **Import spreadsheet** set up or update the class from a spreadsheet; **Import list…** pastes a
-  list of names (both below).
 - **Adam no.** is the student's number in Adam, the school's administration system. It's optional, but with it
-  filled in, spreadsheet imports of students and marks recognise the student even after a change of name.
+  filled in, imports of students and marks recognise the student even after a change of name.
 - **Flags** are short tags separated by semicolons, e.g. `SEN;Medical`. They show as amber tags on the register
   and dashboards. **Notes** are free text. Both stay off class-facing screens unless you choose otherwise in
   [Settings → General](10-settings.md#privacy-on-the-big-screen).
@@ -54,42 +156,6 @@ Go to **Settings → Students**. Like every per-class Settings tab, it works on 
 - **✕** removes a student and frees their seat in every seating plan (with Undo, which gives it back). Their
   attendance, behaviour and marks stay in the class's files.
 - With the dashboards tool switched on, a **chart** button opens that student's dashboard.
-
-### Import a list
-
-![Importing a list of students](../images/import-students.png)
-
-Paste one student per line, either as **First Last** or as **Last, First** (as copied from a school report or a
-spreadsheet column). The dialog counts the students it found; press **Import** to add them.
-
-### From a spreadsheet
-
-For a class list with Adam numbers, flags and notes — or to update details for the whole class at once — use a
-spreadsheet:
-
-1. **Template** saves an Excel workbook of the class (`Students - <class>.xlsx`). Its **Students** sheet has the
-   columns *Class, Surname, Name, Adam number, Gender, Flags, Notes, Student ID*, with a row for every student
-   already in the class; a **Classes** sheet holds the class's grade, subject and room.
-2. Fill it in or correct it in Excel, Google Sheets or LibreOffice: add rows for new students, change details,
-   paste a list straight from Adam. Flags may be separated by `;` or `,`.
-3. **Import spreadsheet** reads it back (`.xlsx` or `.csv`) and shows what it will do before anything is saved:
-
-   ![The import preview](../images/roster-import-preview.png)
-
-   - new students, and the details that will change for each existing one;
-   - anyone in the class who isn't in the file (they stay as they are);
-   - every row it **skipped** and why — for example, a row for another class.
-
-   Press **Import** to apply it, or **Cancel**.
-
-Students are recognised by their **Student ID** (ClassKernel's own number, in the last column), then their
-**Adam number**, then their surname and name — so keep those columns, and sort the rows any way you like. A blank
-cell leaves that detail as it is, and **nobody is ever removed** by an import.
-
-To set up **every class** at once — say from the school's class lists at the start of the year — use
-**Settings → General → Classes and students from a spreadsheet**. It works the same way, with all your classes in
-one workbook (`Classes and students.xlsx`), and a class named in the file that doesn't exist yet is created
-(see [Settings](10-settings.md#classes-and-students-from-a-spreadsheet)).
 
 ## Room layout
 

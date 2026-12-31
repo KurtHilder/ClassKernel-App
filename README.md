@@ -54,8 +54,8 @@ Windows may show a blue **Windows protected your PC** box, because the installer
 | | Do this | Where |
 | --- | --- | --- |
 | **1** | Choose a **data folder**, ideally inside OneDrive or Google Drive so it is backed up. | The welcome screen, the first time you open the app |
-| **2** | Press **New class** and fill in the name, grade, subject and room. | **Home** |
-| **3** | Add your students: paste a list, import a spreadsheet, or type them in. | **Settings → Students** |
+| **2** | Press **Import class lists** and give it the school's list: an Excel file, a PDF, or names you paste or type. This makes your classes, with their students. | **Home** |
+| **3** | Check that everyone is there. Add a student, flags or notes if you need to. | **Settings → Students** |
 | **4** | Draw the room: choose how the desks stand, then change what you like. | **Settings → Room layout** |
 | **5** | Press **Randomise**. This seats everyone, starts the lesson and marks the class present. | **Seats** |
 | **6** | Mark who is absent or late. | **Attendance** |
@@ -64,19 +64,37 @@ Windows may show a blue **Windows protected your PC** box, because the installer
 
 Steps 1 to 4 are only needed once.
 
-### Add your students
+### Import your class lists
+
+On **Home**, press **Import class lists**. Then drop in the school's list as it is, for example the Excel file or the PDF
+from Adam with all your classes in it. You can also paste names from Adam, an e-mail, Word or Excel, or type them from a
+printed list.
+
+ClassKernel reads the list and shows what will happen. Here it's a newer list for two classes that are there already:
+
+![The import page, with its parts numbered 1 to 6](docs/images/readme-import.png)
+
+1. The **classes on the list**. Press one to see its students, or untick it to leave it out.
+2. **Goes into** says which class the list is for: one you have, or a new one.
+3. **Questions**. ClassKernel asks when two names are nearly the same. It never decides that for you.
+4. **New students**. One of them is still in 10B: with a tick, they're taken out there.
+5. **Not on this list**. They stay in the class, unless you tick who has left. Their marks stay on file.
+6. **Import** saves it all, once every question is answered. **Undo** takes it all back.
+
+Next year, import the new lists in the same way. The students you know bring their Adam numbers, flags and notes along.
+
+### Check the students
 
 ![Settings, Students tab, with its parts numbered 1 to 6](docs/images/readme-students.png)
 
 1. The **Settings tabs**. The last three (Students, Room layout, Seating rules) are for the class chosen at the top right.
-2. **Import list…** pastes a list of names, one student per line.
-3. **Template** saves a spreadsheet to fill in, and **Import spreadsheet** reads it back. You see what will change before
-   anything is saved, and nobody is ever removed.
+2. **Import students…** reads a list of this class, or a newer one.
+3. **Template** saves the class as a spreadsheet. Fill it in and import it, for example to add flags and notes for everyone.
 4. **Add student** adds an empty row to type in.
 5. **Adam no.** is optional. With it, imports recognise a student even after a change of name.
 6. **Flags** (such as `SEN;Medical`) and **Notes** stay off the screens the class sees.
 
-To set up every class at once, use **Settings → General → Classes and students from a spreadsheet**.
+More: [Setting up a class](docs/user-guide/02-setting-up-a-class.md#import-your-class-lists).
 
 ### Draw the room
 
@@ -105,7 +123,7 @@ More: [Setting up a class](docs/user-guide/02-setting-up-a-class.md#room-layout)
 2. The **class menu**. Choose a class here once, and every page follows it.
 3. A **class card**, with short cuts to its seating, marks and lesson. **Open class** has its details, colour and notes, and
    is where you rename or archive it.
-4. **New class** adds a class.
+4. **Import class lists** makes your classes from the school's list. **New class** makes one by hand.
 5. The **tools** you have switched on.
 6. **Tools** lists every tool, switched on or not.
 

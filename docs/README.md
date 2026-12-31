@@ -11,7 +11,7 @@ For a short tour with numbered pictures, see the [README](../README.md).
 ## User guide
 
 1. [Getting started](user-guide/01-getting-started.md) — install, choose a data folder, find your way around, privacy on the big screen
-2. [Setting up a class](user-guide/02-setting-up-a-class.md) — create a class, add students (or import them from a spreadsheet), draw the room, seating rules
+2. [Setting up a class](user-guide/02-setting-up-a-class.md) — import your class lists (or create a class yourself), draw the room, seating rules
 3. [Attendance](user-guide/03-attendance.md) — take the register
 4. [Seats](user-guide/04-seats.md) — seating plans, Randomise, the once-per-lesson lock and reseat PIN
 5. [Lesson](user-guide/05-lesson.md) — record behaviour and attendance from the seating plan (list, grid or round pop-up), trips outside, notes, Pick a student, batch entry, teaching mode, Start and End lesson
@@ -27,7 +27,8 @@ For a short tour with numbered pictures, see the [README](../README.md).
 
 1. **Install** it (see [Install](../README.md#install) for where to get the installer) and choose a data folder (ideally
    inside OneDrive or Google Drive).
-2. **New class** on Home → add students under **Settings → Students** (paste a list with **Import list…**).
+2. **Import class lists** on Home: choose the school's Excel file or PDF, or paste the names. It makes your classes with
+   their students.
 3. Draw the room under **Settings → Room layout**. Classes in the same lab can share it.
 4. **Seating** on the class's Home card, then **Randomise**. This starts the lesson and marks the class present.
 5. Mark any absences on **Attendance**, then teach from **Lesson**: tap a seat to record behaviour.
