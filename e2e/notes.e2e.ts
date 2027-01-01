@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { expect, nav, reveal, settingsTab, test } from "./fixtures";
+import { expect, nav, reveal, settingPage, settings, test } from "./fixtures";
 
 // The student pop-up's three styles, behaviour codes and icons, and notes:
 // quick notes from the lesson (Submit / Draft / Escape), detailed notes in
@@ -10,8 +10,8 @@ const toast = (page: Page) => page.locator(".toast");
 const noteBox = (page: Page) => page.locator(".modal.note-modal");
 
 async function popupStyle(page: Page, style: "List" | "Grid" | "Round") {
-  await settingsTab(page, "Teaching mode");
-  await page.getByRole("group", { name: "Student pop-up" }).getByRole("button", { name: style }).click();
+  await settings(page, "Lesson");
+  await page.getByLabel("Student pop-up", { exact: true }).selectOption(style);
   await nav(page, "Lesson");
 }
 
@@ -49,7 +49,7 @@ test("the round pop-up opens centred on the seat tapped, and records from its ri
 });
 
 test("a behaviour's code is at most three characters, and its icon shows on the tiles", async ({ page }) => {
-  await settingsTab(page, "Behaviour");
+  await settingPage(page, "Lesson", "Behaviour buttons");
   const code = page.getByRole("textbox", { name: "Code for Great effort" });
   await code.fill("EFFORT");
   await expect(code).toHaveValue("EFF");
@@ -163,13 +163,22 @@ test("Form F fills in what the app knows, saves as a note, and prints as the for
   await expect(page.locator(".note-card.formF", { hasText: "Chloe Owen" })).toContainText("2 of 11 answered");
 });
 
-test("renaming a section renames it in the notes", async ({ page }) => {
-  await nav(page, "Notes");
-  await reveal(page);
-  await page.getByRole("combobox", { name: "Whose notes" }).selectOption({ label: "Amelia Adams" });
+test("the Notes page leads to its settings, and renaming a section there renames it in the notes", async ({ page }) => {
+  const amelias = async () => {
+    await nav(page, "Notes");
+    await reveal(page);
+    await page.getByRole("combobox", { name: "Whose notes" }).selectOption({ label: "Amelia Adams" });
+  };
+  await amelias();
+  await expect(page.locator(".note-card").first()).toContainText("Behaviour");
+  await page.getByRole("button", { name: "Notes settings" }).click();
+  await expect(page.getByRole("heading", { name: "Notes", exact: true })).toBeVisible();
   const input = page.getByRole("textbox", { name: "Section Behaviour" });
   await input.fill("Conduct");
   await input.press("Enter");
+  await expect(page.getByRole("textbox", { name: "Section Conduct" })).toHaveValue("Conduct");
+
+  await amelias();
   await expect(page.locator(".note-card").first()).toContainText("Conduct");
   await expect(page.locator(".note-card", { hasText: "Behaviour" })).toHaveCount(0);
 });

@@ -6,38 +6,35 @@ export function SettingCard({ children }: { children: ReactNode }) {
   return <div className="set-card">{children}</div>;
 }
 
-/**
- * One setting: its name and a short line on the left, its control on the right.
- * Whatever else there is to say opens with More.
- */
-export default function SettingRow({
-  id,
-  name,
-  line,
-  more,
-  isOff = false,
-  isTall = false,
-  isList = false,
-  children,
-}: {
+export interface RowLook {
   id?: string;
   name: string;
   line: ReactNode;
-  more?: string;
+  more?: ReactNode;
+  /** Something to know just now, under the row. It's read out when it changes. */
+  note?: ReactNode;
   /** It does nothing just now (the line says why), so its control is switched off too. */
   isOff?: boolean;
   /** A wide control: on a narrow window it goes under the words. */
   isTall?: boolean;
   /** Its control is a list, several rows high. */
   isList?: boolean;
+  /** It was asked for: it lights up for a moment. */
+  isLit?: boolean;
   /** The control. It is given the id of the name, for its aria-labelledby. */
   children: (nameId: string) => ReactNode;
-}) {
+}
+
+/**
+ * One setting: its name and a short line on the left, its control on the right.
+ * Whatever else there is to say opens with More.
+ */
+export default function SettingRow({ id, name, line, more, note, isOff, isTall, isList, isLit, children }: RowLook) {
   const [isOpen, setOpen] = useState(false);
   const nameId = useId();
-  const rest = isOpen && more && !isOff ? <p className="set-rest">{more}</p> : null;
+  const rest = isOpen && more && !isOff ? <div className="set-rest">{more}</div> : null;
   return (
-    <div id={id} className={`set-row ${isTall || isList ? "tall" : ""} ${isList ? "list" : ""} ${isOff ? "off" : ""}`}>
+    <div id={id} className={`set-row ${isTall || isList ? "tall" : ""} ${isList ? "list" : ""} ${isOff ? "off" : ""} ${isLit ? "lit" : ""}`}>
       <div>
         <h3 id={nameId}>{name}</h3>
         <p>
@@ -56,6 +53,11 @@ export default function SettingRow({
       </div>
       <div className="set-control">{children(nameId)}</div>
       {!isList && rest}
+      {note !== undefined && (
+        <div className="set-note" role="status">
+          {note}
+        </div>
+      )}
     </div>
   );
 }

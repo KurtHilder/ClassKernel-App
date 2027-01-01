@@ -9,7 +9,7 @@ import PrivacyGate from "../PrivacyGate";
 import Segmented from "../Segmented";
 import Icon from "../Icon";
 import EmptyState from "../EmptyState";
-import NoteSettings from "./NoteSettings";
+import { openSettings } from "../settings/state";
 import { newLongDraft, useNoteName } from "./shared";
 
 const KIND_LABEL: Record<NoteKind, string> = { quick: "Quick note", detailed: "Detailed note", formF: "Form F" };
@@ -19,8 +19,8 @@ type Layout = "timeline" | "sections";
  * The Notes page: every note about the open class, newest first, or one
  * student's notes gathered under each section. Quick notes come from the
  * lesson (a seat's Note button, or Quick note for the whole lesson); detailed
- * notes and Form F are written here. Below, the sections (also the quick
- * notes' tags) and the text size.
+ * notes and Form F are written here. Their sections (also the quick notes'
+ * tags) and the text size are in Settings › Notes.
  */
 export default function StudentNotesView() {
   const { notes, noteSections, students, longNoteDrafts, openNoteEditor, deleteNote, saveNote, showToast } = useAppPick(
@@ -79,6 +79,10 @@ export default function StudentNotesView() {
         </button>
         <button onClick={() => openNoteEditor({ kind: "formF", studentId: forWhom })} title="IEB teacher comment form for an accommodation/exemption application">
           <Icon name="description" size={20} /> Form F{draftOf("formF")}
+        </button>
+        <div className="spacer" />
+        <button className="text" onClick={() => openSettings("notes")} title="The sections of a note, and the text size">
+          <Icon name="tune" size={20} /> Notes settings
         </button>
       </div>
 
@@ -170,8 +174,6 @@ export default function StudentNotesView() {
           </ul>
         )}
       </PrivacyGate>
-
-      <NoteSettings />
     </div>
   );
 }

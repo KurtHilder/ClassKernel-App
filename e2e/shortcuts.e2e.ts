@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
+import { expect, nav, openTool, reveal, test } from "./fixtures";
 
 // The keyboard shortcuts (src/lib/shortcuts.ts): the list on F1, the keys that
 // work on every screen, each page's single letters, and Space for the
@@ -32,8 +32,8 @@ test("F1 and ? show the list of shortcuts and hide it again; Settings has it too
   await expect(search).toHaveValue("why?");
   await expect(list(page)).toHaveCount(0);
 
-  await settingsTab(page, "General");
-  await page.getByRole("button", { name: "Show the shortcuts" }).click();
+  await nav(page, "Settings");
+  await page.getByRole("button", { name: "Shortcuts" }).click();
   await expect(list(page)).toBeVisible();
   await list(page).getByRole("button", { name: "Close" }).click();
   await expect(list(page)).toHaveCount(0);

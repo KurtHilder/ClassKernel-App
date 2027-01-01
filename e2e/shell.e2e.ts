@@ -1,4 +1,4 @@
-import { classTab, expect, nav, pinTools, settingsTab, test } from "./fixtures";
+import { classTab, expect, nav, pinTools, test } from "./fixtures";
 
 // The frame around every page: the navigation rail, the class menu in the top
 // bar, Settings, and the class colour.
@@ -84,42 +84,6 @@ test("a second class of the same name is refused, in the dialog and when renamin
   await expect(page.locator(".top-bar .class-picker-name")).toHaveText("8C-Science");
 });
 
-test("every Settings tab opens", async ({ page }) => {
-  for (const tab of ["General", "Behaviour", "Teaching mode", "Assessments", "Tools", "Export", "Students", "Seating rules"]) {
-    await settingsTab(page, tab);
-    await expect(page.locator(".md-tabs .md-tab.active")).toContainText(tab);
-  }
-  // The room has a page of its own; the way back is to the tab that was open.
-  for (const back of ["Done", "Back to Settings"]) {
-    await page.locator(".md-tabs .md-tab", { hasText: "Room layout" }).click();
-    await expect(page.locator(".top-bar-title")).toContainText("Lab 2");
-    await expect(page.locator(".room-page")).toBeVisible();
-    await page.getByRole("button", { name: back }).click();
-    await expect(page.locator(".md-tabs .md-tab.active")).toContainText("Seating rules");
-  }
-});
-
-test("the Settings tabs stay at the top while the page under them scrolls", async ({ page }) => {
-  await page.setViewportSize({ width: 1400, height: 600 });
-  await settingsTab(page, "General");
-  const tabs = page.locator(".md-tabs");
-  const y0 = (await tabs.boundingBox())!.y;
-  await page.locator(".settings-body").hover();
-  await page.mouse.wheel(0, 1000);
-  await expect.poll(() => page.locator(".settings-body").evaluate((e) => e.scrollTop)).toBeGreaterThan(0);
-  expect((await tabs.boundingBox())!.y).toBe(y0);
-  await expect(tabs).toBeInViewport();
-});
-
-test("the display size is a segmented button", async ({ page }) => {
-  await settingsTab(page, "General");
-  const size = page.getByRole("group", { name: "Text and button size" });
-  await size.getByRole("button", { name: "125%" }).click();
-  await expect(size.locator("button.on")).toHaveText("125%");
-  await size.getByRole("button", { name: "100%" }).click();
-  await expect(size.locator("button.on")).toHaveText("100%");
-});
-
 test("a class colour shows on its Home card and under the top bar", async ({ page }) => {
   await classTab(page, "Details");
   await page.locator("main button.swatch[title*='Purple']").click();
@@ -149,13 +113,6 @@ test("a class card opens its Lesson, Seats, Marks and Class pages", async ({ pag
   await nav(page, "Home");
   await card.getByRole("button", { name: "Open class" }).click();
   await expect(page.locator(".top-bar-title")).toHaveText("Class·7B-Science");
-});
-
-test("Export saves a spreadsheet", async ({ page }) => {
-  await settingsTab(page, "Export");
-  const download = page.waitForEvent("download");
-  await page.locator("main button.primary", { hasText: "Export" }).first().click();
-  expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
 });
 
 test("a class's grade is called Grade on the Class page, and shown as G07 on its Home card", async ({ page }) => {

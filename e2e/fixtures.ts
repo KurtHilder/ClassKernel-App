@@ -40,10 +40,20 @@ export async function reveal(page: Page) {
   await expect(show).toHaveCount(0);
 }
 
-/** Open a Settings tab by its label. */
-export async function settingsTab(page: Page, label: string) {
+/** Open a section of Settings. */
+export async function settings(page: Page, section: "Screen" | "Lesson" | "Marks" | "Notes" | "Data" | "Timetable") {
   await nav(page, "Settings");
-  await page.locator(".md-tabs .md-tab", { hasText: label }).click();
+  await page.getByRole("navigation", { name: "Settings" }).getByRole("button", { name: section }).click();
+}
+
+/** A setting's row, by its name. */
+export const setting = (page: Page, name: string) => page.locator(".set-row").filter({ has: page.getByRole("heading", { name, exact: true }) });
+
+/** Open the page that a setting has of its own, such as Marks › Topics. */
+export async function settingPage(page: Page, section: Parameters<typeof settings>[1], name: string) {
+  await settings(page, section);
+  await setting(page, name).getByRole("button", { name: /^(Edit|Open)/ }).click();
+  await expect(page.locator(".top-bar-title")).toHaveText(`Settings›${name}`);
 }
 
 /** Open a tab of the Class page. */

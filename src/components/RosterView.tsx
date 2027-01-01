@@ -7,7 +7,7 @@ import { ClassGate } from "./PrivacyGate";
 import Icon from "./Icon";
 import TemplateButton from "./import/TemplateButton";
 import { openImportPage } from "./import/state";
-import { openSettingsTab } from "./settings/SettingsView";
+import { openSetting } from "./settings/state";
 import { fmtSigned } from "../lib/format";
 import { putBack, putBackSeats } from "../lib/undo";
 
@@ -96,7 +96,7 @@ export default function RosterView() {
       {flagsHelp && (
         <p className="muted field-hint" id="flags-help">
           Flags are short tags with a semicolon between them, such as SEN;Medical. The class doesn't see them unless you say so in{" "}
-          <button className="link-btn" onClick={() => openSettingsTab("general")}>
+          <button className="link-btn" onClick={() => openSetting("popFlags")}>
             Settings › Screen
           </button>
           .

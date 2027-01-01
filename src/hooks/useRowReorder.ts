@@ -1,8 +1,9 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 /**
- * Drag a table row by its handle to move it up or down the list (the behaviour
- * buttons in Settings). `onMove(from, to)` runs once, when the row is dropped.
+ * Move a row up or down its list: drag it by its handle, or press the up and
+ * down arrow keys on the handle (the behaviour buttons and the note sections,
+ * in Settings). `onMove(from, to)` runs once a row has somewhere else to be.
  *
  * Reordering uses pointer events rather than native HTML5 drag-and-drop: the
  * latter never fires reliably inside the Tauri WebView (the handle looks
@@ -14,6 +15,12 @@ export function useRowReorder<T extends HTMLElement>(onMove: (from: number, to: 
   const [overIndex, setOverIndex] = useState<number | null>(null);
   // Row elements, kept so a pointer drag can hit-test which row it is over.
   const rowRefs = useRef<Array<T | null>>([]);
+
+  // Where the arrow keys have just put a row. Its handle keeps the focus, for the next press.
+  const [pushed, setPushed] = useState<{ to: number } | null>(null);
+  useLayoutEffect(() => {
+    if (pushed) rowRefs.current[pushed.to]?.querySelector<HTMLElement>(".drag-handle")?.focus();
+  }, [pushed]);
 
   const rowIndexAt = (clientY: number): number => {
     const rows = rowRefs.current;
@@ -37,8 +44,19 @@ export function useRowReorder<T extends HTMLElement>(onMove: (from: number, to: 
     },
     /** The row being dragged, and the row it would land on. */
     rowClass: (i: number) => `${dragIndex === i ? "dragging" : ""} ${overIndex === i && dragIndex !== i ? "drag-over" : ""}`,
-    /** Spread onto the drag handle. */
-    handle: (i: number) => ({
+    /** Spread onto the handle, a button in the row. */
+    handle: (i: number, name: string) => ({
+      className: "drag-handle",
+      title: "Drag to reorder",
+      "aria-label": `Move ${name}: drag, or use the up and down arrow keys`,
+      onKeyDown: (e: React.KeyboardEvent) => {
+        const to = i + (e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0);
+        if (to === i) return;
+        e.preventDefault();
+        if (!rowRefs.current[to]) return;
+        onMove(i, to);
+        setPushed({ to });
+      },
       onPointerDown: (e: React.PointerEvent) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);

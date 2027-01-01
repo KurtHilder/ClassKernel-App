@@ -27,6 +27,7 @@ import { useAppShortcuts } from "./hooks/useAppShortcuts";
 import { leaveField } from "./lib/shortcuts";
 import { useExplanations } from "./plugins/shared/explanations";
 import SettingsView from "./components/settings/SettingsView";
+import { openSetting } from "./components/settings/state";
 import StudentNotesView from "./components/notes/StudentNotesView";
 import WaitingForFolder from "./components/WaitingForFolder";
 import EmptyState from "./components/EmptyState";
@@ -138,7 +139,7 @@ export default function App() {
         if (!live) return;
         useApp.getState().showToast(`ClassKernel ${update.version} is available`, {
           label: "Update",
-          run: () => useApp.getState().setView("settings"),
+          run: () => openSetting("updates"),
         });
       })
       .catch((e) => console.warn("Update check failed", e));

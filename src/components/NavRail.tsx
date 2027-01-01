@@ -1,7 +1,8 @@
-import { CLASS_VIEWS, View, useAppPick } from "../store/appStore";
+import { CLASS_VIEWS, View, useApp, useAppPick } from "../store/appStore";
 import { pinnedTools } from "../plugins/registry";
 import { pageKey, withKey } from "../lib/shortcuts";
 import Icon, { IconName } from "./Icon";
+import { openSettings } from "./settings/state";
 import { openToolLauncher } from "./ToolLauncher";
 
 // The app's main navigation: a Material navigation rail that expands into a
@@ -32,6 +33,9 @@ export const DESTINATIONS: Destination[] = [
 ];
 
 export const SETTINGS_DESTINATION: Destination = { views: ["settings"], icon: "settings", label: "Settings", name: "Settings" };
+
+/** Go to a page from the rail, or with its key. Settings opens on its rows, also from a page that one of them opened. */
+export const goToPage = (view: View) => (view === "settings" ? openSettings() : useApp.getState().setView(view));
 
 /** A classroom page's name, as the top bar and the switcher give it. */
 export function classroomPageTitle(view: string): string {
@@ -81,9 +85,8 @@ function NavItem({
 }
 
 export default function NavRail({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
-  const { view, setView, activePlugin, openPlugin, openTools, userPrefs } = useAppPick(
+  const { view, activePlugin, openPlugin, openTools, userPrefs } = useAppPick(
     "view",
-    "setView",
     "activePlugin",
     "openPlugin",
     "openTools",
@@ -97,7 +100,7 @@ export default function NavRail({ expanded, onToggle }: { expanded: boolean; onT
       label={expanded ? d.name : d.label}
       active={d.views.includes(view)}
       expanded={expanded}
-      onClick={() => setView(d.views[0])}
+      onClick={() => goToPage(d.views[0])}
       shortcut={pageKey(d.views[0])}
     />
   );

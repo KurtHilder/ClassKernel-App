@@ -1,5 +1,5 @@
 import { Locator, Page } from "@playwright/test";
-import { addClass, classTab, expect, nav, openClass, settingsTab, test } from "./fixtures";
+import { addClass, classTab, expect, nav, openClass, settingPage, test } from "./fixtures";
 
 // The page where the room is arranged. The toolbar and the column beside the
 // room hold still while the room zooms and scrolls in its own view (the Adobe
@@ -48,7 +48,7 @@ const overlapping = (page: Page) =>
 
 test("a + Grade dialog closes on Enter and stays closed", async ({ page }) => {
   // A dialog opened straight from a page button, whose Enter could press the button again.
-  await settingsTab(page, "Assessments");
+  await settingPage(page, "Marks", "Topics");
   await page.getByRole("button", { name: "Grade", exact: true }).click();
   await page.locator(".modal input").fill("9");
   await page.keyboard.press("Enter");

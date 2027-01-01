@@ -5,6 +5,7 @@ import { isUndo } from "../lib/undo";
 import { openToolLauncher } from "../components/ToolLauncher";
 import { closeShortcuts, openShortcuts, useShortcutsList } from "../components/ShortcutsDialog";
 import { toggleClassMenu } from "../components/ClassPicker";
+import { goToPage } from "../components/NavRail";
 
 /**
  * The keys that work on every screen of the app (the shortcuts list has them
@@ -62,7 +63,7 @@ export function useAppShortcuts(): void {
       if (page) {
         e.preventDefault();
         leaveField();
-        app.setView(page.view);
+        goToPage(page.view);
         return;
       }
       if (!e.ctrlKey || e.altKey) return;
