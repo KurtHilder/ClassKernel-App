@@ -363,7 +363,7 @@ export interface AppState {
   /** Switch this computer's copy on or off (Settings › Data); off also removes it, once its changes are in the data folder. */
   setKeepLocalCopy(on: boolean): Promise<void>;
   setView(view: View): void;
-  /** Open one of the enabled plugins full-pane (or bring it back to the front, as it was left). */
+  /** Open one of the tools full-pane (or bring it back to the front, as it was left). */
   openPlugin(id: string): void;
   /** Close an open tool; if it was in front, go back to what was used before it. */
   closeTool(id: string): void;
