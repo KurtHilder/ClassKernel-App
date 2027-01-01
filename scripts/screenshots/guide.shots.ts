@@ -4,8 +4,9 @@ import { ALL_TOOLS, addClass, enableTools, expect, nav, openClass, reveal, setti
 import { fakeTone, feel, headTo, swingTone, tiltTo } from "../../e2e/sensorFeeds";
 import { ReadSheet, readXlsx } from "../../src/lib/xlsxRead";
 import { buildXlsx } from "../../src/lib/xlsx";
-import { VIEW, modal, openTool, panel, prep, seats, shot, shotFrom, shotOf, toTop, toasts } from "./camera";
+import { VIEW, modal, openTool, panel, prep, seats, settle, shot, shotFrom, shotOf, toTop, toasts } from "./camera";
 import { firstLists, newerLists, pressImport, readFile } from "./classLists";
+import { MONDAY, addClasses, at, readCalendars } from "./timetable";
 
 // Every picture in the user guide. Each test opens a fresh demo class (as the
 // browser tests do), walks one chapter of the guide and saves full-screen
@@ -113,6 +114,37 @@ test("importing class lists", async ({ page }) => {
   await page.locator("main").getByRole("button", { name: "Import class lists" }).click();
   await readFile(page, "Class lists April.xlsx", newerLists());
   await shot(page, "import-changes");
+});
+
+test("the timetable", async ({ page }) => {
+  await prep(page);
+  await at(page, MONDAY);
+  await addClasses(page);
+  await nav(page, "Timetable");
+  await page.getByRole("button", { name: "Read it from a calendar" }).click();
+  await shot(page, "timetable-read");
+  await readCalendars(page);
+  await shot(page, "timetable-review");
+  await page.getByRole("button", { name: "Use this timetable" }).click();
+
+  await shot(page, "timetable");
+  await page.getByRole("button", { name: "Change 10A-Science at 10:25" }).click();
+  await shotOf(page, modal(page), "timetable-lesson", 2);
+  await modal(page).getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Whole cycle" }).click();
+  await shot(page, "timetable-cycle");
+
+  await nav(page, "Home");
+  await shotOf(page, page.locator(".tt-strip"), "timetable-home", 8);
+  await settingsTab(page, "Timetable");
+  await shot(page, "settings-timetable");
+  await shotFrom(page, page.locator("main .panel", { hasText: "Other days off" }).last().locator("h3").first(), "settings-days-off");
+
+  // Freedom Day.
+  await at(page, "2027-04-27T08:10");
+  await nav(page, "Timetable");
+  await page.waitForTimeout(1200); // (The page looks at the clock every second.)
+  await shotOf(page, page.locator(".tt-day"), "timetable-day-off", 8);
 });
 
 test("the room, and the classes that share it", async ({ page }) => {
@@ -504,7 +536,10 @@ test("teaching tools", async ({ page }) => {
   await page.locator(".clock-toolbar button", { hasText: "Analog" }).click();
   await shot(page, "clock-analog");
   await page.locator(".clock-toolbar button", { hasText: "Digital" }).click();
-  await shot(page, "clock-digital", 800);
+  await settle(page, 800);
+  // (Just before a new second: the digits flip at its start.)
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 1000 + 750 - (Date.now() % 1000))));
+  await shot(page, "clock-digital", 0);
 
   await openTool(page, "Stopwatch");
   await page.locator("main .sw-main").click();

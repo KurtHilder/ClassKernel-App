@@ -1,7 +1,7 @@
 # ClassKernel
 
-ClassKernel is a Windows app for running your classes: the register, seating plans, behaviour, notes, marks and parent
-reports, with 36 teaching tools and simulations for Physical Sciences built in.
+ClassKernel is a Windows app for running your classes: your timetable, the register, seating plans, behaviour, notes, marks
+and parent reports, with 36 teaching tools and simulations for Physical Sciences built in.
 
 There are **no accounts, no server and no internet needed**. Everything is saved as plain `.csv` and `.md` files in a
 folder you choose, which open in Excel or Notepad.
@@ -18,9 +18,9 @@ folder you choose, which open in Excel or Notepad.
 - [Install](#install)
 - [Your first lesson](#your-first-lesson)
 - [Find your way around](#find-your-way-around)
-- **The pages:** [Attendance](#attendance) · [Seats](#seats) · [Lesson](#lesson) · [Behaviour](#behaviour) ·
-  [Notes](#notes) · [Marks](#marks) · [Dashboards and parent reports](#dashboards-and-parent-reports) ·
-  [Settings](#settings)
+- **The pages:** [Timetable](#timetable) · [Attendance](#attendance) · [Seats](#seats) · [Lesson](#lesson) ·
+  [Behaviour](#behaviour) · [Notes](#notes) · [Marks](#marks) ·
+  [Dashboards and parent reports](#dashboards-and-parent-reports) · [Settings](#settings)
 - [Teaching tools](#teaching-tools) · [Show a tool to the class](#show-a-tool-to-the-class) ·
   [Phone sensors](#phone-sensors) · [In a browser](#in-a-browser)
 - [Your data](#your-data) · [Privacy](#privacy)
@@ -62,7 +62,8 @@ Windows may show a blue **Windows protected your PC** box, because the installer
 | **7** | Teach. Tap a seat to record behaviour. | **Lesson** |
 | **8** | Press **End lesson**. | **Lesson** |
 
-Steps 1 to 4 are only needed once.
+Steps 1 to 4 are only needed once. Is your timetable in Adam, Outlook or Google Calendar? [Read it in](#timetable) too, and
+your next lesson is always one click away.
 
 ### Import your class lists
 
@@ -132,6 +133,26 @@ More: [Setting up a class](docs/user-guide/02-setting-up-a-class.md#room-layout)
 More: [Getting started](docs/user-guide/01-getting-started.md).
 
 ## The pages
+
+### Timetable
+
+![The Timetable page with its parts numbered 1 to 7](docs/images/readme-timetable.png)
+
+1. **Now** is the lesson that's on. **Open the lesson** takes you to its Lesson page.
+2. **Next** is the lesson after it, today or on the next school day.
+3. The **day of your school's cycle**. If the school has another number for it, press it and choose the right one.
+4. The **day's lessons**. Press one to open its Lesson page, or its pencil to change it.
+5. **Whole cycle** shows every day, and is where you type lessons yourself.
+6. **Read a calendar** takes your lessons from an .ics file, from Adam, Outlook or Google Calendar. You see what was found
+   before anything is saved, and your other appointments are left out.
+7. **Cycle and term dates** opens the settings: the days in the cycle, which day each term starts on, the school holidays and
+   South Africa's public holidays.
+
+Home starts with the same in one line:
+
+![The strip at the top of Home, with the day of the cycle, the lesson that's on and the next one](docs/images/timetable-home.png)
+
+More: [Timetable](docs/user-guide/13-timetable.md).
 
 ### Attendance
 
@@ -251,6 +272,7 @@ More: [Dashboards and parent reports](docs/user-guide/08-dashboards-and-reports.
 | Tab | What you set there |
 | --- | --- |
 | **General** | Privacy, display size, light or dark, colours, time zone, the parent-report heading, your data folder and backups |
+| **Timetable** | How your school's cycle works, the terms, the school holidays and the public holidays |
 | **Behaviour** | Your behaviour buttons, with their points, colours and icons |
 | **Teaching mode** | How the lesson pop-up and teaching mode look, and the reseat PIN |
 | **Assessments** | Topics for each grade, cognitive levels, levels or symbols, and the informal / examination split |
@@ -438,7 +460,7 @@ Press **F1** on any screen for the full list.
 
 | Keys | What they do |
 | --- | --- |
-| **Alt+1** to **Alt+9** | Go to a page, counting down the rail from Home (**Alt+9** is Settings) |
+| **Alt+1** to **Alt+9** | Go to a page, counting down the rail from Home (**Alt+9** is Settings). **Alt+0** is Timetable. |
 | **Ctrl+O** | Choose a class |
 | **Ctrl+K** | Find and open a tool |
 | **Ctrl+Tab** | Back to the screen before, and again to return |
@@ -458,6 +480,7 @@ More: [Keyboard shortcuts](docs/user-guide/12-keyboard-shortcuts.md).
 | A red *"Couldn't save…"* banner | Close the file if it is open in Excel, then press **Try again** before you close the app. |
 | A page with only **Show student details** on it | That is the privacy cover. Press the button. |
 | **Reseat…** instead of **Randomise** | Seats were already assigned this lesson. Press **End lesson**, or **Reseat…** and enter your PIN. |
+| The Timetable page has another day than your school | Press the day, such as **Day 6**, and choose the right one. |
 | Lesson asks for a room layout or seating plan | Draw the room in **Settings → Room layout**, then seat the class on **Seats**. |
 | You can't find a tool | Press **Ctrl+K** and type its name or topic. |
 

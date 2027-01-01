@@ -67,6 +67,7 @@ test("a calendar's lessons make the timetable, and go to the Lesson page of thei
   await expect(toast(page)).toContainText("Your timetable is in: 39 lessons in a cycle of 10 days");
   await expect(now(page)).toContainText("10F-Science");
   await expect(now(page)).toContainText("23 min left");
+  await expect(now(page)).toContainText("08:30–09:15 · Period 2 · Lab 4");
   await expect(next(page)).toContainText("10A-Science");
   await expect(next(page)).toContainText("in 1 h 33 min");
   await expect(day(page)).toContainText("Monday 18 Jan");
@@ -321,7 +322,7 @@ test("a file that isn't a calendar is refused, and says why; one without details
   await choose(page, { name: "class list.csv", text: "Surname,Name\nAdams,Ben" });
   await expect(page.getByRole("alert")).toContainText("class list.csv");
   // With a good one, the other is still mentioned.
-  const busy = MINE.text.replace(/SUMMARY:.*/g, "SUMMARY:Busy").replace(/LOCATION:.*\r\n/g, "");
+  const busy = MINE.text.replace(/SUMMARY:.*/g, "SUMMARY:Busy").replace(/(LOCATION|DESCRIPTION):.*\r\n/g, "");
   await choose(page, { name: "busy.ics", text: busy }, { name: "notes.txt", text: "Hello" });
   await expect(page.getByRole("alert")).toContainText("notes.txt");
   await expect(page.locator(".tt-review")).toContainText("This calendar was saved without its details");

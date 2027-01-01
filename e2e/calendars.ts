@@ -36,13 +36,14 @@ const ROOMS: Record<string, string> = { "12C PHSC": "Lab 2", "8D NS": "Lab 5" };
 
 const compact = (date: string) => date.replace(/-/g, "");
 const event = (lines: string[]) => ["BEGIN:VEVENT", "DTSTAMP:20270104T060000Z", ...lines, "END:VEVENT"];
-const timed = (date: string, [start, end]: string[], title: string, place = "") =>
+const timed = (date: string, [start, end]: string[], title: string, place = "", notes = "") =>
   event([
     `UID:${date}-${start}@made-up`,
     `DTSTART;TZID=Africa/Johannesburg:${compact(date)}T${start.replace(":", "")}00`,
     `DTEND;TZID=Africa/Johannesburg:${compact(date)}T${end.replace(":", "")}00`,
     `SUMMARY:${title}`,
     ...(place ? [`LOCATION:${place}`] : []),
+    ...(notes ? [`DESCRIPTION:${notes}`] : []),
   ]);
 const allDay = (from: string, to: string, title: string) =>
   event([`UID:${from}-${title.replace(/\W/g, "")}@made-up`, `DTSTART;VALUE=DATE:${compact(from)}`, `DTEND;VALUE=DATE:${compact(addDays(to, 1))}`, `SUMMARY:${title}`]);
@@ -54,7 +55,7 @@ export function teacherCalendar(): string {
   for (let date = SCHOOL.terms[0].from; date <= SCHOOL.terms[1].to; date = addDays(date, 1)) {
     const { day } = schoolDay(date, SCHOOL);
     if (day === null) continue;
-    for (const [period, title] of Object.entries(LESSONS[day])) events.push(timed(date, PERIODS[Number(period) - 1], title, ROOMS[title] ?? "Lab 4"));
+    for (const [period, title] of Object.entries(LESSONS[day])) events.push(timed(date, PERIODS[Number(period) - 1], title, ROOMS[title] ?? "Lab 4", `Period ${period}`));
     if (weekdayOf(date) === 2) events.push(timed(date, ["14:15", "15:15"], "Department meeting", "Staff room"));
     if (day === 4) events.push(timed(date, ["10:00", "10:25"], "Break duty", "Quad"));
   }

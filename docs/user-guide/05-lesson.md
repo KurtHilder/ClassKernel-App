@@ -2,8 +2,9 @@
 
 [← Seats](04-seats.md) · [Contents](../README.md) · Next: [Behaviour log and notes →](06-behaviour-log.md)
 
-Open **Lesson** in the navigation rail (or **Lesson** on a class's Home card). In a live lesson **the seating plan is
-the interface**: tap a student's seat to record behaviour or attendance for them.
+Open **Lesson** in the navigation rail, or **Lesson** on a class's Home card. With your
+[timetable](13-timetable.md) in, **Open the lesson** goes straight to the class that you have now. In a live lesson **the
+seating plan is the interface**: tap a student's seat to record behaviour or attendance for them.
 
 ![The Lesson page](../images/lesson.png)
 
