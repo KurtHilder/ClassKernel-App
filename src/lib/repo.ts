@@ -64,6 +64,7 @@ import {
   RoomConfig,
   SchoolCalendar,
   SeatAssignment,
+  SEAT_NAME_STYLES,
   SEAT_POPUP_STYLES,
   SeatNameStyle,
   SeatPopupStyle,
@@ -1169,8 +1170,6 @@ export async function restoreBackup(dataDir: string, from: BackupRef, safetyDir:
 // ---------- app-wide user preferences (settings.csv: key,value) ----------
 
 const SETTINGS_COLS = ["key", "value"];
-
-const SEAT_NAME_STYLES: SeatNameStyle[] = ["full", "firstInitial", "first"];
 
 export async function loadUserPrefs(dataDir: string): Promise<UserPrefs> {
   const rows = await loadCsvFile(p(dataDir, "settings.csv"));

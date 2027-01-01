@@ -42,6 +42,7 @@ import {
 import { PIN_HINT, hashPin, isValidPin, pinMatches } from "../lib/pin";
 import { classNameTaken } from "../lib/classNames";
 import { enterDock, enterFullscreen, restoreWindow } from "../lib/teachingWindow";
+import { readScreenPrefs, saveScreenPrefs, screenOf, whatChanged } from "../lib/screenPrefs";
 import { setTimeZone } from "../lib/time";
 import { applyRenames, describeRenames, shortenCodes } from "../lib/behaviourCodes";
 import { DEFAULT_NOTE_SECTIONS, Note, NoteKind, renameSectionInNotes } from "../lib/notes";
@@ -657,7 +658,8 @@ export const useApp = create<AppState>((set, get) => {
   sharedRooms: [],
   topics: [],
   cognitiveLevels: [],
-  userPrefs: DEFAULT_USER_PREFS,
+  // (This computer's text size already counts on the first screen, before the data folder is open.)
+  userPrefs: { ...DEFAULT_USER_PREFS, ...readScreenPrefs() },
   timerPresets: [],
   timetable: [],
   schoolCalendar: DEFAULT_SCHOOL_CALENDAR,
@@ -805,7 +807,7 @@ export const useApp = create<AppState>((set, get) => {
     takeInUntil = inCopy && kind === "data" ? Date.now() + folderTiming.takeInMs : 0;
     if (inCopy) await takeInFirst(paths, path, null, takeInUntil);
     else await filesInBackups(paths, path).then((files) => folderFinds().expect(files), (e) => console.warn("Couldn't look in the backups", e));
-    const { userPrefs, ...lists } = await loadAppWide(path);
+    const { userPrefs, ...lists } = await loadAppWide(path, create);
     setTimeZone(userPrefs.timeZone);
     const previous = get().currentClass;
     set({ dataDir: path, userPrefs, ...lists, currentClass: null, ...closeSwitchedOff(get(), userPrefs) });
@@ -1483,11 +1485,13 @@ export const useApp = create<AppState>((set, get) => {
   },
 
   async setUserPrefs(userPrefs) {
-    const { dataDir } = get();
+    const { dataDir, userPrefs: before } = get();
+    const changed = whatChanged(before, userPrefs);
     // Before the state update, so every view re-renders in the new zone.
     setTimeZone(userPrefs.timeZone);
     set({ userPrefs, ...closeSwitchedOff(get(), userPrefs) });
-    if (dataDir) await guarded("settings", () => repo.saveUserPrefs(dataDir, userPrefs));
+    if (changed.screen) saveScreenPrefs(userPrefs);
+    if (changed.others && dataDir) await guarded("settings", () => repo.saveUserPrefs(dataDir, { ...userPrefs, ...screenInFolder }));
   },
 
   async setTimetable(timetable) {
@@ -2149,15 +2153,34 @@ export function sendWhileHidden(): void {
   if (batchedStatus() && unsent) void send(false);
 }
 
-/** Everything the app holds for the whole data folder (not one class). */
-async function loadAppWide(path: string) {
+/** The screen's settings in the data folder (settings.csv), for a computer with an older version: see screenPrefs.ts. They're saved there as they are. */
+let screenInFolder = screenOf(DEFAULT_USER_PREFS);
+
+/**
+ * The data folder's settings, with the ones that this computer keeps for its own screen over them. If it keeps none yet,
+ * it was in use before they were its own: then it takes the folder's, once. With a folder that was only just chosen
+ * (`isChosen`) it's a new computer, which starts covered and at 100 %, whatever another one left in the folder.
+ */
+async function loadPrefs(path: string, isChosen: boolean): Promise<UserPrefs> {
+  const prefs = await repo.loadUserPrefs(path);
+  screenInFolder = screenOf(prefs);
+  let own = readScreenPrefs();
+  if (!own && (isChosen || (await getFS().exists(`${path}/settings.csv`)))) {
+    own = screenOf(isChosen ? DEFAULT_USER_PREFS : prefs);
+    saveScreenPrefs(own);
+  }
+  return { ...prefs, ...own };
+}
+
+/** Everything the app holds for the whole data folder (not one class). `isChosen`: see loadPrefs. */
+async function loadAppWide(path: string, isChosen = false) {
   const [classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, noteSections, timetable, schoolCalendar] = await Promise.all([
     repo.listClasses(path),
     repo.loadBehaviourCodes(path),
     repo.listSharedRooms(path),
     repo.loadTopics(path),
     repo.loadCognitiveLevels(path),
-    repo.loadUserPrefs(path),
+    loadPrefs(path, isChosen),
     repo.loadTimerPresets(path),
     repo.loadNoteSections(path),
     repo.loadTimetable(path),

@@ -304,6 +304,7 @@ export interface TimerPreset {
 
 /** How student names are shown on seat tiles on class-facing screens. */
 export type SeatNameStyle = "full" | "firstInitial" | "first";
+export const SEAT_NAME_STYLES: SeatNameStyle[] = ["full", "firstInitial", "first"];
 
 /** Which edge of the teaching-mode screen the lesson buttons sit on. */
 export type LessonBarSide = "top" | "right" | "bottom" | "left";
