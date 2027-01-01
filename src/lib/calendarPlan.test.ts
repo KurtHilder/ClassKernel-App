@@ -34,18 +34,20 @@ const inShort = (entries: TimetableEntry[]) => entries.map((e) => `${e.day} ${e.
 const TIMETABLE = ["1 07:45 10A", "1 08:30 11B", "2 10:00 12C", "3 11:00 10A", "5 07:45 11B", "6 07:45 12C", "8 12:00 10A", "10 08:30 11B"];
 
 describe("a calendar with lessons, and no term dates yet", () => {
-  it("asks which day of the cycle a Monday is", () => {
+  it("asks which day of the cycle the first one is, and takes the first Monday for Day 1 until then", () => {
     const p = plan(lessonsOf(SCHOOL));
     // (The lessons start on Wednesday the 13th.)
-    expect(p.ask).toEqual({ date: "2027-01-11", day: 1 });
-    expect(p.calendar.terms).toEqual([{ name: "", from: "2027-01-11", to: "", day: 1 }]);
+    expect(p.ask).toEqual({ date: "2027-01-13", day: 3 });
+    expect(p.calendar.terms).toEqual([{ name: "", from: "2027-01-13", to: "", day: 3 }]);
+    // In the middle of the term, it's today.
+    expect(plan(lessonsOf(SCHOOL), {}, {}, "2027-02-01").ask).toEqual({ date: "2027-02-01", day: 6 });
     expect(inShort(p.timetable)).toEqual(TIMETABLE);
     expect(p).toMatchObject({ lessons: 8, terms: [], daysOff: [], lastLesson: "" });
   });
 
   it("has the same lessons on the same dates, whatever the teacher calls that day", () => {
-    const p = plan(lessonsOf(SCHOOL, "2027-01-13", "2027-03-19"), {}, { days: { "2027-01-11": 6 } });
-    expect(p.ask?.day).toBe(6);
+    const p = plan(lessonsOf(SCHOOL, "2027-01-13", "2027-03-19"), {}, { days: { "2027-01-13": 8 } });
+    expect(p.ask?.day).toBe(8);
     expect(inShort(p.timetable)[0]).toBe("1 07:45 12C");
     const on = (date: string) => inShort(p.timetable.filter((e) => e.day === schoolDay(date, p.calendar).day)).map((l) => l.replace(/^\d+ /, ""));
     for (const date of ["2027-01-13", "2027-01-18", "2027-01-25", "2027-03-19"]) expect(on(date)).toEqual((WEEKS[schoolDay(date, SCHOOL).day!] ?? []).map((l) => l.split(" ").reverse().join(" ")));
@@ -53,7 +55,7 @@ describe("a calendar with lessons, and no term dates yet", () => {
 
   it("knows it by itself if the calendar says", () => {
     const marked = lessonsOf(SCHOOL).map((e) => ({ ...e, notes: `Day ${schoolDay(e.date, SCHOOL).day}` }));
-    expect(plan(marked).ask).toMatchObject({ date: "2027-01-11", day: 1 });
+    expect(plan(marked).ask).toMatchObject({ date: "2027-01-13", day: 3 });
     const six: SchoolCalendar = { ...SCHOOL, cycleDays: 6, cycleKind: "on", terms: [{ ...TERM_1, day: 1 }] };
     const p = plan(lessonsOf(six).map((e) => ({ ...e, title: `${e.title} Day ${schoolDay(e.date, six).day}` })), { calendar: { ...DEFAULT_SCHOOL_CALENDAR, cycleKind: "on" } });
     expect(p.calendar.cycleDays).toBe(6);
@@ -67,17 +69,30 @@ describe("a calendar with lessons and the terms", () => {
     expect(p.ask).toBeNull();
     expect(p.calendar.terms).toEqual([TERM_1, TERM_2]);
     expect(p.calendar.daysOff).toEqual([{ name: "Half-term", from: "2027-02-19", to: "2027-02-22" }]);
-    expect(p.terms).toEqual([{ term: TERM_1, isFound: true, says: null }, { term: TERM_2, isFound: true, says: null }]);
+    // Only the lessons of the second term can say what day it starts on: that follows from the first one's.
+    expect(p.terms).toEqual([{ term: TERM_1, isFound: true, says: null, isGuess: true }, { term: TERM_2, isFound: true, says: null, isGuess: false }]);
     expect(inShort(p.timetable)).toEqual(TIMETABLE);
   });
 
   it("turns all of it when the teacher gives the first term another day", () => {
     const p = plan([...lessonsOf(SCHOOL), ...DATES], {}, { days: { "2027-01-13": 8 } });
     expect(p.calendar.terms.map((t) => t.day)).toEqual([8, 2]);
+    expect(p.terms.map((t) => t.isGuess)).toEqual([false, false]);
     expect(inShort(p.timetable)[0]).toBe("1 07:45 12C");
     // Another day for the second one only: the lessons say that isn't right.
     const q = plan([...lessonsOf(SCHOOL), ...DATES], {}, { days: { "2027-04-06": 2 } });
     expect(q.terms.map((t) => [t.term.day, t.says])).toEqual([[3, null], [2, 7]]);
+  });
+
+  it("has no use for the terms of last year, unless the lessons are as old", () => {
+    const last = [event("2026-10-06", "Term 4 begins"), event("2026-10-19", "Mid-term break"), event("2026-12-04", "Term 4 ends")];
+    expect(plan([...lessonsOf(SCHOOL), ...DATES, ...last]).calendar).toEqual(plan([...lessonsOf(SCHOOL), ...DATES]).calendar);
+    const old: SchoolCalendar = { ...DEFAULT_SCHOOL_CALENDAR, terms: [{ name: "Term 4", from: "2026-10-06", to: "2026-12-04", day: 2 }] };
+    const p = plan([...lessonsOf(old, "2026-10-06", "2026-12-04"), ...DATES, ...last]);
+    expect(p.lastLesson).toBe("2026-12-04");
+    expect(p.calendar.terms.map((t) => t.name)).toEqual(["Term 4", "Term 1", "Term 2"]);
+    expect(p.lessons).toBe(8);
+    expect(plan(last).terms.map((t) => t.term.name)).toEqual(["Term 4"]);
   });
 
   it("uses them as the teacher puts them right, or not at all", () => {
@@ -86,7 +101,7 @@ describe("a calendar with lessons and the terms", () => {
     expect(p.calendar.terms).toEqual([TERM_1, { ...TERM_2, from: "2027-04-07", day: 1 }]);
     expect(p.terms[1].says).toBe(8);
     expect(p.calendar.daysOff).toEqual([]);
-    expect(plan([...lessonsOf(SCHOOL), ...DATES], {}, { isWithoutDates: true })).toMatchObject({ daysOff: [], terms: [], ask: { date: "2027-01-11" } });
+    expect(plan([...lessonsOf(SCHOOL), ...DATES], {}, { isWithoutDates: true })).toMatchObject({ daysOff: [], terms: [], ask: { date: "2027-01-13" } });
   });
 });
 
@@ -97,7 +112,7 @@ describe("a calendar read when there's something already", () => {
   it("goes by the terms in the settings, and says where the lessons disagree", () => {
     const p = plan(lessonsOf(SCHOOL), { calendar: { ...SCHOOL, terms: [TERM_1, { ...TERM_2, day: 2 }] } });
     expect(p.ask).toBeNull();
-    expect(p.terms).toEqual([{ term: TERM_1, isFound: false, says: null }, { term: { ...TERM_2, day: 2 }, isFound: false, says: 7 }]);
+    expect(p.terms).toEqual([{ term: TERM_1, isFound: false, says: null, isGuess: false }, { term: { ...TERM_2, day: 2 }, isFound: false, says: 7, isGuess: false }]);
     expect(inShort(p.timetable)).toEqual(TIMETABLE);
   });
 

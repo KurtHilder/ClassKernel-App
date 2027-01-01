@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, dateOf, dayNumber, isDate, minutesOf, timeOf, weekdayOf } from "./dates";
 import { easter, publicHolidayOn, publicHolidays } from "./publicHolidays";
-import { datesProblem, mondaysOf, nextSchoolDay, schoolDay, termOn, usualFirstDay, weekdayOfDay, withDayOn } from "./schoolDays";
+import { datesProblem, firstMonday, lastDayOf, mondaysInWords, mondaysOf, nextSchoolDay, schoolDay, stepDay, termOn, usualFirstDay, weekdayOfDay, withDates, withDayOn, withTerm } from "./schoolDays";
 import { DEFAULT_SCHOOL_CALENDAR, SchoolCalendar, Term } from "./types";
 
 const TERM_1: Term = { name: "Term 1", from: "2027-01-13", to: "2027-03-19", day: 3 };
@@ -99,6 +99,26 @@ describe("the days of a cycle that keeps to the week", () => {
   });
 });
 
+describe("the Mondays of a term", () => {
+  it("have the first one's number, on a public holiday too", () => {
+    expect(firstMonday(TERM_1, cal())).toEqual({ date: "2027-01-18", day: 6 });
+    expect(firstMonday(TERM_2, cal())).toEqual({ date: "2027-04-12", day: 1 });
+    expect(firstMonday({ name: "", from: "2027-03-22", to: "", day: 1 }, cal())).toEqual({ date: "2027-03-22", day: 1 });
+    expect(firstMonday(TERM_1, cal({ cycleKind: "on" }))).toBeNull();
+    expect(firstMonday(TERM_1, cal({ cycleDays: 6 }))).toBeNull();
+  });
+
+  it("say when it's Day 1, from a date on", () => {
+    expect(mondaysInWords(TERM_1, "2027-01-13", cal())).toBe("Monday 25 Jan is Day 1, and every second Monday after it");
+    expect(mondaysInWords(TERM_1, "2027-02-01", cal())).toBe("Monday 8 Feb is Day 1, and every second Monday after it");
+    expect(mondaysInWords(TERM_2, "2027-04-06", cal())).toBe("Monday 12 Apr is Day 1, and every second Monday after it");
+    expect(mondaysInWords({ ...TERM_1, day: 13 }, "2027-01-13", cal({ cycleDays: 15 }))).toBe("Monday 18 Jan is Day 1, and every third Monday after it");
+    expect(mondaysInWords(TERM_1, "2027-01-13", cal({ cycleDays: 5 }))).toBe("every Monday is Day 1");
+    expect(mondaysInWords({ ...TERM_1, day: 1 }, "2027-01-13", cal())).toBe("Mondays are Day 4 and Day 9");
+    expect(mondaysInWords(TERM_1, "2027-01-13", cal({ cycleDays: 6 }))).toBe("");
+  });
+});
+
 describe("the days of a cycle that goes on after a day off", () => {
   const on = cal({ cycleDays: 6, cycleKind: "on", terms: [{ ...TERM_2, day: 1 }] });
   it("carries on where it stopped", () => {
@@ -175,5 +195,55 @@ describe("term dates as they're typed", () => {
     expect(datesProblem(late, [late, TERM_2])).toBe("These dates are also in Term 2.");
     expect(datesProblem({ ...TERM_1, to: "2027-01-01" }, all)).toBe("The last day is before the first.");
     expect(datesProblem({ ...TERM_1, from: "" }, all)).toBe("Choose the first day.");
+  });
+});
+
+describe("looking at the days one by one", () => {
+  const cal: SchoolCalendar = { ...DEFAULT_SCHOOL_CALENDAR, terms: [{ name: "Term 1", from: "2027-01-13", to: "2027-03-19", day: 3 }, { name: "Term 2", from: "2027-04-06", to: "2027-06-25", day: 7 }] };
+  it("steps over weekends and holidays, but not over a public holiday in the term", () => {
+    expect(stepDay("2027-01-22", 1, cal)).toBe("2027-01-25");
+    expect(stepDay("2027-01-25", -1, cal)).toBe("2027-01-22");
+    expect(stepDay("2027-03-19", 1, cal)).toBe("2027-04-06");
+    expect(stepDay("2027-04-06", -1, cal)).toBe("2027-03-19");
+    // Freedom Day is a Tuesday.
+    expect(stepDay("2027-04-26", 1, cal)).toBe("2027-04-27");
+  });
+  it("goes to the next weekday where there's no term", () => {
+    expect(stepDay("2027-06-25", 1, cal)).toBe("2027-06-28");
+    expect(stepDay("2027-01-13", -1, cal)).toBe("2027-01-12");
+    expect(stepDay("2027-01-15", 1, DEFAULT_SCHOOL_CALENDAR)).toBe("2027-01-18");
+  });
+  it("knows when the terms end", () => {
+    expect(lastDayOf(cal)).toBe("2027-06-25");
+    expect(lastDayOf(withDayOn("2027-08-02", 1, cal))).toBe("");
+    expect(lastDayOf(DEFAULT_SCHOOL_CALENDAR)).toBe("");
+  });
+});
+
+describe("term dates that are typed", () => {
+  const TERM_1 = { name: "Term 1", from: "2027-01-13", to: "2027-03-19" };
+  it("take over the count that there was without them", () => {
+    // Monday 18 January was said to be Day 6, before there were any dates.
+    const counted = withDayOn("2027-01-18", 6, DEFAULT_SCHOOL_CALENDAR);
+    const typed = withTerm(TERM_1, counted);
+    expect(typed.terms).toEqual([{ ...TERM_1, day: 3 }]);
+    expect(schoolDay("2027-01-18", typed).day).toBe(6);
+    // Another term isn't counted on from there: the school says what it starts with.
+    expect(withTerm({ name: "Term 2", from: "2027-04-06", to: "2027-06-25" }, typed).terms).toEqual([{ ...TERM_1, day: 3 }, { name: "Term 2", from: "2027-04-06", to: "2027-06-25", day: 2 }]);
+    expect(withTerm({ name: "Term 2", from: "2027-04-06", to: "2027-06-25" }, counted).terms.map((t) => t.day)).toEqual([2]);
+  });
+  it("leave the days as they are when they're put right", () => {
+    const term = { ...TERM_1, day: 3 };
+    expect(withDates(term, { from: "2027-01-12", to: "2027-03-19" }, DEFAULT_SCHOOL_CALENDAR).day).toBe(2);
+    expect(withDates(term, { from: "2027-01-18", to: "" }, DEFAULT_SCHOOL_CALENDAR)).toEqual({ name: "Term 1", from: "2027-01-18", to: "", day: 6 });
+    // None of its dates stayed.
+    expect(withDates(term, { from: "2028-01-12", to: "2028-03-17" }, DEFAULT_SCHOOL_CALENDAR).day).toBe(3);
+  });
+  it("go by the days that count, where the count waits for a day off", () => {
+    const on: SchoolCalendar = { ...DEFAULT_SCHOOL_CALENDAR, cycleDays: 6, cycleKind: "on" };
+    const term = { name: "Term 2", from: "2027-04-26", to: "2027-06-25", day: 1 };
+    // Tuesday the 27th is a holiday.
+    expect(withDates(term, { from: "2027-04-28", to: "2027-06-25" }, on).day).toBe(2);
+    expect(withDates(term, { from: "2027-04-21", to: "2027-06-25" }, on).day).toBe(4);
   });
 });

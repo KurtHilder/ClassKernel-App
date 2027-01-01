@@ -1256,6 +1256,9 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
 .settings-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .settings-head { flex: none; }
 .settings-head .md-tabs { margin-bottom: 16px; }
+.settings-head .md-tab { padding: 0 10px; gap: 6px; }
+.settings-head .md-tab.active::after { left: 8px; right: 8px; }
+.settings-head .md-tab-divider { margin-inline: 4px; }
 .settings-body { flex: 1; min-height: 0; overflow: auto; margin: 0 -24px -20px; padding: 4px 24px 20px; }
 .settings-for { margin: -4px 0 12px; font-size: 13px; }
 
@@ -1277,6 +1280,167 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
 .desk-pill { display: inline-block; background: var(--md-surface-container-high); border: 1px solid var(--border); border-radius: var(--md-shape-m); padding: 2px 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .desk-pill.good { background: var(--good-container); border-color: var(--good-outline); color: var(--on-good-container); }
 .desk-pill.bad { background: var(--bad-container); border-color: var(--bad-outline); color: var(--on-bad-container); }
+
+/* ---------- timetable (components/timetable/) ----------
+   Gold is for the lesson that's on, or else the next one: the one to go to. */
+.tt-page { container: tt-page / inline-size; }
+.tt-start { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 16px; }
+.empty-state:has(.tt-start) p { max-width: 560px; text-wrap: balance; }
+.tt-hint { margin: -4px 0 12px; }
+.tt-loose label { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.tt-loose select { min-height: 36px; padding-block: 5px; color: var(--text); }
+
+/* The day: now and next on the left, its lessons on the right. */
+.tt-day { display: grid; grid-template-columns: minmax(290px, 380px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.tt-now-next { display: flex; flex-direction: column; gap: 16px; }
+.tt-card { padding: 16px 20px 18px; border: 1px solid var(--md-outline-variant); border-radius: var(--md-shape-l); background: var(--panel); }
+.tt-card.gold { border-color: transparent; background: var(--mark-current); }
+.tt-card h3 { display: flex; justify-content: space-between; margin: 0 0 6px; font-size: 14px; font-weight: 500; line-height: 20px; color: var(--text-dim); }
+.tt-card.gold h3 { color: inherit; }
+.tt-card h2 { margin: 0; font-size: 22px; line-height: 28px; overflow-wrap: anywhere; }
+.tt-card h2 .class-dot { width: 14px; height: 14px; }
+.tt-card p { margin: 4px 0 0; }
+.tt-card > button, .tt-card > select { margin-top: 14px; }
+.tt-card > button:not(.text) { width: 100%; }
+.tt-card > button.text { margin-left: -12px; }
+.tt-progress { height: 6px; margin-top: 12px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--md-on-surface) 14%, transparent); }
+.tt-progress span { display: block; height: 100%; background: var(--md-primary); }
+
+.tt-list { margin: 0; padding: 8px 12px 12px; }
+.tt-list header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 48px; margin-bottom: 4px; }
+.tt-list header .icon-btn + .icon-btn { margin-left: -8px; }
+.tt-list h2 { margin: 0 4px 0 0; font-size: 18px; line-height: 24px; }
+.tt-list ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.tt-number { width: 270px; }
+.tt-number p { margin: 0; font-size: 13px; }
+.tt-none { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 40px 16px; text-align: center; color: var(--text-dim); }
+.tt-none b { font-size: 16px; font-weight: 500; color: var(--text); }
+.tt-lesson { display: flex; align-items: center; border-radius: var(--md-shape-m); background: var(--md-surface-container-low); }
+.tt-lesson.now { background: var(--mark-current); }
+.tt-lesson.past { opacity: 0.6; }
+.tt-open {
+  flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: flex-start; gap: 14px; padding: 6px 10px 6px 16px;
+  border: none; border-left: 6px solid var(--class-colour, var(--md-outline-variant)); border-radius: var(--md-shape-m); color: var(--text); font-weight: 400; text-align: left;
+}
+.tt-time { flex: none; width: 46px; font-size: 16px; font-weight: 500; line-height: 20px; font-variant-numeric: tabular-nums; }
+.tt-time small, .tt-what small { display: block; font-size: 13px; font-weight: 400; line-height: 18px; color: var(--text-dim); }
+.tt-what { flex: 1; min-width: 0; }
+.tt-what b { font-size: 16px; font-weight: 500; line-height: 22px; overflow-wrap: anywhere; }
+.tt-go { flex: none; display: flex; align-items: center; font-size: 13px; font-weight: 500; color: var(--text-dim); }
+.tt-lesson.now .tt-go { font-weight: 700; color: inherit; }
+.tt-gap { padding: 0 0 0 82px; font-size: 12px; line-height: 16px; color: var(--text-dim); }
+
+/* The whole cycle: a column for each day, with the lessons by the clock. */
+.tt-weeks { container: tt-weeks / inline-size; display: flex; flex-wrap: wrap; gap: 20px 16px; }
+.tt-week {
+  flex: 1 1 460px; min-width: 0; display: grid; gap: 0 4px; grid-template-columns: 40px repeat(var(--tt-days), minmax(0, 1fr));
+}
+.tt-week h3 { margin: 0 0 6px; padding: 4px 2px; border-radius: var(--md-shape-s); font-size: 14px; font-weight: 500; line-height: 18px; text-align: center; }
+.tt-week h3 small { display: block; font-size: 12px; font-weight: 400; line-height: 16px; color: var(--text-dim); }
+.tt-week h3.today { background: var(--nav-indicator); color: var(--on-nav-indicator); }
+.tt-week h3.today small { color: inherit; }
+.tt-hours, .tt-column { position: relative; height: calc(var(--tt-minutes) * 1.08px); }
+.tt-hours span { position: absolute; right: 4px; font-size: 11px; line-height: 12px; transform: translateY(-50%); font-variant-numeric: tabular-nums; color: var(--text-dim); }
+.tt-column { border-radius: var(--md-shape-s); background: var(--md-surface-container-low); }
+.tt-column.today { background: color-mix(in srgb, var(--nav-indicator) 24%, var(--md-surface-container-low)); }
+.tt-column > i { position: absolute; left: 0; right: 0; border-top: 1px solid color-mix(in srgb, var(--md-outline-variant) 60%, transparent); }
+.tt-column > em { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--md-error); }
+.tt-column:has(.now) > em { display: none; }
+.tt-block { position: absolute; z-index: 1; padding: 1px; --block: var(--class-colour, var(--md-outline)); }
+.tt-block > :is(button, span) {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; width: 100%; height: 100%; min-height: 0; padding: 2px 4px 2px 6px; overflow: hidden;
+  border: none; border-left: 4px solid var(--block); border-radius: 5px; background: color-mix(in srgb, var(--block) 18%, var(--panel)); color: var(--text); text-align: left;
+}
+.tt-block.other > :is(button, span) { border-left-style: dotted; }
+.tt-block.now > :is(button, span) { background: var(--mark-current); }
+.tt-block :is(b, small) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-block b { font-size: 12.5px; font-weight: 500; line-height: 16px; }
+.tt-block small { font-size: 11px; font-weight: 400; line-height: 14px; color: var(--text-dim); }
+.tt-add { min-width: 0; margin-top: 4px; padding: 0; border: 1px dashed var(--md-outline-variant); }
+
+.tt-dialog { width: 560px; }
+.tt-dialog .import-note { margin: 0 0 8px; }
+.tt-times .row { margin-bottom: 8px; }
+.tt-times input { width: 130px; }
+.tt-usual { display: flex; flex-wrap: wrap; gap: 6px; max-height: 116px; overflow-y: auto; margin: -3px; padding: 3px; }
+.tt-usual button { min-height: 30px; padding: 0 10px; border-color: var(--md-outline-variant); font-weight: 400; color: var(--text); font-variant-numeric: tabular-nums; }
+.tt-usual button[aria-pressed="true"] { border-color: transparent; background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.modal .actions .tt-remove { margin-right: auto; }
+
+/* Reading a calendar: what's in it, and the timetable that comes of it. */
+.tt-read .import-ways { flex: none; max-height: none; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.tt-where h3 { margin: 4px 0 -8px; }
+.tt-where p { margin: 0; }
+.tt-where .import-note { margin-top: 4px; }
+.tt-review { container: tt-review / inline-size; }
+.tt-review p { margin: 0; }
+.tt-review > .import-note { padding: 10px 14px; }
+.tt-review h2 { margin: 0 0 10px; font-size: 18px; line-height: 24px; }
+.tt-review h3 { margin: 16px 0 8px; }
+.tt-review-parts { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 0 16px; align-items: start; }
+.tt-review-parts p + .table-scroll { margin-top: 10px; }
+.tt-groups { table-layout: fixed; }
+.tt-groups :is(th, td):nth-child(2) { width: 192px; }
+.tt-groups :is(th, td):nth-child(3) { width: 76px; }
+.tt-groups td { padding-block: 6px; }
+.tt-groups td:first-child b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.tt-groups td small { display: block; font-size: 12px; line-height: 16px; }
+.tt-groups td select { width: 100%; min-height: 36px; padding-block: 5px; }
+.tt-groups tr.out b { color: var(--text-dim); }
+.tt-groups thead ~ tbody tr.out b { text-decoration: line-through; }
+.tt-review summary { width: fit-content; padding: 12px 0 6px; cursor: pointer; font-weight: 500; color: var(--md-primary); }
+.tt-review details p { margin-bottom: 8px; }
+.tt-ask label { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 16px; }
+.tt-review .import-foot { position: sticky; bottom: -20px; z-index: 3; margin: 0 -24px -20px; padding: 12px 24px 16px; border-top: 1px solid var(--md-outline-variant); background: var(--md-surface); }
+.tt-review .import-foot .import-tick { margin-top: 4px; }
+@container tt-review (max-width: 900px) { .tt-review-parts { grid-template-columns: minmax(0, 1fr); } }
+
+/* The terms and the days off. */
+table.data.tt-dates td { padding: 6px 4px 6px 8px; }
+table.data.tt-dates th { padding-inline: 8px 4px; }
+.tt-dates td:first-child { min-width: 100px; }
+.tt-dates td:has(input[type="date"]) { width: 1px; }
+table.data.tt-dates input[type="date"] { width: 128px; padding-inline: 6px 4px; }
+.tt-dates td:last-child { width: 44px; }
+.tt-first-day small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; white-space: nowrap; }
+.tt-first-day .day-choice { min-height: 36px; padding-block: 5px; }
+.tt-first-day .tt-guess { width: fit-content; padding: 0 6px; border-radius: var(--md-shape-s); background: var(--warning-container); color: var(--on-warning-container); }
+.tt-row-note td { padding-top: 0; }
+.tt-wrong { color: var(--md-error); }
+.tt-add-row td { background: var(--md-surface-container-low); }
+.tt-add-row small { margin-left: 8px; }
+
+/* Settings › Timetable: the settings, and a month to see them in. */
+.tt-settings { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: flex-start; }
+.tt-settings > div { flex: 999 1 600px; min-width: 0; }
+.tt-holidays summary { width: fit-content; padding: 2px 0 8px; cursor: pointer; font-weight: 500; color: var(--md-primary); }
+.tt-holidays ul { columns: 260px auto; margin: 4px 0 12px; padding: 0; list-style: none; }
+.tt-holidays li { break-inside: avoid; line-height: 24px; }
+.tt-holidays li span { display: inline-block; width: 86px; font-variant-numeric: tabular-nums; }
+.tt-month { position: sticky; top: 0; flex: 0 0 372px; padding: 12px 16px 16px; }
+.tt-month header { display: flex; align-items: center; }
+.tt-month h3 { flex: 1; margin: 0; }
+.tt-month table { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
+.tt-month th { padding: 4px 0; font-size: 12px; font-weight: 500; color: var(--text-dim); }
+.tt-month td { height: 44px; padding: 3px 0 0; border-radius: var(--md-shape-s); vertical-align: top; text-align: center; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.tt-month td small { display: block; font-size: 11px; line-height: 14px; white-space: nowrap; }
+.tt-month td.school { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+.tt-month td:is(.public, .off) { background: var(--warning-container); color: var(--on-warning-container); }
+.tt-month td:is(.weekend, .holidays, .unknown) { color: var(--text-dim); }
+.tt-month td.holidays { background: var(--md-surface-container-low); }
+.tt-month td.other { opacity: 0.4; }
+.tt-month td.today { outline: 2px solid var(--md-primary); outline-offset: -2px; }
+.tt-month p { margin: 6px 0 0; font-size: 13px; }
+
+/* Home: now and next, above the classes. */
+.tt-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 20px; padding: 10px 16px 10px 8px; border-radius: var(--md-shape-l); background: var(--md-surface-container-low); }
+.tt-strip small { display: block; font-size: 13px; font-weight: 400; line-height: 18px; color: var(--text-dim); }
+.tt-strip b { font-size: 16px; font-weight: 500; line-height: 22px; }
+.tt-strip-day { min-height: 48px; padding: 4px 12px; border: none; border-radius: var(--md-shape-m); gap: 12px; color: var(--text); text-align: left; }
+.tt-strip-label { padding: 2px 10px; border-radius: var(--md-shape-s); background: var(--md-surface-container-highest); font-size: 12px; font-weight: 700; line-height: 20px; }
+.tt-strip-label.gold { background: var(--mark-current); }
+
+@container tt-page (max-width: 760px) { .tt-day { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- importing students (components/import/) ----------
    It fills the pane, and only the table of students scrolls. In a low window

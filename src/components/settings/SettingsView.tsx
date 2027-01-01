@@ -4,6 +4,7 @@ import { useApp, useAppPick } from "../../store/appStore";
 import RosterView from "../RosterView";
 import ExportView from "../ExportView";
 import { openRoomPage } from "../room/origin";
+import { openCalendarPage } from "../timetable/state";
 import Icon, { IconName } from "../Icon";
 import GeneralTab from "./GeneralTab";
 import BehaviourButtonsTab from "./BehaviourButtonsTab";
@@ -11,13 +12,15 @@ import TeachingModeSettings from "./TeachingModeSettings";
 import AssessmentSettings from "./AssessmentSettings";
 import PluginSettings from "./PluginSettings";
 import SeatingRulesEditor from "./SeatingRulesEditor";
+import TimetableSettings from "./TimetableSettings";
 
-export type SettingsTab = "general" | "students" | "layout" | "seating" | "assessments" | "tools" | "export" | "behaviour" | "teaching";
+export type SettingsTab = "general" | "timetable" | "students" | "layout" | "seating" | "assessments" | "tools" | "export" | "behaviour" | "teaching";
 
 // App-wide tabs first, then the ones that belong to the class chosen in the
 // app bar, so it is clear which settings follow the class and which don't.
 const TABS: Array<{ id: SettingsTab; label: string; icon: IconName; perClass: boolean }> = [
   { id: "general", label: "General", icon: "tune", perClass: false },
+  { id: "timetable", label: "Timetable", icon: "calendar_month", perClass: false },
   { id: "behaviour", label: "Behaviour", icon: "thumbs_up_down", perClass: false },
   { id: "teaching", label: "Teaching mode", icon: "co_present", perClass: false },
   { id: "assessments", label: "Assessments", icon: "quiz", perClass: false },
@@ -81,6 +84,7 @@ export default function SettingsView() {
       {/* A class's tab starts afresh when the class changes, as its pages do (see App). */}
       <div className="settings-body">
         {tab === "general" && <GeneralTab />}
+        {tab === "timetable" && <TimetableSettings onReadCalendar={() => openCalendarPage(() => openSettingsTab("timetable"))} />}
         {tab === "behaviour" && <BehaviourButtonsTab />}
         {tab === "teaching" && <TeachingModeSettings />}
         {tab === "assessments" && <AssessmentSettings />}

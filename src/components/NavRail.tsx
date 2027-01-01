@@ -21,6 +21,7 @@ interface Destination {
 
 export const DESTINATIONS: Destination[] = [
   { views: ["home"], icon: "home", label: "Home", name: "Home" },
+  { views: ["timetable"], icon: "calendar_month", label: "Timetable", name: "Timetable" },
   { views: ["attendance"], icon: "fact_check", label: "Attendance", name: "Attendance" },
   { views: ["seating", "layout"], icon: "event_seat", label: "Seats", name: "Seats" },
   { views: ["lesson"], icon: "school", label: "Lesson", name: "Lesson" },

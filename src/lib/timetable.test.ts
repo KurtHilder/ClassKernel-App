@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { shortDate } from "./format";
-import { blocksOf, clashWith, lengthInWords, lessonProblem, lessonsOfDay, nowAndNext, periodsOf, roomOf, usualTimes, whenInWords } from "./timetable";
+import { blocksOf, clashWith, lengthInWords, lessonProblem, lessonsOfDay, nowAndNext, periodsOf, roomOf, sideBySide, usualTimes, whenInWords } from "./timetable";
 import { DEFAULT_SCHOOL_CALENDAR, SchoolCalendar, TimetableEntry } from "./types";
 
 const CAL: SchoolCalendar = { ...DEFAULT_SCHOOL_CALENDAR, terms: [{ name: "Term 1", from: "2027-01-13", to: "2027-03-19", day: 3 }, { name: "Term 2", from: "2027-04-06", to: "2027-06-25", day: 7 }] };
@@ -58,6 +58,15 @@ describe("the lessons of a day", () => {
     ]);
     // With a break in between, they're two.
     expect(blocksOf(["1 08:00-08:45 10A", "1 09:05-09:50 10A"].map(lesson))).toHaveLength(2);
+  });
+});
+
+describe("lessons at the same time", () => {
+  it("stand side by side, and the others have all the room", () => {
+    const places = (...texts: string[]) => sideBySide(texts.map(lesson)).map((p) => `${p.place + 1}/${p.of}`);
+    expect(places("1 08:00-09:00 10A", "1 09:00-10:00 11B")).toEqual(["1/1", "1/1"]);
+    expect(places("1 08:00-09:00 10A", "1 08:30-09:30 11B", "1 09:00-10:00 12C", "1 10:00-11:00 10A")).toEqual(["1/2", "2/2", "1/2", "1/1"]);
+    expect(places("1 08:00-09:00 10A", "1 08:00-09:00 11B", "1 08:10-08:30 12C")).toEqual(["1/3", "2/3", "3/3"]);
   });
 });
 

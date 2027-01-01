@@ -30,6 +30,7 @@ test("Settings stays at the foot of the menu while the tools scroll away behind 
 
 test("every place in the rail opens its page", async ({ page }) => {
   const titles: Record<string, string> = {
+    Timetable: "Timetable",
     Attendance: "Attendance",
     Seats: "Seats",
     Lesson: "Lesson",

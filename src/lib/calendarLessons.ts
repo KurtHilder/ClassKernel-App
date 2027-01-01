@@ -135,6 +135,46 @@ export function groupsIn(events: CalendarEvent[], classes: ClassInfo[], known: T
   return [...groups.values()];
 }
 
+/** Whether a calendar was saved without what's in it: only when its owner is busy. */
+export function isWithoutDetails(events: CalendarEvent[]): boolean {
+  const timed = events.filter(canBeLesson);
+  return timed.length > 4 && timed.filter((e) => /^(?:busy|private|tentative|free|out of office|working elsewhere|bezet|privaat)?$/i.test(e.title.trim())).length > timed.length * 0.9;
+}
+
+// ---------- lessons without their class ----------
+
+/** A name in the timetable that no class in use goes with. */
+export interface Loose {
+  title: string;
+  /** How many lessons of a cycle have it. */
+  lessons: number;
+  /** The class that it seems to be; "" if that isn't plain. */
+  className: string;
+}
+
+/** Whether something without a class came from a calendar as a lesson: then it's only waiting for one. */
+export const isWaiting = (e: TimetableEntry): boolean => !e.className && e.calendarTitle !== "" && !NO_LESSON.test(e.name);
+
+/** The lessons of a class that's gone (archived, say), and of one that only came to ClassKernel after the timetable. */
+export function looseLessons(timetable: TimetableEntry[], classes: ClassInfo[], today: string): Loose[] {
+  const names = new Map<string, Loose>();
+  for (const e of timetable) {
+    if (e.className ? classes.some((c) => c.name === e.className && !c.archived) : !e.name || NO_LESSON.test(e.name)) continue;
+    const title = e.className || e.name;
+    const one = names.get(title) ?? { title, lessons: 0, className: classMeant(title, classes, today) };
+    names.set(title, { ...one, lessons: one.lessons + 1 });
+  }
+  return [...names.values()].filter((l) => l.className !== "" || timetable.some((e) => e.className === l.title));
+}
+
+/** The timetable with names linked to classes; "" for what isn't of a class. */
+export const linkLessons = (timetable: TimetableEntry[], links: Map<string, string>): TimetableEntry[] =>
+  timetable.map((e) => {
+    const title = e.className || e.name;
+    const className = links.get(title);
+    return className === undefined ? e : { ...e, className, name: className ? "" : title };
+  });
+
 // ---------- on which day of the cycle ----------
 
 /** What goes into the timetable: things of a class, or without one ("Break duty"). */
@@ -259,12 +299,6 @@ export function cycleIn(marks: Map<string, number>): number {
   const max = Math.max(0, ...days);
   // It starts again at 1 after the last day.
   return max > 1 && days.some((d, i) => d === max && days[i + 1] === 1) ? max : 0;
-}
-
-/** A term with its first day's number such that a date in it has the number given. */
-export function countedFrom(term: Term, date: string, day: number, cal: SchoolCalendar): Term {
-  const now = schoolDay(date, { ...cal, terms: [{ ...term, day: 1 }] }).day;
-  return now === null ? term : { ...term, day: ((((day - now) % cal.cycleDays) + cal.cycleDays) % cal.cycleDays) + 1 };
 }
 
 /** The day that a term starts on, going by where its lessons are in a timetable: null if they don't say. */

@@ -61,6 +61,27 @@ export function nowAndNext(date: string, time: string, timetable: TimetableEntry
   return { today, now, next: null };
 }
 
+/** Lessons at the same time stand side by side: which place each one has, and out of how many. */
+export function sideBySide(lessons: TimetableEntry[]): Array<{ entry: TimetableEntry; place: number; of: number }> {
+  const placed: Array<{ entry: TimetableEntry; place: number; of: number }> = [];
+  // Those that touch one another, one after the other.
+  let group: typeof placed = [];
+  let until = "";
+  for (const entry of lessons) {
+    if (entry.start >= until) group = [];
+    const taken = group.filter((g) => g.entry.end > entry.start).map((g) => g.place);
+    let place = 0;
+    while (taken.includes(place)) place++;
+    const one = { entry, place, of: 1 };
+    group.push(one);
+    placed.push(one);
+    const of = Math.max(...group.map((g) => g.place)) + 1;
+    for (const g of group) g.of = of;
+    until = group.reduce((last, g) => (g.entry.end > last ? g.entry.end : last), "");
+  }
+  return placed;
+}
+
 /** The class that a lesson is of, if it's one that's in use. */
 export const classOf = (e: TimetableEntry, classes: ClassInfo[]): ClassInfo | undefined => (e.className ? classes.find((c) => c.name === e.className && !c.archived) : undefined);
 

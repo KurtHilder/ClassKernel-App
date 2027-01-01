@@ -6,6 +6,7 @@
 //   on:   the count goes on after a day off, where it stopped.
 
 import { addDays, dayNumber, isDate, weekdayOf } from "./dates";
+import { joinAnd, shortDate } from "./format";
 import { publicHolidayOn } from "./publicHolidays";
 import { DayOff, SchoolCalendar, Term } from "./types";
 
@@ -65,14 +66,31 @@ export function schoolDay(date: string, cal: SchoolCalendar): SchoolDay {
 
 /** The next day with school after a date, if it's known. */
 export function nextSchoolDay(date: string, cal: SchoolCalendar): SchoolDay | null {
-  const last = inOrder(cal.terms).reduce((to, t) => (t.to && to ? (t.to > to ? t.to : to) : ""), "0");
-  const until = last || addDays(date, 400);
+  const until = cal.terms.length === 0 ? "" : lastDayOf(cal) || addDays(date, 400);
   for (let d = addDays(date, 1); d <= until; d = addDays(d, 1)) {
     const day = schoolDay(d, cal);
     if (day.day !== null) return day;
   }
   return null;
 }
+
+/** The day to look at before or after a date: one with school, or a day off in a term, which has a name. Weekends and holidays are stepped over. */
+export function stepDay(date: string, by: 1 | -1, cal: SchoolCalendar): string {
+  for (let d = addDays(date, by), n = 0; n < 100; d = addDays(d, by), n++) {
+    const { day, why, term } = schoolDay(d, cal);
+    if (day !== null || (term && (why === "public" || why === "off"))) return d;
+  }
+  // No term that way: the next weekday.
+  let d = addDays(date, by);
+  while (isWeekend(d)) d = addDays(d, by);
+  return d;
+}
+
+/** A count that only began because a date was given a number, or had lessons, without any term dates. */
+export const isMakeshift = (t: Term): boolean => !t.to && !t.name;
+
+/** The last day of the last term that there are dates for; "" if that isn't known. */
+export const lastDayOf = ({ terms }: SchoolCalendar): string => (terms.some((t) => !t.to) ? "" : terms.reduce((last, t) => (t.to > last ? t.to : last), ""));
 
 /** Whether the days of the cycle always fall on the same days of the week. */
 export const keepsToWeek = ({ cycleDays, cycleKind }: SchoolCalendar): boolean => cycleKind === "week" && cycleDays % 5 === 0;
@@ -86,6 +104,29 @@ export function mondaysOf(term: Term, cal: SchoolCalendar): number[] | null {
   const first = isWeekend(term.from) ? 0 : weekdayOf(term.from);
   const monday = (((term.day - 1 - first) % 5) + 5) % 5;
   return Array.from({ length: cal.cycleDays / 5 }, (_, i) => monday + 1 + i * 5);
+}
+
+/** A term's first Monday, and its day of the cycle (on a day off, the one that it would have been). Null where Mondays aren't always the same. */
+export function firstMonday(term: Term, cal: SchoolCalendar): { date: string; day: number } | null {
+  if (!keepsToWeek(cal) || !isDate(term.from)) return null;
+  const date = addDays(term.from, (7 - weekdayOf(term.from)) % 7);
+  return { date, day: schoolDay(date, { ...cal, publicHolidays: false, daysOff: [], terms: [{ ...term, to: "" }] }).day! };
+}
+
+/** How often a Monday is Day 1, by the weeks that the cycle takes: "every second Monday". */
+export const everyMonday = (weeks: number): string => ["every Monday", "every second Monday", "every third Monday", "every fourth Monday"][weeks - 1];
+
+/** Which Mondays are Day 1 in a term, from a date on: "Monday 25 Jan is Day 1, and every second Monday after it". "" where that can't be said. */
+export function mondaysInWords(term: Term, from: string, cal: SchoolCalendar): string {
+  const monday = firstMonday(term, cal);
+  if (!monday) return "";
+  const weeks = cal.cycleDays / 5;
+  const days = mondaysOf(term, cal)!;
+  if (days[0] !== 1) return `Mondays are ${joinAnd(days.map((d) => `Day ${d}`))}`;
+  if (weeks === 1) return `${everyMonday(1)} is Day 1`;
+  let one = addDays(monday.date, 7 * (((cal.cycleDays + 1 - monday.day) % cal.cycleDays) / 5));
+  while (one < from) one = addDays(one, 7 * weeks);
+  return `Monday ${shortDate(one)} is Day 1, and ${everyMonday(weeks)} after it`;
 }
 
 /** The day of the week ("Mon" is 0) of each day of the cycle as it is on a date; null where that isn't always the same. */
@@ -110,6 +151,35 @@ export function withDayOn(date: string, day: number, cal: SchoolCalendar): Schoo
   const now = schoolDay(date, cal).day;
   if (now === null) return cal;
   return { ...cal, terms: cal.terms.map((t) => (t === term ? { ...t, day: around(t.day + day - now) } : t)) };
+}
+
+/** A term with its first day's number such that a date in it has the number given. */
+export function countedFrom(term: Term, date: string, day: number, cal: SchoolCalendar): Term {
+  const now = schoolDay(date, { ...cal, terms: [{ ...term, day: 1 }] }).day;
+  return now === null ? term : { ...term, day: ((((day - now) % cal.cycleDays) + cal.cycleDays) % cal.cycleDays) + 1 };
+}
+
+/** A term with other dates. The dates that stay in it keep their number. */
+export function withDates(term: Term, dates: { from: string; to: string }, cal: SchoolCalendar): Term {
+  const next = { ...term, ...dates };
+  const old = { ...cal, terms: [term] };
+  const until = [term.to, dates.to].filter(Boolean).sort()[0] || addDays(dates.from, 30);
+  for (let d = term.from > dates.from ? term.from : dates.from; isDate(d) && d <= until; d = addDays(d, 1)) {
+    const { day } = schoolDay(d, old);
+    if (day !== null) return countedFrom(next, d, day, cal);
+  }
+  return { ...next, day: usualFirstDay(dates.from, cal) };
+}
+
+/**
+ * The calendar with a term more. If the days were counted without term dates
+ * until now, from a date in this term, they keep their numbers; that count is
+ * over with it.
+ */
+export function withTerm(term: Omit<Term, "day">, cal: SchoolCalendar): SchoolCalendar {
+  const count = cal.terms.find((t) => isMakeshift(t) && t.from >= term.from && t.from <= (term.to || term.from));
+  const added = count ? { ...withDates(count, term, cal), name: term.name } : { ...term, day: usualFirstDay(term.from, cal) };
+  return { ...cal, terms: inOrder([...cal.terms.filter((t) => !isMakeshift(t)), added]) };
 }
 
 /** What's wrong with the dates of a term, or of days off, for the teacher to put right: "" if nothing is. */

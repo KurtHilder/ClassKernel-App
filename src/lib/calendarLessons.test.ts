@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { CalendarGroup, Chosen, classMeant, cycleIn, dayMarks, firstDayBy, groupsIn, periodIn, roomIn, tidyTitle, timetableFrom } from "./calendarLessons";
+import {
+  CalendarGroup, Chosen, classMeant, cycleIn, dayMarks, firstDayBy, groupsIn, isWaiting, isWithoutDetails, linkLessons, looseLessons, periodIn, roomIn, tidyTitle, timetableFrom,
+} from "./calendarLessons";
 import { addDays, weekdayOf } from "./dates";
 import { CalendarEvent } from "./ics";
 import { schoolDay } from "./schoolDays";
@@ -131,6 +133,45 @@ describe("finding the lessons in a calendar", () => {
     const known: TimetableEntry = { day: 1, start: "08:00", end: "08:45", className: "7B-Science", name: "", room: "", period: "", calendarTitle: "Set 4 science" };
     expect(groups([event("2027-01-18", "Set 4 Science")], CLASSES, [known])[0]).toMatchObject({ className: "7B-Science", isLesson: true });
     expect(groups([event("2027-01-18", "Set 4 Science")], [cls("10A")], [known])[0]).toMatchObject({ className: "", isLesson: false });
+  });
+});
+
+describe("a calendar saved without what's in it", () => {
+  const busy = (n: number) => Array.from({ length: n }, (_, i) => event(addDays("2027-01-13", i), "Busy"));
+  it("only says when its owner is busy", () => {
+    expect(isWithoutDetails(busy(20))).toBe(true);
+    expect(isWithoutDetails(busy(20).map((e, i) => ({ ...e, title: ["Busy", "Tentative", ""][i % 3] })))).toBe(true);
+    // (Nearly all of it: a public holiday may still have its name.)
+    expect(isWithoutDetails([...busy(20), event("2027-01-20", "Staff meeting")])).toBe(true);
+  });
+  it("isn't one with a few of those among the lessons, or next to nothing in it", () => {
+    expect(isWithoutDetails([...lessonsOf(CAL), ...busy(5)])).toBe(false);
+    expect(isWithoutDetails(busy(2))).toBe(false);
+  });
+});
+
+describe("lessons that aren't linked to a class", () => {
+  const lesson = (day: number, className: string, name = ""): TimetableEntry => ({ day, start: "08:00", end: "08:45", className, name, room: "", period: "", calendarTitle: name || className });
+  const timetable = [lesson(1, "10A"), lesson(2, "", "9C NS"), lesson(3, "", "9C NS"), lesson(4, "", "Break duty"), lesson(5, "12C"), lesson(6, "Old 8D")];
+
+  it("are those of a class that came later, or that's gone", () => {
+    expect(looseLessons(timetable, CLASSES, TODAY)).toEqual([{ title: "Old 8D", lessons: 1, className: "" }]);
+    expect(looseLessons(timetable, [...CLASSES, cls("9C")], TODAY)).toEqual([{ title: "9C NS", lessons: 2, className: "9C" }, { title: "Old 8D", lessons: 1, className: "" }]);
+    const archived = CLASSES.map((c) => (c.name === "12C" ? { ...c, archived: true } : c));
+    expect(looseLessons(timetable, archived, TODAY).map((l) => l.title)).toEqual(["12C", "Old 8D"]);
+  });
+
+  it("wait for a class if they came from a calendar, unless it's a duty or something typed", () => {
+    expect(timetable.map(isWaiting)).toEqual([false, true, true, false, false, false]);
+    expect(isWaiting({ ...lesson(1, "", "Chess"), calendarTitle: "" })).toBe(false);
+  });
+
+  it("are linked by their name, or said to be of no class", () => {
+    const linked = linkLessons(timetable, new Map([["9C NS", "9C"], ["Old 8D", ""]]));
+    expect(linked.map((e) => e.className || `(${e.name})`)).toEqual(["10A", "9C", "9C", "(Break duty)", "12C", "(Old 8D)"]);
+    expect(linked[1].name).toBe("");
+    // The next time that the calendar is read, they're still known.
+    expect(linked[1].calendarTitle).toBe("9C NS");
   });
 });
 

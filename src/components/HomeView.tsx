@@ -7,6 +7,7 @@ import { openImportPage } from "./import/state";
 import NewClassModal from "./NewClassModal";
 import Icon from "./Icon";
 import { openToolLauncher } from "./ToolLauncher";
+import NextLessonStrip from "./timetable/NextLessonStrip";
 
 /** Up to two letters for a class's avatar: "7B-Science" → "7B", "Grade 10 Physics" → "G1". */
 function initials(name: string): string {
@@ -20,6 +21,9 @@ function initials(name: string): string {
  * Landing page: every class as a card that opens straight into the pages a
  * teacher reaches for — the live lesson, the seating plan and the marks.
  * Setup (students, room layout, seating rules) lives under Settings.
+ *
+ * Above the classes, once there's a timetable, is what's on now and next, with
+ * the way to that lesson.
  *
  * Below the classes sits Tools: the plugins this teacher has switched on
  * (Settings → Tools). Class-independent extras live here and in the
@@ -50,6 +54,7 @@ export default function HomeView() {
 
   return (
     <div>
+      <NextLessonStrip />
       <div className="home-section">
         <h2>Classes</h2>
         <div className="spacer" />
