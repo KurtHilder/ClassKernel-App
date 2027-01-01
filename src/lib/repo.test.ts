@@ -1,14 +1,18 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemFS, getFS, setFS } from "./fs";
+import { mergeFile } from "./merge";
 import * as repo from "./repo";
 import {
   AttendanceEntry,
   BathroomVisit,
   DEFAULT_ROOM_CONFIG,
+  DEFAULT_SCHOOL_CALENDAR,
   DEFAULT_SEATING_PREFS,
   DEFAULT_USER_PREFS,
   Mark,
+  SchoolCalendar,
   Student,
+  TimetableEntry,
 } from "./types";
 import { BC, BEHAVIOUR_COLOURS } from "./behaviourColours";
 
@@ -622,6 +626,53 @@ describe("app-wide topic bank, cognitive levels, settings", () => {
   });
 });
 
+describe("the timetable and the school's calendar", () => {
+  const lesson = (day: number, start: string, className: string, more: Partial<TimetableEntry> = {}): TimetableEntry => ({ day, start, end: "09:15", className, name: "", room: "Lab 2", period: "", calendarTitle: "", ...more });
+  const entries = [lesson(1, "08:30", "10A", { period: "2", calendarTitle: "10A PHSC; Lab 2" }), lesson(6, "08:30", "", { name: "Break duty" })];
+  const calendar: SchoolCalendar = {
+    cycleDays: 6,
+    cycleKind: "on",
+    terms: [{ name: "Term 1", from: "2027-01-13", to: "2027-03-19", day: 3 }, { name: "", from: "2027-04-06", to: "", day: 1 }],
+    daysOff: [{ name: "Half-term, and a day", from: "2027-02-19", to: "2027-02-22" }],
+    publicHolidays: false,
+  };
+
+  it("come back as they were saved", async () => {
+    await repo.saveTimetable(DIR, entries);
+    await repo.saveSchoolCalendar(DIR, calendar);
+    expect(await repo.loadTimetable(DIR)).toEqual(entries);
+    expect(await repo.loadSchoolCalendar(DIR)).toEqual(calendar);
+  });
+
+  it("are empty, with a cycle of ten days, until something is saved", async () => {
+    expect(await repo.loadTimetable(DIR)).toEqual([]);
+    expect(await repo.loadSchoolCalendar(DIR)).toEqual(DEFAULT_SCHOOL_CALENDAR);
+  });
+
+  it("can be corrected in Excel, which has its own ways with times and dates", async () => {
+    await fs.writeAtomic(`${DIR}/timetable.csv`, "day;start;end;class;name;room;period;calendar_title\r\n1;8:30;09:15:00;10A;;Lab 2;2;\r\n2;1:15 PM;2:00 PM;11B;;;;\r\n3;soon;09:15;12C;;;;\r\n");
+    expect((await repo.loadTimetable(DIR)).map((e) => [e.day, e.start, e.end, e.className])).toEqual([[1, "08:30", "09:15", "10A"], [2, "13:15", "14:00", "11B"], [3, "soon", "09:15", "12C"]]);
+    await fs.writeAtomic(`${DIR}/school_calendar.csv`, "kind;name;from;to;day\r\nCycle;week;;;99\r\nTerm;Term 1;2027/1/13;2027/03/19;3\r\nday_off;Half-term;2027/02/19;;\r\n");
+    expect(await repo.loadSchoolCalendar(DIR)).toEqual({ ...DEFAULT_SCHOOL_CALENDAR, terms: [calendar.terms[0]], daysOff: [{ name: "Half-term", from: "2027-02-19", to: "2027-02-19" }] });
+  });
+
+  it("are joined day by day, and term by term", async () => {
+    const saved = async (timetable: TimetableEntry[], cal: SchoolCalendar) => {
+      await repo.saveTimetable(DIR, timetable);
+      await repo.saveSchoolCalendar(DIR, cal);
+      return Promise.all(["timetable.csv", "school_calendar.csv"].map((f) => fs.readText(`${DIR}/${f}`)));
+    };
+    const base = await saved(entries, calendar);
+    const ours = await saved([{ ...entries[0], room: "Lab 4" }, entries[1]], { ...calendar, terms: [{ ...calendar.terms[0], day: 8 }, calendar.terms[1]] });
+    const theirs = await saved([...entries, lesson(6, "10:00", "11B")], { ...calendar, cycleDays: 8, daysOff: [] });
+    const joined = ["timetable.csv", "school_calendar.csv"].map((f, i) => mergeFile(f, base[i], ours[i], theirs[i]));
+    expect(joined.map((j) => j.status === "merged" && j.clashes)).toEqual([[], []]);
+    for (const [i, f] of ["timetable.csv", "school_calendar.csv"].entries()) await fs.writeAtomic(`${DIR}/${f}`, (joined[i] as { text: string }).text);
+    expect(await repo.loadTimetable(DIR)).toEqual([{ ...entries[0], room: "Lab 4" }, entries[1], lesson(6, "10:00", "11B")]);
+    expect(await repo.loadSchoolCalendar(DIR)).toEqual({ ...calendar, cycleDays: 8, daysOff: [], terms: [{ ...calendar.terms[0], day: 8 }, calendar.terms[1]] });
+  });
+});
+
 describe("backups", () => {
   const LOCAL = "/this-computer/backups";
   const s1: Student = { id: "s1", firstName: "Amelia", lastName: "Adams", adamNo: "", gender: "", flags: "SEN", notes: "" };
@@ -749,6 +800,8 @@ describe("joining rules", () => {
     await repo.saveTopics(DIR, []);
     await repo.saveCognitiveLevels(DIR, []);
     await repo.saveTimerPresets(DIR, []);
+    await repo.saveTimetable(DIR, []);
+    await repo.saveSchoolCalendar(DIR, DEFAULT_SCHOOL_CALENDAR);
     await repo.saveUserPrefs(DIR, DEFAULT_USER_PREFS);
     await repo.saveSharedRoom(DIR, "Lab", { desks: [], config: DEFAULT_ROOM_CONFIG });
     const saved = [...fs.files.keys()].map((k) => k.slice(DIR.length + 1)).filter((k) => !k.startsWith("backups/"));

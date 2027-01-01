@@ -14,12 +14,14 @@ describe("keyboard shortcuts", () => {
       name: m[2],
     }));
     expect(places[places.length - 1]).toEqual({ view: "settings", name: "Settings" });
-    expect(PAGE_KEYS).toEqual(places);
-    expect(PAGE_KEYS.length).toBeLessThanOrEqual(9);
+    expect(PAGE_KEYS.map(({ view, name }) => ({ view, name }))).toEqual(places);
+    // A number of its own for each, in order, but for the timetable's.
+    expect(PAGE_KEYS.map((p) => p.digit).join("")).toBe("1023456789");
   });
 
   it("gives a page its Alt key, and a tooltip its key in brackets", () => {
     expect(pageKey("home")).toBe("Alt+1");
+    expect(pageKey("timetable")).toBe("Alt+0");
     expect(pageKey("attendance")).toBe("Alt+2");
     expect(pageKey("settings")).toBe("Alt+9");
     expect(pageKey("roster")).toBe("");

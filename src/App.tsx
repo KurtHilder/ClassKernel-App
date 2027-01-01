@@ -6,6 +6,7 @@ import Onboarding from "./components/Onboarding";
 import NavRail from "./components/NavRail";
 import TopAppBar from "./components/TopAppBar";
 import HomeView from "./components/HomeView";
+import TimetableView from "./components/timetable/TimetableView";
 import RosterView from "./components/RosterView";
 import AttendanceView from "./components/AttendanceView";
 import RoomPage from "./components/room/RoomPage";
@@ -57,8 +58,8 @@ export default function App() {
     );
   const explain = useExplanations((e) => e.shown);
   // The open class's colour underlines the top app bar on its own pages (not
-  // Home, Settings, importing or the plugins, which aren't about one class).
-  const classPage = view !== "home" && view !== "settings" && view !== "import" && view !== "plugin";
+  // Home, the timetable, Settings, importing or the plugins, which aren't about one class).
+  const classPage = view !== "home" && view !== "timetable" && view !== "settings" && view !== "import" && view !== "plugin";
   const openClassColour = useApp((s) => s.classes.find((c) => c.name === s.currentClass)?.color ?? "");
   const classColour = classPage ? openClassColour : "";
 
@@ -220,10 +221,11 @@ export default function App() {
 
   // Each class gets its pages afresh: nothing half done in one (a student picked
   // up to be seated, a date or filter chosen) carries over into the next. Home
-  // isn't about one class; Settings, Marks and importing stay on the tab or page
-  // they were on, and see to this themselves.
-  const keepsPage = classroomView === "home" || classroomView === "settings" || classroomView === "assessments" || classroomView === "import";
-  const needsClass = classroomView !== "home" && classroomView !== "settings" && classroomView !== "import";
+  // and the timetable aren't about one class; Settings, Marks and importing stay
+  // on the tab or page they were on, and see to this themselves.
+  const isOfAll = classroomView === "home" || classroomView === "timetable" || classroomView === "settings" || classroomView === "import";
+  const keepsPage = isOfAll || classroomView === "assessments";
+  const needsClass = !isOfAll;
   const pageKey = keepsPage ? classroomView : `${classroomView}|${currentClass}`;
 
   return (
@@ -266,6 +268,7 @@ export default function App() {
               ) : (
                 <PageBoundary key={pageKey} name="This page">
                   {classroomView === "home" && <HomeView />}
+                  {classroomView === "timetable" && <TimetableView />}
                   {classroomView === "roster" && <RosterView />}
                   {classroomView === "attendance" && <AttendanceView />}
                   {classroomView === "layout" && <RoomPage />}

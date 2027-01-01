@@ -58,3 +58,16 @@ export function takeBackSeats(now: SeatAssignment[], made: SeatAssignment[], bef
   const left = new Set(made.map(key));
   return putBackSeats(now.filter((s) => !left.has(key(s))), before);
 }
+
+/**
+ * A list with what an action changed in it (from `before` to `made`) put back:
+ * the rows that it added go, and those that it took out or changed are as they
+ * were. What has changed since stays.
+ */
+export function takeBackRows<T>(now: T[], made: T[], before: T[]): T[] {
+  const key = (row: T) => JSON.stringify(row);
+  const [had, has] = [new Set(before.map(key)), new Set(made.map(key))];
+  const kept = now.filter((row) => had.has(key(row)) || !has.has(key(row)));
+  const there = new Set(kept.map(key));
+  return [...kept, ...before.filter((row) => !has.has(key(row)) && !there.has(key(row)))];
+}

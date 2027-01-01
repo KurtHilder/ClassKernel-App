@@ -18,6 +18,7 @@ const ABOUT: Record<string, string[]> = {
   "marks.csv": ["student_id", "assessment_id"],
   "notes.csv": ["student_id", "timestamp"],
   "question_marks.csv": ["student_id", "assessment_id", "q_number"],
+  "school_calendar.csv": ["kind", "name", "from"],
 };
 
 function aboutColumns(file: string): string[] {
@@ -63,6 +64,7 @@ export async function nameClashes(dir: string, before: Map<string, Versions>, re
       assessment_id: (row) => tests.get(row.assessment_id),
       code: (row) => behaviours.get(row.code),
       q_number: question,
+      day: (row) => `Day ${row.day}`,
     };
     for (const { file, clash } of clashes.filter((c) => folderOf(c.file) === folder)) {
       const row = clash.row!;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AttendanceEntry, AttendanceStatus, SeatAssignment } from "./types";
-import { isUndo, putBack, putBackSeats, takeBackMarks, takeBackSeats } from "./undo";
+import { isUndo, putBack, putBackSeats, takeBackMarks, takeBackRows, takeBackSeats } from "./undo";
 
 const DAY = "2026-10-05";
 const mark = (studentId: string, status: AttendanceStatus, note = "", date = DAY): AttendanceEntry => ({ date, studentId, status, note });
@@ -114,5 +114,26 @@ describe("takeBackSeats", () => {
   it("leaves a student who has been given another seat since, and one seated since", () => {
     const now = [seat("a", "t5"), made[1], made[2], seat("c", "t1")];
     expect(takeBackSeats(now, made, before)).toEqual([now[0], now[3], before[1], before[2]]);
+  });
+});
+
+describe("takeBackRows", () => {
+  const row = (name: string, n = 1) => ({ name, n });
+  const before = [row("a"), row("b"), row("c")];
+  /** One changed, one taken out, one added. */
+  const made = [row("a", 2), row("c"), row("d")];
+
+  it("puts a list back as it was", () => {
+    expect(takeBackRows(made, made, before)).toEqual([row("c"), row("a"), row("b")]);
+    expect(takeBackRows(made.map((r) => ({ ...r })), made, before)).toHaveLength(3);
+  });
+
+  it("leaves what was added or taken out since", () => {
+    expect(takeBackRows([...made, row("e")], made, before)).toEqual([row("c"), row("e"), row("a"), row("b")]);
+    expect(takeBackRows([row("a", 2), row("d")], made, before)).toEqual([row("a"), row("b")]);
+  });
+
+  it("puts nothing back twice", () => {
+    expect(takeBackRows([...made, row("b")], made, before)).toEqual([row("c"), row("b"), row("a")]);
   });
 });

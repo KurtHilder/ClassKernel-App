@@ -40,7 +40,7 @@ export default function TopAppBar() {
   const roomOrigin = useRoomPageOrigin();
   const importOrigin = useImportPage((s) => s.origin);
   const back = sub
-    ? { label: `Back to ${title}`, go: sub.onBack }
+    ? { label: `Back to ${sub.backTo ?? title}`, go: sub.onBack }
     : onTool
       ? { label: `Back to the classroom: ${classroomPage}`, go: goToClassroom }
       : view === "layout"

@@ -391,6 +391,57 @@ export interface UserPrefs {
   topicLinks: Record<string, string>;
 }
 
+// ---------- the timetable ----------
+
+/** One lesson, or something else such as a duty, on a day of the cycle. */
+export interface TimetableEntry {
+  /** The day of the cycle, from 1. */
+  day: number;
+  /** HH:MM */
+  start: string;
+  end: string;
+  /** The class's name (its folder); "" if it isn't one of a class. */
+  className: string;
+  /** What it is, if it isn't a class's: "Break duty". */
+  name: string;
+  room: string;
+  /** "3" for period 3; "" if that isn't known. */
+  period: string;
+  /** What the calendar that it came from calls it, by which the same is known again next time; "" if it was typed. */
+  calendarTitle: string;
+}
+
+/** From the first school day to the last one, with the day of the cycle that the first one is. */
+export interface Term {
+  name: string;
+  /** YYYY-MM-DD */
+  from: string;
+  /** "" if the last day isn't known: then it goes on until the next one starts. */
+  to: string;
+  day: number;
+}
+
+/** A day, or several, within a term without school: a mid-term break. */
+export interface DayOff {
+  name: string;
+  from: string;
+  to: string;
+}
+
+/** When there is school, and how its days are counted. */
+export interface SchoolCalendar {
+  /** How many days there are before Day 1 comes round again. */
+  cycleDays: number;
+  /** week: the days keep to the week, and a day off takes its own with it. on: the count goes on after a day off. */
+  cycleKind: "week" | "on";
+  terms: Term[];
+  daysOff: DayOff[];
+  /** Whether South Africa's public holidays are days off. */
+  publicHolidays: boolean;
+}
+
+export const DEFAULT_SCHOOL_CALENDAR: SchoolCalendar = { cycleDays: 10, cycleKind: "week", terms: [], daysOff: [], publicHolidays: true };
+
 /** The examinations' share (%) of the weighted mark for a grade nobody has set. */
 export const DEFAULT_EXAM_WEIGHT = 50;
 

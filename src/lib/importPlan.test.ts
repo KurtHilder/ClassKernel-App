@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readTables, studentsIn } from "./classList";
-import { Choices, ClassPlan, Classes, NO_CHOICES, changesOf, inWords, leaverKey, planImport, questionsIn, schoolYear, withChange, withoutChange } from "./importPlan";
+import { Choices, ClassPlan, Classes, NO_CHOICES, changesOf, inWords, leaverKey, planImport, questionsIn, withChange, withoutChange } from "./importPlan";
 import { rowsOfText } from "./listFile";
 import { rosterWorkbook } from "./rosterSheet";
 import { ClassInfo, Student } from "./types";
@@ -46,7 +46,6 @@ describe("which class a list goes into", () => {
     expect(p).toMatchObject({ isNew: true, info: { name: "10A 2026", year: "10", subject: "Physical Sciences" }, problem: "" });
     // From November on, a new class is for next year.
     expect(planOf("10A\nBaker, Ben\nClark, Jane", having(), { today: "2026-11-02" })[0].info.name).toBe("10A 2027");
-    expect([schoolYear("2026-10-31"), schoolYear("2026-11-01"), schoolYear("2027-01-12")]).toEqual(["2026", "2027", "2027"]);
   });
 
   it("leaves the year out during the year if the other classes do, unless last year's class has the name", () => {

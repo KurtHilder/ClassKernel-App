@@ -46,6 +46,7 @@ Every page has the same frame:
 | Button | Opens |
 | --- | --- |
 | **Home** | Every class as a card, and your switched-on tools. |
+| **Timetable** | What's on now and what's next, with the way to that lesson. See [Timetable](13-timetable.md). |
 | **Attendance** | The register for the chosen class. |
 | **Seats** | Seating plans: place students by hand or **Randomise**. |
 | **Lesson** | The live lesson: the seating plan you tap to record behaviour. |
@@ -57,8 +58,8 @@ Every page has the same frame:
 | **Settings** | App settings, students, room layout, seating rules, tools and export. |
 
 **Alt** with a number goes to a page from the keyboard, counting down the rail: **Alt+1** is Home, **Alt+2**
-Attendance, and so on, with **Alt+9** for Settings. **Ctrl+K** opens the Tools list. Press **F1** on any screen for the list of every
-[keyboard shortcut](12-keyboard-shortcuts.md).
+Attendance, and so on, with **Alt+9** for Settings. Only Timetable is out of the row, on **Alt+0**. **Ctrl+K** opens the
+Tools list. Press **F1** on any screen for the list of every [keyboard shortcut](12-keyboard-shortcuts.md).
 
 Press the **☰** button at the top to expand the rail into a drawer with full names. The drawer also lists the
 [tools](09-teaching-tools.md) you've switched on. Press it again to collapse it. The app remembers your choice on
@@ -99,6 +100,9 @@ Home shows every active class as a card.
 
 A class with a colour (set on its [Class](02-setting-up-a-class.md#the-class-page-details-colour-and-notes) page)
 shows it along the top of its card and in the circle with its initials.
+
+Once your [timetable](13-timetable.md) is in, a strip above the classes shows the lesson that's on and the next one, and
+opens it.
 
 Below the classes is the **Tools** section, with a card for each tool you've switched on. **All tools** opens the list of
 every tool; opening one from there switches it on. Until you switch one on, there is a short note instead of cards.

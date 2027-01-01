@@ -41,10 +41,10 @@ another computer would (`src/lib/demoMissingFolder.ts`, used by `e2e/offline.e2e
 
 | Layer | Where | Notes |
 | --- | --- | --- |
-| UI | `src/components/` | React + TypeScript, built with Vite. Material Design 3 styling in `src/styles.css` (colours named by meaning in its `:root`, with dark values under `:root[data-theme="dark"]` for the screen only, so printing stays light, and the navy-and-gold scheme's roles under `:root[data-palette="navy"]` (and with `[data-theme="dark"]`); the theme choice lives in `lib/theme.ts` and `store/theme.ts`; each tool's own styles beside it in `src/plugins/`); dialogs share `components/Modal.tsx`; icons in `components/Icon.tsx`. Settings has a folder of its own (`components/settings/`, one file per tab or panel), as do the Marks screens (`components/marks/`), the page where the room is arranged (`components/room/`) and the one for importing students (`components/import/`). Charts with Recharts, Markdown with marked. |
-| State | `src/store/appStore.ts` | One Zustand store: the open class's data, preferences, navigation, dialogs and toasts. Every setter saves to disk straight away. Beside it: `roomEdit.ts` (each change on the room page, with its undo steps), `sharedRooms.ts` (one room for several classes) and `importStudents.ts` (carries out an import, and takes it back). |
+| UI | `src/components/` | React + TypeScript, built with Vite. Material Design 3 styling in `src/styles.css` (colours named by meaning in its `:root`, with dark values under `:root[data-theme="dark"]` for the screen only, so printing stays light, and the navy-and-gold scheme's roles under `:root[data-palette="navy"]` (and with `[data-theme="dark"]`); the theme choice lives in `lib/theme.ts` and `store/theme.ts`; each tool's own styles beside it in `src/plugins/`); dialogs share `components/Modal.tsx`; icons in `components/Icon.tsx`. Settings has a folder of its own (`components/settings/`, one file per tab or panel), as do the Marks screens (`components/marks/`), the page where the room is arranged (`components/room/`), the one for importing students (`components/import/`) and the timetable (`components/timetable/`). Charts with Recharts, Markdown with marked. |
+| State | `src/store/appStore.ts` | One Zustand store: the open class's data, preferences, navigation, dialogs and toasts. Every setter saves to disk straight away. Beside it: `roomEdit.ts` (each change on the room page, with its undo steps), `sharedRooms.ts` (one room for several classes), `importStudents.ts` (carries out an import, and takes it back) and `timetable.ts` (from a lesson to its class, and changes to the timetable with their undo). |
 | Hooks | `src/hooks/` | The live lesson (`useLessonSession`), batch entry and the animated seat shuffle, shared by the room plan and the side panel. The keyboard: the keys that work on every screen (`useAppShortcuts`) and a page's single letters (`usePageKeys`), with the list F1 shows and the rules they share in `lib/shortcuts.ts` (a unit test checks the user guide names every key). |
-| Domain logic | `src/lib/` | Pure, unit-tested modules: `seating.ts` (seat assigner), `stats.ts` (marks, weighting, ranks) and `insights.ts` (dashboards, reports, written summaries), `lessons.ts` (seating insights), `exporter.ts` + `xlsx.ts` (spreadsheet export, with a small built-in `.xlsx` writer instead of a dependency), `markSheet.ts` (marks templates and their import, read by the built-in `xlsxRead.ts`), `rosterSheet.ts` (the workbook of classes and students), the import of class lists (see [Reading class lists](#reading-class-lists)), `questionMarks.ts` (marks moving with their questions, their totals, and the questions' ids), `undo.ts` (taking one change back), `roomGeometry.ts` (where things stand in the room), `roomArrangements.ts` (rows, groups, a horseshoe), `roomHistory.ts` (undo steps on the room page) and `sharedRooms.ts` (who keeps their seat in another room), `format.ts` (SA number formatting), `time.ts` (UTC storage, zone display), `pin.ts`, `privacy.ts`. |
+| Domain logic | `src/lib/` | Pure, unit-tested modules: `seating.ts` (seat assigner), `stats.ts` (marks, weighting, ranks) and `insights.ts` (dashboards, reports, written summaries), `lessons.ts` (seating insights), `exporter.ts` + `xlsx.ts` (spreadsheet export, with a small built-in `.xlsx` writer instead of a dependency), `markSheet.ts` (marks templates and their import, read by the built-in `xlsxRead.ts`), `rosterSheet.ts` (the workbook of classes and students), the import of class lists (see [Reading class lists](#reading-class-lists)), the timetable (see [The timetable and the school's calendar](#the-timetable-and-the-schools-calendar)), `questionMarks.ts` (marks moving with their questions, their totals, and the questions' ids), `undo.ts` (taking one change back), `roomGeometry.ts` (where things stand in the room), `roomArrangements.ts` (rows, groups, a horseshoe), `roomHistory.ts` (undo steps on the room page) and `sharedRooms.ts` (who keeps their seat in another room), `format.ts` (SA number formatting), `time.ts` (UTC storage, zone display), `pin.ts`, `privacy.ts`. |
 | Storage | `src/lib/repo.ts`, `src/lib/csv.ts`, `src/lib/dataRows.ts`, `src/lib/fs.ts` | `repo.ts` maps everything onto the `.csv` / `.md` files (see [Data file reference](data-files.md)). `fs.ts` is either the Tauri backend or an in-memory file system for demo mode, wrapped in `MirrorFS` (repeats each save in this computer's copy, or works in that copy under the data folder's own paths) and `QueuedFS` (writes to one file in order, a burst collapsed, all held back while something needs the folder to stay as it is). |
 | This computer's copy | `src/lib/offline.ts`, `src/lib/batchSync.ts`, `src/lib/merge.ts`, `src/lib/totals.ts`, `src/lib/clashes.ts` | `offline.ts`: the copy itself, its starting point and the marker, and the decision at boot. `batchSync.ts` sends this computer's changes to the data folder, in batches while it's there and all at once when it's back, with a 3-way, row-by-row join (`merge.ts`; `FILE_RULES` in `repo.ts` says how each file joins). `totals.ts` then puts right the totals of tests marked per question and what those tests are out of, and `clashes.ts` says in words what both computers changed. |
 | Tools | `src/plugins/` | Optional tools, compiled in and lazily loaded, switched on in Settings → Tools. See [`src/plugins/README.md`](../src/plugins/README.md) to add one. |
@@ -73,7 +73,29 @@ A wrong guess must be easy to see and to put right, and what can't be known is a
 for the same person, and nobody is taken out without a tick. For a list that isn't read well, first add a made-up one of
 the same kind to `classList.test.ts` or `listFile.test.ts`: never a real one, as the repository is public.
 
-Design points worth keeping:
+### The timetable and the school's calendar
+
+A lesson isn't on a date but on a **day of the cycle** (`TimetableEntry`), and dates are turned into those days:
+
+- **`schoolDays.ts`** says which day of the cycle a date is, or why there's no school. It counts from the first day of the
+  term, which has the number that the teacher gave it, in one of two ways (`cycleKind`). The public holidays are worked out
+  by `publicHolidays.ts` from the Act and the date of Easter: no list to keep up to date.
+- **`timetable.ts`** finds what's on now and next (`nowAndNext`), and has the words for it.
+
+A calendar becomes a timetable in steps, like a class list:
+
+1. **`calendarFile.ts`** opens the file, and **`ics.ts`** reads what's in it from half a year ago to a year ahead: time zones,
+   also by the names that Outlook gives them, and events that come back, with the dates that were moved or taken out.
+2. **`calendarLessons.ts`** puts things with the same name together, decides which are lessons and of which class, and finds
+   the lessons of each day of the cycle: what's there on at least half of that day's dates. **`calendarTerms.ts`** looks
+   for the terms and the days off.
+3. **`calendarPlan.ts`** works out what would come of it, with what the teacher chose (`CalendarChoices`). It changes
+   nothing. The page shows this plan, and **Use this timetable** saves it.
+
+A calendar can have anything in it. So what isn't plainly a lesson is left out until the teacher says otherwise, it's never
+written to a file, and the page forgets it all when it's closed (`components/timetable/state.ts`).
+
+### Design points worth keeping
 
 - **Plain files, written atomically.** Every write goes to a temporary file, is flushed to the disk, and is then renamed
   over the original, so a sync client never sees half a file and a power cut doesn't leave a damaged one. (Without the
@@ -181,12 +203,13 @@ would stop the SmartScreen warning when the installer is first run; the project 
   insights, the spreadsheet export, the seat lock, the PIN, table grouping, time zones and the tools' maths (the
   motion graphs are checked by differentiating the position and integrating the velocity back). They run in CI.
 - **Browser tests** — `e2e/*.e2e.ts`, run by Playwright against the built app in demo mode, with a fresh demo
-  class for every test and a fake microphone for the noise meter. They cover every page and Settings tab, importing the
-  class lists in `e2e/lists/` (made-up names, in files made by the programs that school systems use), a lesson from
-  register to End lesson, changing class part-way through something, marking (including the row highlighting) and each
-  tool, and fail if anything reaches the browser console as an error (except `page-crash.e2e.ts`, which breaks a page on
-  purpose). `tools-site.e2e.ts` does the same for the tools website, served on a second port. They run in CI beside the
-  installer build (a failure shows on the pull request but doesn't stop the installer).
+  class for every test and a fake microphone for the noise meter. They cover every page and Settings tab, the timetable
+  at set times of a school year (`e2e/calendars.ts` makes the calendars), importing the class lists in `e2e/lists/`
+  (made-up names, in files made by the programs that school systems use), a lesson from register to End lesson, changing
+  class part-way through something, marking (including the row highlighting) and each tool, and fail if anything reaches
+  the browser console as an error (except `page-crash.e2e.ts`, which breaks a page on purpose). `tools-site.e2e.ts` does
+  the same for the tools website, served on a second port. They run in CI beside the installer build (a failure shows on
+  the pull request but doesn't stop the installer).
 
 ## The screenshots
 

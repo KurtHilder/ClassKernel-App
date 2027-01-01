@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboutClass, classIn, classKey, gradeIn, isNoTitle } from "./classTitles";
+import { aboutClass, classIn, classKey, gradeIn, isNoTitle, isOtherClass, letterIn, letterOf, schoolYear } from "./classTitles";
 
 describe("the class that a title names", () => {
   it.each([
@@ -42,5 +42,15 @@ describe("what the name of a class says", () => {
     expect(new Set(keys).size).toBe(1);
     expect(classKey("10B")).not.toBe(keys[0]);
     expect(classKey("G08 - Key C")).toBe(classKey("8 Key C"));
+  });
+
+  it("finds the grade and the letter, at the start of a name or anywhere in a text", () => {
+    expect(["7B-Science", "Grade 10 A", "10A2 PHSC", "Key L", "10A/B", "PHSC 10A"].map(letterOf)).toEqual(["7b", "10a", "10a2", "", "", "10a"]);
+    expect(["Lab 2: PHSC 10A (test)", "PHSC10A", "Gr. 9 C", "10A - Newton's 2nd law", "G08D", "10 a.m. staff meeting", "Lunch at 10am", "Room 21B", "10A/B", "08:15 briefing"].map(letterIn)).toEqual(["10a", "10a", "9c", "10a", "8d", "", "", "", "", ""]);
+    expect([isOtherClass("10A", "10B PHSC"), isOtherClass("10A", "Key L"), isOtherClass("10A", "Grade 10 A")]).toEqual([true, false, false]);
+  });
+
+  it("is for next year from November on", () => {
+    expect([schoolYear("2026-10-31"), schoolYear("2026-11-01"), schoolYear("2027-01-12")]).toEqual(["2026", "2027", "2027"]);
   });
 });

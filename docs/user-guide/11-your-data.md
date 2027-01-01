@@ -12,6 +12,7 @@ ClassroomData/
   behaviours.csv, topics.csv, cognitive_levels.csv,
   settings.csv, timer_presets.csv,
   note_sections.csv                      app-wide settings and lists
+  timetable.csv, school_calendar.csv     your timetable, and the school's cycle, terms and days off
   classes/
     10A Physical Sciences/               one folder per class
       class.md                           details and notes

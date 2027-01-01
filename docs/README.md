@@ -1,7 +1,7 @@
 # ClassKernel documentation
 
-ClassKernel is an offline classroom manager for teachers: the register, seating plans, a live lesson you run from
-the seating plan, behaviour, marks, dashboards and parent reports, plus optional teaching tools. Everything is
+ClassKernel is an offline classroom manager for teachers: your timetable, the register, seating plans, a live lesson you
+run from the seating plan, behaviour, marks, dashboards and parent reports, plus optional teaching tools. Everything is
 saved as plain files in a folder you choose.
 
 ![ClassKernel's Home page](images/home.png)
@@ -22,6 +22,7 @@ For a short tour with numbered pictures, see the [README](../README.md).
 10. [Settings](user-guide/10-settings.md) — every tab (General, Behaviour, Teaching mode, Assessments, Tools, Export, and the class's Students, Room layout and Seating rules), and the spreadsheet export
 11. [Your data and backups](user-guide/11-your-data.md) — where data lives, syncing, sending changes to Google Drive in batches, backups and restore, if Google Drive isn't ready, troubleshooting
 12. [Keyboard shortcuts](user-guide/12-keyboard-shortcuts.md) — every key: F1 for the list, Alt and a number for the pages, Ctrl+K for the tools, the register and the lesson from the keyboard, Space for the simulations, and undo
+13. [Timetable](user-guide/13-timetable.md) — what's on now and next, with the way to that lesson; read your timetable from a calendar (.ics) or type it; the school's cycle, terms, holidays and public holidays
 
 ## Quick start
 
@@ -33,6 +34,9 @@ For a short tour with numbered pictures, see the [README](../README.md).
 4. **Seating** on the class's Home card, then **Randomise**. This starts the lesson and marks the class present.
 5. Mark any absences on **Attendance**, then teach from **Lesson**: tap a seat to record behaviour.
 6. Press **End lesson** at the end.
+
+**Timetable → Read it from a calendar** takes your timetable from Adam, Outlook or Google Calendar. From then on, Home and
+the [Timetable](user-guide/13-timetable.md) page show the next lesson, one click away.
 
 ## Reference
 

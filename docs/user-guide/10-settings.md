@@ -9,6 +9,7 @@ scrolls.
 | Tab | Covers | Applies to |
 | --- | --- | --- |
 | [General](#general) | Privacy, display size and colours, classes and students from a spreadsheet, time zone, parent-report header, data folder | The whole app |
+| [Timetable](#timetable) | The school's cycle, terms, holidays and public holidays | The whole app |
 | [Behaviour](#behaviour) | The behaviour buttons you tap during a lesson | Every class |
 | [Teaching mode](#teaching-mode) | Which teaching mode opens, where its buttons sit, the reseat PIN | The whole app |
 | [Assessments](#assessments) | Topic bank, cognitive levels, mark entry, levels or symbols, weighting | The whole app |
@@ -118,6 +119,23 @@ there is one; its **Update** button brings you here.
 For now the button says *"No update has been published yet"*, even when there is a newer version, because this copy's
 releases aren't signed for it yet. Until they are, update by downloading the newest installer and running it over the
 old one (see [Install](../../README.md#install)).
+
+## Timetable
+
+![Settings → Timetable](../images/settings-timetable.png)
+
+How your school counts its days. The [Timetable](13-timetable.md) page and the strip on Home go by it.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| **Days in the cycle** | 10 | After how many school days the timetable starts again. Two different weeks are 10 days. |
+| **If there's a day off on Day 2, the next school day is** | Day 3 | *Day 3*: the day is lost, and every second Monday stays Day 1 (in a cycle of 10). *Day 2*: the count waits, and goes on after the day off. |
+| **Terms and school holidays** | None yet | The first and last day of each term, and the day of the cycle it starts on. What's between two terms is a holiday. **Read the school's calendar** finds them in an .ics file. |
+| **South Africa's public holidays** | On | Days off, worked out for every year. **See them** lists them. |
+| **Other days off** | None yet | A mid-term break, a sports day, an election day. |
+
+The month on the right has the day of the cycle on every date, so you can see whether it's right. More under
+[The cycle, the terms and the holidays](13-timetable.md#the-cycle-the-terms-and-the-holidays).
 
 ## Behaviour
 

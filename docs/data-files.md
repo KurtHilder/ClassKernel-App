@@ -11,6 +11,7 @@ and its columns, for anyone who wants to read, check or repair the data outside 
 - The first row of every `.csv` is its column names.
 - **Dates** (`date`) are `YYYY-MM-DD` in the app's time zone. `YYYY/MM/DD`, as Excel can save them, is read as the same
   day. A date that starts with the day or month isn't, as it could mean two days.
+- **Times** of lessons are `HH:MM`, e.g. `08:30`. Excel can save that as `8:30`, `08:30:00` or `8:30 AM`: those are read too.
 - **Timestamps** (`timestamp`, `start`, `end`, `updated`) are ISO 8601 in UTC, e.g. `2026-10-08T07:45:12.345Z`.
 - **Numbers** are saved with a decimal point (`61.5`), so the files stay machine-readable, even though the app
   shows a decimal comma (`61,5`). A decimal comma in a file, as Excel saves it with South African settings, is read too,
@@ -37,6 +38,8 @@ and its columns, for anyone who wants to read, check or repair the data outside 
   cognitive_levels.csv        cognitive levels for tagging questions
   settings.csv                app-wide preferences
   timer_presets.csv           saved test-timer presets
+  timetable.csv               your lessons, by the day of the school's cycle
+  school_calendar.csv         the school's cycle, terms and days off
   classes/<class name>/       one folder per class (see below)
   layouts/<room name>/        rooms that several classes share: desks.csv + room.csv
   exports/                    spreadsheets saved with "Save to data folder"
@@ -117,6 +120,36 @@ Without the file, the defaults are *Work ethic*, *Behaviour*, *Assessment*, *Hom
 | `reading_minutes`, `writing_minutes` | Phase lengths. |
 | `display` | `circle`, `hourglass` or `flip`. |
 | `chime` | `true` / `false`. |
+
+### `timetable.csv`
+
+One row for every lesson of a cycle. Without the file, there is no timetable yet.
+
+| Column | Meaning |
+| --- | --- |
+| `day` | The day of the cycle, e.g. `6` for Day 6. |
+| `start`, `end` | When it starts and ends, e.g. `08:30`. |
+| `class` | The class's name. Empty for something without a class. |
+| `name` | What it's called if it has no class, e.g. `Break duty`. |
+| `room` | Optional. |
+| `period` | Optional, e.g. `2` or `3–4`. |
+| `calendar_title` | What the lesson is called in the calendar it was read from. Empty for a lesson that was typed. |
+
+Nothing else of a calendar is kept.
+
+### `school_calendar.csv`
+
+How the school counts its days: one row for each thing, of the kind in the first column.
+
+| `kind` | `name` | `from`, `to` | `day` |
+| --- | --- | --- | --- |
+| `cycle` | `week`: a day off takes its own day with it. `on`: the count goes on after it. | | The number of days in the cycle. |
+| `public_holidays` | `yes` or `no`: whether South Africa's public holidays are days off. They aren't listed: the app works them out. | | |
+| `term` | The term's name, e.g. `Term 1`. | Its first and last day. | The day of the cycle it starts on. |
+| `day_off` | What it's called, e.g. `Mid-term break`. | Its first and last day. | |
+
+A `term` without a name and a last day means that there are no term dates yet: the days are counted from that date. Without
+the file, the cycle has 10 days, there are no terms, and public holidays are days off.
 
 ## Class files: `classes/<class name>/`
 

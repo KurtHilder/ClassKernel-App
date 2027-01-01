@@ -11,7 +11,7 @@ import { toggleClassMenu } from "../components/ClassPicker";
  * all, see lib/shortcuts.ts):
  *
  *   F1 or ?      the shortcuts list, from anywhere (teaching mode too)
- *   Alt+1 … 9    the pages on the navigation rail, then Settings
+ *   Alt+1 … 9, 0 the pages on the navigation rail, and Settings
  *   Ctrl+K       the tools list
  *   Ctrl+O       the class menu
  *   Ctrl+Tab     back to whatever was in front before, like Alt+Tab between apps
@@ -58,10 +58,11 @@ export function useAppShortcuts(): void {
       if (app.focusMode || classViewUp()) return;
 
       // Alt with the number keys along the top (Alt with the number pad types a character in Windows).
-      if (e.altKey && !e.ctrlKey && /^Digit[1-9]$/.test(e.code)) {
+      const page = e.altKey && !e.ctrlKey && PAGE_KEYS.find((p) => e.code === `Digit${p.digit}`);
+      if (page) {
         e.preventDefault();
         leaveField();
-        app.setView(PAGE_KEYS[Number(e.code.slice(5)) - 1].view);
+        app.setView(page.view);
         return;
       }
       if (!e.ctrlKey || e.altKey) return;

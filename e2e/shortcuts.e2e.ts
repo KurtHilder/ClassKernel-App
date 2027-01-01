@@ -39,7 +39,9 @@ test("F1 and ? show the list of shortcuts and hide it again; Settings has it too
   await expect(list(page)).toHaveCount(0);
 });
 
-test("Alt and a number go to the pages, in the rail's order, with Settings on 9", async ({ page }) => {
+test("Alt and a number go to the pages, in the rail's order, with Settings on 9 and the timetable on 0", async ({ page }) => {
+  await page.keyboard.press("Alt+0");
+  await expect(title(page)).toHaveText("Timetable");
   await page.keyboard.press("Alt+2");
   await expect(title(page)).toHaveText("Attendance");
   await page.keyboard.press("Alt+7");
@@ -50,6 +52,7 @@ test("Alt and a number go to the pages, in the rail's order, with Settings on 9"
   await expect(title(page)).toHaveText("ClassKernel");
   // The rail's tooltips give the keys.
   await expect(page.locator(".nav-rail .nav-item", { hasText: "Attendance" })).toHaveAttribute("title", "Attendance (Alt+2)");
+  await expect(page.locator(".nav-rail .nav-item", { hasText: "Timetable" })).toHaveAttribute("title", "Timetable (Alt+0)");
   await expect(page.locator(".nav-rail .nav-item", { hasText: "Tools" })).toHaveAttribute("title", "Tools (Ctrl+K)");
 });
 

@@ -1,6 +1,6 @@
 # 12. Keyboard shortcuts
 
-[← Your data and backups](11-your-data.md) · [Contents](../README.md)
+[← Your data and backups](11-your-data.md) · [Contents](../README.md) · Next: [Timetable →](13-timetable.md)
 
 Everything in ClassKernel works with a tap or a click, so the keyboard is never needed. But at a desk, or with a
 wireless keyboard beside the board, a few keys save a lot of reaching for the mouse: one key per student for the
@@ -47,6 +47,7 @@ On every screen, unless a dialog is open.
 | **Ctrl+K** | Open the tools list: type to find a tool, **Enter** opens the first one found |
 | **Ctrl+O** | Open the class menu: **↑** and **↓** choose a class, **Enter** opens it |
 | **Alt+1** | Go to Home |
+| **Alt+0** | Go to Timetable |
 | **Alt+2** | Go to Attendance |
 | **Alt+3** | Go to Seats |
 | **Alt+4** | Go to Lesson |
@@ -174,7 +175,7 @@ While the tool is in front.
 
 **Alt** with a number goes straight to a page. The numbers follow the navigation rail from the top, so you can count
 down the rail to find one: **Alt+1** is Home, **Alt+2** Attendance, and so on to **Alt+8** for Class. Settings, at
-the foot of the rail, is **Alt+9**.
+the foot of the rail, is **Alt+9**. Only Timetable is out of the row: it's **Alt+0**.
 
 Use the number keys along the top of the keyboard, not the number pad: in Windows, **Alt** with the number pad types
 a special character instead.

@@ -16,7 +16,7 @@ export interface ReadSheet {
 
 // ---------- zip ----------
 
-interface ZipEntry {
+export interface ZipEntry {
   method: number;
   compressedSize: number;
   localOffset: number;
@@ -59,15 +59,21 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-/** The text of one of its files. (Some programs give every tag a prefix, <x:row> for <row>.) */
-async function entryText(bytes: Uint8Array, entries: Map<string, ZipEntry>, name: string): Promise<string | null> {
+/** One of its files; null if it isn't in there. */
+export async function entryBytes(bytes: Uint8Array, entries: Map<string, ZipEntry>, name: string): Promise<Uint8Array | null> {
   const e = entries.get(name);
   if (!e) return null;
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const start = e.localOffset + 30 + view.getUint16(e.localOffset + 26, true) + view.getUint16(e.localOffset + 28, true);
   const raw = bytes.subarray(start, start + e.compressedSize);
   if (e.method !== 0 && e.method !== 8) throw new Error("unsupported compression in the spreadsheet");
-  return new TextDecoder().decode(e.method === 8 ? await inflateRaw(raw) : raw).replace(/<(\/?)\w+:(?=\w)/g, "<$1");
+  return e.method === 8 ? inflateRaw(raw) : raw;
+}
+
+/** The text of one of its files. (Some programs give every tag a prefix, <x:row> for <row>.) */
+async function entryText(bytes: Uint8Array, entries: Map<string, ZipEntry>, name: string): Promise<string | null> {
+  const entry = await entryBytes(bytes, entries, name);
+  return entry && new TextDecoder().decode(entry).replace(/<(\/?)\w+:(?=\w)/g, "<$1");
 }
 
 // ---------- xml ----------

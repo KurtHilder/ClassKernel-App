@@ -3,6 +3,7 @@ import { enableTools, expect, nav, reveal, settingsTab, test } from "../../e2e/f
 import { tiltTo } from "../../e2e/sensorFeeds";
 import { Callout, callouts, clearCallouts, modal, openTool, panel, prep, seats, shot, shotOf, toTop } from "./camera";
 import { firstLists, newerLists, pressImport, readFile } from "./classLists";
+import { MONDAY, addClasses, at, readCalendars } from "./timetable";
 
 // The README's pictures: the app's main pages with their parts numbered, in
 // the order the README explains them below each picture. If you add, take out
@@ -67,6 +68,25 @@ test("importing class lists", async ({ page }) => {
     { at: [group("new"), last("new")], corner: "tl", pad: 0 },
     { at: [group("missing"), last("missing")], corner: "tl", pad: 0 },
     { at: page.locator(".import-foot .primary"), corner: "tl", pad: 4 },
+  ]);
+});
+
+test("the timetable", async ({ page }) => {
+  await prep(page);
+  await at(page, MONDAY);
+  await addClasses(page);
+  await nav(page, "Timetable");
+  await button(page, "Read it from a calendar").click();
+  await readCalendars(page);
+  await button(page, "Use this timetable").click();
+  await numbered(page, "readme-timetable", [
+    { at: page.getByRole("region", { name: "Now", exact: true }), corner: "tr", pad: 2 },
+    { at: page.getByRole("region", { name: "Next", exact: true }), corner: "tr", pad: 2 },
+    { at: page.locator(".tt-list").getByRole("button", { name: "Day 6", exact: true }), corner: "tr" },
+    { at: page.locator(".tt-list ul"), corner: "br", pad: 3 },
+    { at: button(page, "Whole cycle"), corner: "br", pad: 3 },
+    { at: button(page, "Read a calendar"), corner: "tl", pad: 3 },
+    { at: button(page, "Cycle and term dates"), corner: "tr", pad: 3 },
   ]);
 });
 

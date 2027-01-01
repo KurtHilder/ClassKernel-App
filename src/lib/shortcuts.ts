@@ -24,23 +24,28 @@ export interface ShortcutGroup {
   items: readonly Shortcut[];
 }
 
-/** The pages Alt+1 to Alt+9 go to: the navigation rail from the top, then Settings at its foot. */
-export const PAGE_KEYS: ReadonlyArray<{ view: View; name: string }> = [
-  { view: "home", name: "Home" },
-  { view: "attendance", name: "Attendance" },
-  { view: "seating", name: "Seats" },
-  { view: "lesson", name: "Lesson" },
-  { view: "behaviourLog", name: "Behaviour log" },
-  { view: "notes", name: "Notes" },
-  { view: "assessments", name: "Marks" },
-  { view: "classInfo", name: "Class" },
-  { view: "settings", name: "Settings" },
+/**
+ * The pages that Alt with a number goes to: the navigation rail from the top,
+ * then Settings at its foot. (The timetable came last, and took the 0, so that
+ * the others kept the numbers that teachers know.)
+ */
+export const PAGE_KEYS: ReadonlyArray<{ view: View; name: string; digit: string }> = [
+  { view: "home", name: "Home", digit: "1" },
+  { view: "timetable", name: "Timetable", digit: "0" },
+  { view: "attendance", name: "Attendance", digit: "2" },
+  { view: "seating", name: "Seats", digit: "3" },
+  { view: "lesson", name: "Lesson", digit: "4" },
+  { view: "behaviourLog", name: "Behaviour log", digit: "5" },
+  { view: "notes", name: "Notes", digit: "6" },
+  { view: "assessments", name: "Marks", digit: "7" },
+  { view: "classInfo", name: "Class", digit: "8" },
+  { view: "settings", name: "Settings", digit: "9" },
 ];
 
 /** The Alt+number key for a page, or "" for a page without one. */
 export function pageKey(view: View): string {
-  const at = PAGE_KEYS.findIndex((p) => p.view === view);
-  return at < 0 ? "" : `Alt+${at + 1}`;
+  const page = PAGE_KEYS.find((p) => p.view === view);
+  return page ? `Alt+${page.digit}` : "";
 }
 
 /** A tooltip with its key: "Pick a student (P)". */
@@ -57,7 +62,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
       { keys: [["F1"], ["?"]], does: "Show or hide this list" },
       { keys: [["Ctrl", "K"]], does: "Open the tools list: type to find a tool, Enter opens the first one found" },
       { keys: [["Ctrl", "O"]], does: "Open the class menu: ↑ and ↓ choose a class, Enter opens it" },
-      ...PAGE_KEYS.map((p, i) => ({ keys: [["Alt", String(i + 1)]], does: `Go to ${p.name}` })),
+      ...PAGE_KEYS.map((p) => ({ keys: [["Alt", p.digit]], does: `Go to ${p.name}` })),
       { keys: [["Ctrl", "Z"]], does: "Undo the last change while its Undo button is showing (not while you type in a box)" },
       { keys: [["Esc"]], does: "Close a dialog, menu or pop-up" },
     ],
