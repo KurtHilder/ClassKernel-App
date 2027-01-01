@@ -7,7 +7,7 @@
  * the .csv and .md files it writes. Everything else that may sit in the
  * folder is left alone, never sent, joined or taken in: a desktop.ini, a PDF
  * or spreadsheet saved there, Excel's "~$" lock files, temp files, and
- * anything in a hidden folder (a deleted room's .trash-… folder).
+ * anything in a hidden folder (a deleted room's or class's .trash-… folder).
  * Reading one of those as text would fail and stop the whole send.
  */
 export function isDataFile(rel: string): boolean {

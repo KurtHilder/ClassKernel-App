@@ -15,7 +15,7 @@ const app = () => useApp.getState();
 
 /** One after the other: a second tap, or an Undo, starts from what the first has done. */
 let last: Promise<unknown> = Promise.resolve();
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
+export function inTurn<T>(work: () => Promise<T>): Promise<T> {
   const mine = last.then(work, work);
   last = mine;
   return mine;

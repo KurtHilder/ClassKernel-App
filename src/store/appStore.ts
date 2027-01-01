@@ -81,6 +81,7 @@ export type View =
   | "roster"
   | "attendance"
   | "layout"
+  | "import"
   | "seating"
   | "lesson"
   | "behaviourLog"
@@ -391,12 +392,6 @@ export interface AppState {
   createClass(info: ClassInfo): Promise<boolean>;
   /** Every class's students, read from disk (the current class's from memory). */
   loadAllStudents(): Promise<Map<string, Student[]>>;
-  /**
-   * Write a classes-and-students import: each class's details, and the full
-   * student list of each class it touched. Opens the first new class when no
-   * class was open.
-   */
-  importRoster(classes: ClassInfo[], students: Map<string, Student[]>): Promise<void>;
   openClass(name: string): Promise<void>;
   /** False when it couldn't be saved (the save-error banner says so). */
   updateClassInfo(info: ClassInfo): Promise<boolean>;
@@ -1131,21 +1126,6 @@ export const useApp = create<AppState>((set, get) => {
     if (!dataDir) return out;
     for (const c of classes) out.set(c.name, c.name === currentClass ? students : await repo.loadStudents(dataDir, c.name));
     return out;
-  },
-
-  async importRoster(classes, students) {
-    const { dataDir, currentClass, classes: before } = get();
-    if (!dataDir) return;
-    for (const { name } of classes) if (!before.some((c) => c.name === name)) folderFinds().startAfresh(repo.classDir(dataDir, name));
-    await guarded("classes and students", async () => {
-      await repo.allSaved([
-        ...classes.map((info) => repo.saveClassInfo(dataDir, info)),
-        ...[...students].map(([name, list]) => repo.saveStudents(dataDir, name, list)),
-      ]);
-    });
-    set({ classes: await repo.listClasses(dataDir) });
-    if (currentClass && students.has(currentClass)) set({ students: students.get(currentClass)! });
-    else if (!currentClass && classes.length) await get().openClass(classes[0].name);
   },
 
   async openClass(name) {

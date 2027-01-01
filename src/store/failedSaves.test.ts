@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getFS } from "../lib/fs";
+import { NO_CHOICES } from "../lib/importPlan";
 import * as repo from "../lib/repo";
 import { mayClose, saveBeforeClosing } from "./appStore";
+import { importStudents, loadClasses, planFor } from "./importStudents";
 import { AT_FIRST, REAL, app, disk, launch, newComputer, onScreen, type, useSettings } from "./testFolder";
 
 // A file that can't be written for a moment (it's open in Excel, say) while
@@ -89,11 +91,12 @@ it("the newest version is the one that's saved in the end", async () => {
   expect(marksIn()).toEqual([5, 4, 4]);
 });
 
-it("a roster import saves the classes that it can, and the rest later", async () => {
+it("an import saves the classes that it can, and the rest later", async () => {
   locked = ["12C/class.md"];
-  const info = (name: string) => ({ name, year: "12", subject: "PS", room: "", notes: "", archived: false, color: "" });
-  const list = [{ id: "s1", firstName: "Test", lastName: "One", adamNo: "", gender: "", flags: "", notes: "" }] as unknown as Parameters<typeof repo.saveStudents>[2];
-  await app().importRoster([info("12C"), info("12D")], new Map([["12C", list], ["12D", list]]));
+  const student = { key: "1", last: "One", first: "Test", adamNo: "", gender: "", flags: "", notes: "", id: "" };
+  const lists = ["12C", "12D"].map((title) => ({ key: title, title, grade: "12", subject: "PS", room: "", students: [{ ...student, key: title }] }));
+  const what = { lists, choices: NO_CHOICES, isExact: true, openClass: null };
+  expect(await importStudents(what, planFor(what, await loadClasses()))).toBeNull();
   expect(app().saveError).toEqual({ label: "classes and students" });
   expect(fileOf("students.csv", "12D")).toContain("Test");
   locked = [];

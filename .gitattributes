@@ -1,0 +1,2 @@
+# Files for tests that git could take for text, and change the line ends of.
+e2e/lists/* binary

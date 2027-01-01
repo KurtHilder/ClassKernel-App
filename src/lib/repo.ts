@@ -188,6 +188,21 @@ export async function renameClass(dataDir: string, oldName: string, newName: str
   await getFS().rename(classDir(dataDir, oldName), classDir(dataDir, newName));
 }
 
+/** Whether there's nothing in a class but its details and its list of students. */
+export async function isOnlyList(dataDir: string, className: string): Promise<boolean> {
+  const files = await getFS().listDir(classDir(dataDir, className));
+  return files.every((e) => !e.isDir && ["class.md", "students.csv", "desktop.ini"].includes(e.name));
+}
+
+/**
+ * Take a class out of the data folder's classes. Nothing is deleted for good:
+ * its folder goes to one that ClassKernel leaves alone. (That's not in
+ * classes/, where older versions of the app would show it as a class.)
+ */
+export async function deleteClass(dataDir: string, className: string): Promise<void> {
+  await getFS().rename(classDir(dataDir, className), p(dataDir, `.trash-${className}-${Date.now()}`));
+}
+
 // ---------- generic CSV helpers ----------
 
 let onFileRead: ((path: string, text: string) => void) | null = null;

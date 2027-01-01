@@ -10,6 +10,8 @@ export interface ReadSheet {
   name: string;
   /** Row by row from the top, each cell as text ("" when empty). */
   rows: string[][];
+  /** Whether Excel doesn't show it: it holds a workbook's workings. */
+  isHidden?: boolean;
 }
 
 // ---------- zip ----------
@@ -20,7 +22,8 @@ interface ZipEntry {
   localOffset: number;
 }
 
-function zipEntries(bytes: Uint8Array): Map<string, ZipEntry> {
+/** The files in a .zip, by name: an .xlsx is one, and so are many others. */
+export function zipEntries(bytes: Uint8Array): Map<string, ZipEntry> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   // The end-of-central-directory record sits in the last 22 bytes plus any comment.
   let eocd = -1;
@@ -56,6 +59,7 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+/** The text of one of its files. (Some programs give every tag a prefix, <x:row> for <row>.) */
 async function entryText(bytes: Uint8Array, entries: Map<string, ZipEntry>, name: string): Promise<string | null> {
   const e = entries.get(name);
   if (!e) return null;
@@ -63,7 +67,7 @@ async function entryText(bytes: Uint8Array, entries: Map<string, ZipEntry>, name
   const start = e.localOffset + 30 + view.getUint16(e.localOffset + 26, true) + view.getUint16(e.localOffset + 28, true);
   const raw = bytes.subarray(start, start + e.compressedSize);
   if (e.method !== 0 && e.method !== 8) throw new Error("unsupported compression in the spreadsheet");
-  return new TextDecoder().decode(e.method === 8 ? await inflateRaw(raw) : raw);
+  return new TextDecoder().decode(e.method === 8 ? await inflateRaw(raw) : raw).replace(/<(\/?)\w+:(?=\w)/g, "<$1");
 }
 
 // ---------- xml ----------
@@ -149,15 +153,16 @@ export async function readXlsx(bytes: Uint8Array): Promise<ReadSheet[]> {
     if (id && target) targets.set(id, target);
   }
   const sharedXml = (await entryText(bytes, entries, "xl/sharedStrings.xml")) ?? "";
-  const shared = [...sharedXml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textRuns(m[1]));
+  const shared = [...sharedXml.matchAll(/<si>([\s\S]*?)<\/si>|<si\s*\/>/g)].map((m) => textRuns(m[1] ?? ""));
 
   const sheets: ReadSheet[] = [];
   for (const m of workbook.matchAll(/<sheet\b[^>]*>/g)) {
     const name = attr(m[0], "name") ?? `Sheet${sheets.length + 1}`;
-    const id = attr(m[0], "r:id");
+    const id = /\s\w+:id="([^"]*)"/.exec(m[0])?.[1];
     const target = id ? targets.get(id) : undefined;
     const xml = target ? await entryText(bytes, entries, partPath(target)) : null;
-    sheets.push({ name, rows: xml ? sheetRows(xml, shared) : [] });
+    const isHidden = /^(?:very)?hidden$/i.test(attr(m[0], "state") ?? "");
+    sheets.push({ name, rows: xml ? sheetRows(xml, shared) : [], ...(isHidden ? { isHidden } : {}) });
   }
   return sheets;
 }

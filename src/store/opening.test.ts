@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getFS } from "../lib/fs";
 import { localPaths, readSource } from "../lib/offline";
+import { NO_CHOICES } from "../lib/importPlan";
 import * as repo from "../lib/repo";
 import { folderTiming, sendWhileHidden, useApp } from "./appStore";
+import { importStudents, loadClasses, planFor } from "./importStudents";
 import { AT_FIRST, REAL, app, atStep, beforeRead, close, cutShort, disk, everywhere, hide, inFiles, launch, newComputer, onScreen, open, sent, type, typeThere, useSettings } from "./testFolder";
 
 // Google Drive may not show a class's files at the very moment that the app
@@ -144,12 +146,13 @@ describe("with no copy kept on this computer", () => {
     const info = { name: "10A", year: "10", subject: "PS", room: "", notes: "", archived: false, color: "" };
     expect(await app().createClass(info)).toBe(true);
     expect(app()).toMatchObject({ currentClass: "10A", students: [], marks: [] });
-    // The same with a class list from a spreadsheet.
+    // The same with an imported class list.
     hide(itsFiles);
     await app().openFolder(REAL, { kind: "data" });
-    await app().importRoster([info], new Map([["10A", [repo.parseStudents("id,first_name,last_name\r\nzoe,Zoe,Adams\r\n")[0]]]]));
-    await app().openClass("10A");
-    expect(app()).toMatchObject({ currentClass: "10A", students: [{ id: "zoe" }] });
+    const zoe = { key: "1", last: "Adams", first: "Zoe", adamNo: "", gender: "", flags: "", notes: "", id: "" };
+    const what = { lists: [{ key: "1", title: "10A", grade: "10", subject: "PS", room: "", students: [zoe] }], choices: NO_CHOICES, isExact: true, openClass: null };
+    expect(await importStudents(what, planFor(what, await loadClasses()))).toBeNull();
+    expect(app()).toMatchObject({ currentClass: "10A", students: [{ firstName: "Zoe", lastName: "Adams" }], marks: [] });
   });
 });
 

@@ -297,6 +297,10 @@ describe("what the app finds in the data folder itself", () => {
     // Something new is made under that name.
     mirror.startAfresh(`${CK}/classes/10A`);
     expect(notShown()).toEqual([]);
+    // A backup that's looked through only now has it from before.
+    mirror.expect(["classes/10A/notes.csv", "classes/10B/notes.csv"]);
+    expect(notShown()).toEqual([]);
+    expect(mirror.expected()).toEqual(["classes/10B/notes.csv"]);
   });
 
   it("goes with a class when it's renamed", async () => {
@@ -307,6 +311,10 @@ describe("what the app finds in the data folder itself", () => {
     disk.files.delete(`${CK}/classes/10A Physics/marks.csv`);
     await fs.readTextIfExists(`${CK}/classes/10A Physics/marks.csv`);
     expect(mirror.notShown(`${CK}/classes/10A Physics`)).toEqual(["classes/10A Physics/marks.csv"]);
+    // And back again.
+    await disk.writeAtomic(`${CK}/classes/10A Physics/marks.csv`, "m");
+    await fs.rename(`${CK}/classes/10A Physics`, `${CK}/classes/10A`);
+    expect(mirror.expected()).toEqual([MARKS]);
   });
 
   it("isn't kept for this computer's copy, or for another folder", async () => {

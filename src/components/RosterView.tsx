@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useApp, useAppPick } from "../store/appStore";
 import { newId } from "../lib/id";
 import { Student } from "../lib/types";
@@ -6,8 +5,9 @@ import { attendanceByStudent, behaviourByStudent } from "../lib/stats";
 import PrivacyGate from "./PrivacyGate";
 import { DASHBOARDS_ID } from "../plugins/registry";
 import Icon from "./Icon";
-import Modal from "./Modal";
-import RosterSheetTools from "./RosterSheetTools";
+import TemplateButton from "./import/TemplateButton";
+import { openImportPage } from "./import/state";
+import { openSettingsTab } from "./settings/SettingsView";
 import { fmtSigned } from "../lib/format";
 import { putBack, putBackSeats } from "../lib/undo";
 
@@ -37,7 +37,6 @@ export default function RosterView() {
   );
   // The dashboard shortcut is there only while the dashboards plugin is switched on.
   const dashboardsOn = userPrefs.enabledPlugins.includes(DASHBOARDS_ID);
-  const [showImport, setShowImport] = useState(false);
   const attSummaries = attendanceByStudent(attendance);
   const bhSummaries = behaviourByStudent(behaviourEvents);
 
@@ -82,8 +81,14 @@ export default function RosterView() {
       <div className="view-header">
         <span className="muted">{students.length} students</span>
         <div className="spacer" />
-        {currentClass && <RosterSheetTools oneClass={currentClass} />}
-        <button onClick={() => setShowImport(true)}>Import list…</button>
+        {currentClass && (
+          <>
+            <TemplateButton oneClass={currentClass} />
+            <button onClick={() => openImportPage({ name: "Settings", go: () => openSettingsTab("students") }, currentClass)}>
+              <Icon name="unarchive" size={18} /> Import students…
+            </button>
+          </>
+        )}
         <button className="primary" onClick={addStudent}>
           <Icon name="add" size={20} /> Add student
         </button>
@@ -173,7 +178,7 @@ export default function RosterView() {
           {students.length === 0 && (
             <tr>
               <td colSpan={9} className="empty-row">
-                No students yet — add them one by one or paste a whole list with “Import list…”.
+                No students yet — import the class list with “Import students…”, or add them one by one.
               </td>
             </tr>
           )}
@@ -181,68 +186,6 @@ export default function RosterView() {
       </table>
 
       </PrivacyGate>
-      {showImport && (
-        <ImportModal
-          onClose={() => setShowImport(false)}
-          onImport={(imported) => {
-            void setStudents([...students, ...imported]);
-            showToast(`Imported ${imported.length} students`);
-            setShowImport(false);
-          }}
-        />
-      )}
     </div>
-  );
-}
-
-function ImportModal({ onClose, onImport }: { onClose: () => void; onImport: (students: Student[]) => void }) {
-  const [text, setText] = useState("");
-
-  // Accepts "First Last" per line, or CSV-ish "Last, First".
-  const parse = (): Student[] => {
-    return text
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean)
-      .map((line) => {
-        let first = "";
-        let last = "";
-        if (line.includes(",")) {
-          const [l, f] = line.split(",");
-          last = l.trim();
-          first = (f ?? "").trim();
-        } else {
-          const parts = line.split(/\s+/);
-          first = parts[0] ?? "";
-          last = parts.slice(1).join(" ");
-        }
-        return { id: newId("s"), firstName: first, lastName: last, adamNo: "", gender: "", flags: "", notes: "" };
-      });
-  };
-
-  const preview = parse();
-
-  return (
-    <Modal title="Import students" onClose={onClose}>
-      <p className="muted">
-        Paste one student per line — either <b>First Last</b> or <b>Last, First</b> (as copied from a school report or
-        spreadsheet column).
-      </p>
-      <textarea
-        autoFocus
-        rows={10}
-        style={{ width: "100%" }}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder={"Amelia Adams\nBen Baker\nClark, Chloe"}
-      />
-      <div className="actions">
-        <span className="muted grow">{preview.length} students detected</span>
-        <button onClick={onClose}>Cancel</button>
-        <button className="primary" disabled={preview.length === 0} onClick={() => onImport(preview)}>
-          Import {preview.length || ""}
-        </button>
-      </div>
-    </Modal>
   );
 }

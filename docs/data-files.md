@@ -41,6 +41,7 @@ and its columns, for anyone who wants to read, check or repair the data outside 
   layouts/<room name>/        rooms that several classes share: desks.csv + room.csv
   exports/                    spreadsheets saved with "Save to data folder"
   backups/<YYYY-MM-DD_hhmmss>/  older automatic snapshots (now kept on this computer; see below)
+  .trash-<class name>-<number>/ a class that an import made, with its list, once the import was taken back; can be deleted
 ```
 
 ## App-wide files

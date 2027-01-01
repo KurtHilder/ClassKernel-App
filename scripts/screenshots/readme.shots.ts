@@ -2,6 +2,7 @@ import { Page } from "@playwright/test";
 import { enableTools, expect, nav, reveal, settingsTab, test } from "../../e2e/fixtures";
 import { tiltTo } from "../../e2e/sensorFeeds";
 import { Callout, callouts, clearCallouts, modal, openTool, panel, prep, seats, shot, shotOf, toTop } from "./camera";
+import { firstLists, newerLists, pressImport, readFile } from "./classLists";
 
 // The README's pictures: the app's main pages with their parts numbered, in
 // the order the README explains them below each picture. If you add, take out
@@ -42,20 +43,41 @@ test("home, with three classes and some tools", async ({ page }) => {
     { at: page.locator(".nav-rail"), corner: "tr", pad: -3 },
     { at: page.locator(".top-bar .class-picker"), corner: "bl" },
     { at: page.locator(".class-card").first(), corner: "tl" },
-    { at: button(page, "New class"), corner: "bl" },
+    { at: [button(page, "Import class lists"), button(page, "New class")], corner: "bl" },
     { at: [page.locator(".tool-card").first(), page.locator(".tool-card").last()], corner: "tl", pad: 6 },
     { at: page.locator(".nav-rail .nav-item", { hasText: "Tools" }), corner: "tr", pad: [0, 3] },
   ]);
 });
 
-test("setting up: the class list and the room", async ({ page }) => {
+test("importing class lists", async ({ page }) => {
+  await prep(page);
+  // (A day in January: the names of new classes get the year then.)
+  await page.clock.setFixedTime(new Date("2027-01-12T07:40:00+02:00"));
+  await button(page, "Import class lists").click();
+  await readFile(page, "Class lists.xlsx", firstLists());
+  await pressImport(page);
+  await button(page, "Import class lists").click();
+  await readFile(page, "Class lists April.xlsx", newerLists());
+  const group = (id: string) => page.locator(`.import-group.${id}`);
+  const last = (what: string) => page.locator(`tr.import-${what}`).last();
+  await numbered(page, "readme-import", [
+    { at: page.locator(".import-classes ul"), corner: "br", pad: 3 },
+    { at: page.locator(".import-field.into"), corner: "tr", pad: 5 },
+    { at: [group("ask"), last("ask")], corner: "tl", pad: 0 },
+    { at: [group("new"), last("new")], corner: "tl", pad: 0 },
+    { at: [group("missing"), last("missing")], corner: "tl", pad: 0 },
+    { at: page.locator(".import-foot .primary"), corner: "tl", pad: 4 },
+  ]);
+});
+
+test("setting up: the students and the room", async ({ page }) => {
   await prep(page);
   await settingsTab(page, "Students");
   await reveal(page);
   await numbered(page, "readme-students", [
     { at: page.locator(".md-tabs"), corner: "tl", pad: 2 },
-    { at: button(page, "Import list"), corner: "t" },
-    { at: [button(page, "Template"), button(page, "Import spreadsheet")], corner: "tl" },
+    { at: button(page, "Import students"), corner: "t" },
+    { at: button(page, "Template"), corner: "tl" },
     { at: button(page, "Add student"), corner: "tr" },
     { at: [page.locator("main thead th", { hasText: "Adam" }), page.locator("main tbody tr").nth(2).locator("td").nth(2)], corner: "tl", pad: 0 },
     { at: [page.locator("main thead th", { hasText: "Flags" }), page.locator("main tbody tr").nth(2).locator("td").nth(5)], corner: "tl", pad: 0 },
