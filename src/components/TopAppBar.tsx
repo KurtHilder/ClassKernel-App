@@ -13,8 +13,7 @@ import { useRoomPageOrigin } from "./room/origin";
 
 // The bar across the top of every page: where you are on the left, the
 // switcher between the classroom and the open tools, and which class you are
-// working with on the right. Choosing the class here, once, replaces the class
-// list the old sidebar carried and the "Editing class" pickers inside Settings.
+// working with on the right. It's chosen here, once, for every page.
 
 function pageTitle(view: string, activePlugin: string | null): string {
   if (view === "home") return "ClassKernel";

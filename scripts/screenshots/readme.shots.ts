@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { enableTools, expect, nav, reveal, settingsTab, test } from "../../e2e/fixtures";
+import { classTab, expect, nav, pinTools, reveal, setting, settings, test } from "../../e2e/fixtures";
 import { tiltTo } from "../../e2e/sensorFeeds";
 import { Callout, callouts, clearCallouts, modal, openTool, panel, prep, seats, shot, shotOf, toTop } from "./camera";
 import { firstLists, newerLists, pressImport, readFile } from "./classLists";
@@ -31,14 +31,14 @@ test("home, with three classes and some tools", async ({ page }) => {
     const fields = modal(page).locator("input");
     for (const [i, text] of [name, grade, "Physical Sciences", "Lab 3"].entries()) await fields.nth(i).fill(text);
     await modal(page).locator("button.primary").click();
-    await nav(page, "Class");
+    await classTab(page, "Details");
     await page.locator(`main button.swatch[title*='${colour}']`).first().click();
   };
   await add("10A Physical Sciences", "10", "Green");
   await add("12B Physical Sciences", "12", "Purple");
   await page.locator(".top-bar .class-picker-btn").click();
   await page.locator(".top-bar .menu .menu-item", { hasText: "7B-Science" }).click();
-  await enableTools(page, ["class-dashboards", "parent-reports", "test-timer", "free-body-diagrams", "slope-simulator", "chemistry-reference"]);
+  await pinTools(page, ["Class & student dashboards", "Parent reports", "Test Timer", "Free-Body Diagrams", "Inclined Plane", "Periodic Table"]);
   await nav(page, "Home");
   await numbered(page, "readme-home", [
     { at: page.locator(".nav-rail"), corner: "tr", pad: -3 },
@@ -92,18 +92,18 @@ test("the timetable", async ({ page }) => {
 
 test("setting up: the students and the room", async ({ page }) => {
   await prep(page);
-  await settingsTab(page, "Students");
+  await classTab(page, "Students");
   await reveal(page);
   await numbered(page, "readme-students", [
-    { at: page.locator(".md-tabs"), corner: "tl", pad: 2 },
-    { at: button(page, "Import students"), corner: "t" },
+    { at: [page.getByRole("tab", { name: "Students" }), page.getByRole("tab", { name: "Details" })], corner: "r", pad: [2, -3] },
     { at: button(page, "Template"), corner: "tl" },
+    { at: button(page, "Import…"), corner: "t" },
     { at: button(page, "Add student"), corner: "tr" },
     { at: [page.locator("main thead th", { hasText: "Adam" }), page.locator("main tbody tr").nth(2).locator("td").nth(2)], corner: "tl", pad: 0 },
     { at: [page.locator("main thead th", { hasText: "Flags" }), page.locator("main tbody tr").nth(2).locator("td").nth(5)], corner: "tl", pad: 0 },
   ]);
 
-  await settingsTab(page, "Room layout");
+  await classTab(page, "Room");
   await page.locator(".room-item", { hasText: "Door" }).click();
   const desk = page.locator(".layout-viewport g.desk[data-desk]").nth(6);
   await desk.click();
@@ -208,7 +208,6 @@ test("marking and the markbook", async ({ page }) => {
 
 test("the dashboards and a parent report", async ({ page }) => {
   await prep(page);
-  await enableTools(page, ["class-dashboards", "parent-reports"]);
   await openTool(page, "Class & student dashboards");
   await reveal(page);
   await expect(page.locator(".dash-class .stat-tiles").first()).toBeVisible();
@@ -238,18 +237,18 @@ test("the dashboards and a parent report", async ({ page }) => {
 
 test("the tools: the list, a simulation and teacher mode", async ({ page }) => {
   await prep(page);
-  await enableTools(page, ["test-timer", "slope-simulator", "circuit-builder", "chemistry-reference", "dc-motor"]);
+  await pinTools(page, ["Test Timer", "Inclined Plane", "Circuits", "DC Motor", "Periodic Table"]);
   await openTool(page, "Test Timer");
   await page.locator(".nav-rail .nav-item", { hasText: "Tools" }).click();
   await page.setViewportSize({ width: 1280, height: 1400 });
   await page.waitForTimeout(600); // the list grows into the taller window
   const launcher = page.locator(".tool-launcher");
+  const tool = (name: string) => launcher.locator(".launcher-tool", { hasText: name });
   await callouts(page, [
     { at: launcher.locator(".launcher-search"), corner: "tr" },
-    { at: launcher.locator(".launcher-tool", { hasText: "Test Timer" }), corner: "tr", pad: 2 },
-    { at: launcher.locator(".launcher-tool", { hasText: "Inclined Plane" }), corner: "tr", pad: 2 },
-    { at: launcher.locator(".launcher-tool", { hasText: "Trampoline" }), corner: "tr", pad: 2 },
-    { at: launcher.getByRole("button", { name: /Switch tools on or off/ }), corner: "tr", pad: 0 },
+    { at: tool("Parent reports"), corner: "tl", pad: 2 },
+    { at: tool("Test Timer").locator(".tool-running"), corner: "tl", pad: 3 },
+    { at: tool("Inclined Plane").locator(".pin-btn"), corner: "tr", pad: 0 },
   ]);
   await shotOf(page, modal(page), "readme-tools", 0);
   await clearCallouts(page);
@@ -289,7 +288,6 @@ test("the tools: the list, a simulation and teacher mode", async ({ page }) => {
 
 test("a phone-sensor tool", async ({ page }) => {
   await prep(page);
-  await enableTools(page, ["tilt-meter"]);
   await openTool(page, "Tilt Meter");
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await tiltTo(page, 24.1);
@@ -304,18 +302,25 @@ test("a phone-sensor tool", async ({ page }) => {
   ]);
 });
 
-test("where the data goes", async ({ page }) => {
+test("the settings, and where the data goes", async ({ page }) => {
   await prep(page);
-  await settingsTab(page, "General");
-  await page.setViewportSize({ width: 1280, height: 1100 });
-  const data = panel(page, "Data");
-  // The demo's in-memory folder, shown as a teacher's real one would be.
-  await data.locator("code").first().evaluate((e) => (e.textContent = "C:\\Users\\teacher\\OneDrive\\ClassroomData"));
-  await data.scrollIntoViewIfNeeded();
-  await callouts(page, [
-    { at: data.getByRole("button", { name: /Change data folder/ }), corner: "r" },
-    { at: data.locator("input.switch").first(), corner: "tl" },
-    { at: data.locator(".seg").first(), corner: "r" },
+  await settings(page, "Screen");
+  await numbered(page, "readme-settings", [
+    { at: page.locator(".settings-search"), corner: "tr", pad: 3 },
+    { at: page.locator(".settings-sections"), corner: "br", pad: 2 },
+    { at: setting(page, "Light or dark"), corner: "tl", pad: 0 },
+    { at: setting(page, "Privacy mode").getByRole("button", { name: "More about Privacy mode" }), corner: "r", pad: 3, off: [13, 0] },
+    { at: page.locator(".settings-title span"), corner: "r", pad: [6, 4], off: [12, 0] },
   ]);
-  await shotOf(page, data, "readme-data", 0);
+
+  await settings(page, "Data");
+  // The demo's in-memory folder, shown as a teacher's real one would be.
+  await setting(page, "Data folder").locator("code").evaluate((e) => (e.textContent = "C:\\Users\\teacher\\OneDrive\\ClassroomData"));
+  const folder = setting(page, "Data folder");
+  const controls = ["Copy on this computer", "Sending changes", "Restore a backup"].map((name) => setting(page, name).locator(".set-control > *"));
+  await callouts(page, [
+    { at: [folder.getByText("Data folder", { exact: true }), folder.locator("code")], corner: "tr", pad: [5, 2] },
+    ...controls.map((at): Callout => ({ at, corner: "l", pad: 3, off: [-7, 0] })),
+  ]);
+  await shotOf(page, page.locator(".set-card").first(), "readme-data", 12);
 });

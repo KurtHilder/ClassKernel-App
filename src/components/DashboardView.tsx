@@ -171,7 +171,7 @@ export default function DashboardView() {
 
       <PrivacyGate label="behaviour, attendance and marks analysis">
         {students.length === 0 ? (
-          <div className="panel muted">Add students to the class (Settings → Students) to see the dashboards.</div>
+          <div className="panel muted">Add students to the class, under Class › Students, to see the dashboards.</div>
         ) : tab === "student" && profile ? (
           <StudentDashboard
             students={students}

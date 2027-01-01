@@ -114,7 +114,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     title: "Entering marks",
     where: "In a test's marking grid, quick marking and the mark calculator.",
     items: [
-      { keys: [["Enter"]], does: "Grid: the next box, across or down as Settings → Assessments says" },
+      { keys: [["Enter"]], does: "Grid: the next box, across or down as Settings › Marks says" },
       { keys: [["Shift", "Enter"]], does: "Grid: back one box" },
       { keys: [["Tab"], ["Shift", "Tab"]], does: "Grid: the next or previous box the other way" },
       { keys: [["↑"], ["↓"], ["←"], ["→"]], does: "Grid: move around (← and → at the start or end of the mark)" },

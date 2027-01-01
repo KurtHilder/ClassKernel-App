@@ -30,7 +30,7 @@ Press **New assessment**.
 | --- | --- |
 | **Title** | e.g. *Waves & sound test*. |
 | **Date** | Defaults to today. |
-| **Content area** | From the topic bank for the class's grade, or for the grade it shares a list with (Settings → Assessments). Choose *none / mixed* for a test across areas. |
+| **Content area** | From the topic bank for the class's grade, or for the grade it shares a list with (see [Topics](10-settings.md#topics)). Choose *none / mixed* for a test across areas. |
 | **Number of questions** | **1** records a single mark per student. **More than 1** records a mark per question, each tagged with a topic and cognitive level. |
 | **Out of** | Only for a single mark. For per-question tests the total is added up from the questions. |
 | **Category** | Free text, e.g. *Test*, *Quiz*, *Homework*, *Exam*, *Project*. The dashboards compare means by category. |
@@ -50,8 +50,8 @@ For each question, give:
   that grade shares with another), filtered to the test's content area; you can still type a topic that isn't in
   the bank.
 - **Marks** — what the question is out of.
-- **Cognitive level** — from the list under Settings → Assessments (by default L1 *Recall* to L4
-  *Evaluation / Synthesis*).
+- **Cognitive level** — from [your list](10-settings.md#cognitive-levels), under Settings → Marks (by default L1
+  *Recall* to L4 *Evaluation / Synthesis*).
 
 **Add question** adds a row; **✕** removes one. The total at the top right updates as you go. Press
 **Start marking** when done. You can come back with the number in the **Questions** column of the list (or
@@ -101,7 +101,7 @@ question's maximum (e.g. */6*) and topic short label under its number.
 
 | Key | Moves |
 | --- | --- |
-| **Enter** | Across to the next question (at the end of a row, to the next student). Under Settings → Assessments you can make Enter move **down** instead. |
+| **Enter** | Across to the next question (at the end of a row, to the next student). Under [Settings → Marks](10-settings.md#marks) you can make Enter move **down** instead. |
 | **Tab** | Always the other way to Enter. **Shift** reverses either. |
 | **Arrow keys** | One cell. |
 
@@ -193,8 +193,7 @@ and top students) and parent reports. It is worked out in two steps:
 1. **Within each side**, every task counts by its **weight**. The informal tasks give an informal average; the
    examinations give an examination average. A weight of 2 counts double; 0 leaves a task out.
 2. **The two sides are blended** by the grade's split, set under
-   [Settings → Assessments → Weighting](10-settings.md#weighting-informal-tasks-and-examinations) — 50 / 50 until
-   you change it. A student who hasn't written an examination yet is marked on their informal tasks alone (and the
+   [Settings → Marks → Exam weighting](10-settings.md#exam-weighting) — 50 / 50 until you change it. A student who hasn't written an examination yet is marked on their informal tasks alone (and the
    other way round).
 
 The **share** column shows what this means for each task. For example, with a 50 / 50 split, three informal tasks
@@ -227,7 +226,7 @@ as it is. For a test marked per question, each student's total is worked out aga
 ## Levels or symbols
 
 Results are shown everywhere (marking grid, markbook, dashboards, parent reports and spreadsheet exports) on one
-scale, chosen under [Settings → Assessments](10-settings.md#assessments):
+scale, chosen under [Settings → Marks](10-settings.md#marks):
 
 | Level | 7 | 6 | 5 | 4 | 3 | 2 | 1 |
 | --- | --- | --- | --- | --- | --- | --- | --- |

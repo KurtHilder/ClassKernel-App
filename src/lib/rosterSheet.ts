@@ -31,7 +31,7 @@ export function rosterWorkbook(classes: ClassInfo[], studentsByClass: Map<string
         ["", `Classes: one row per class. ${forOneClass ? "This file has one, but you can add others: a" : "A"} class named here or on the Students sheet that doesn't exist yet is created.`],
         ["", "A blank cell leaves that detail as it is in ClassKernel. Nobody is taken out unless you say so when you import."],
         ["", "Flags are separated by ; or , (e.g. SEN; Medical). Students are recognised by Student ID, then Adam number, then name, so keep those columns."],
-        ["", `Save the file, then choose it in ClassKernel: ${forOneClass ? "Settings › Students › Import students" : "Import class lists, on Home"}. You see what changes before it's saved.`],
+        ["", `Save the file, then choose it in ClassKernel: ${forOneClass ? "Class › Students › Import…" : "Import class lists, on Home"}. You see what changes before it's saved.`],
       ],
     },
   ];

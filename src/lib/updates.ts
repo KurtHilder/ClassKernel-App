@@ -1,9 +1,9 @@
 // Updating the desktop app from its GitHub releases.
 //
 // This is the only thing in ClassKernel that uses the internet, and only when
-// the teacher asks: the "Check for updates" button, or (if switched on, on
-// this computer) one check as the app starts. Nothing is sent but the request
-// for the release list. The download is checked against the app's own public
+// the teacher asks: the "Check now" button, or (if switched on, on this
+// computer) one check as the app starts. Nothing is sent but the request for
+// the release list. The download is checked against the app's own public
 // key (tauri.conf.json) before it is installed, so only an installer built by
 // this project's release workflow is accepted.
 

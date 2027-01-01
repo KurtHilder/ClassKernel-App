@@ -30,7 +30,7 @@ Every file opens in Excel or Notepad. The [data file reference](../data-files.md
 by column.
 
 - **Dates and times** are saved in UTC, so the files mean the same on any computer. The app shows them in the time
-  zone chosen under Settings → General.
+  zone chosen under [Settings → Data](10-settings.md#data).
 - **Every save is safe**: the app writes a complete new copy of the file, has the disk store it, and only then swaps it
   in. So a sync client copying the folder mid-save never sees a half-written file, and a power cut leaves the new
   version or the one just before it instead of a damaged file.
@@ -41,7 +41,7 @@ by column.
 other computers. ClassKernel itself never touches the network.
 
 To use the same data on another computer, point ClassKernel there at the same synced folder (on first launch, or
-under **Settings → General → Data → Change data folder…**). The first time, wait until the sync client has finished:
+under **Settings → Data → Data folder → Change…**). The first time, wait until the sync client has finished:
 ClassKernel can't know there that a file is still on its way. Sync clients copy whole files, so it's safest not to
 have the app open on two computers at the same time.
 
@@ -82,7 +82,7 @@ message says your changes are in it.
 - **A file open in another program** (a CSV open in Excel, say) can't be read until it's closed. That one file waits
   and goes with the next send, and everything else is sent as usual. Point at the chip to see which file it is.
 - **If it keeps saying it can't reach the folder** while the folder opens fine in File Explorer,
-  **Settings → General → Data** shows the last problem in ClassKernel's own words. Close whatever has the file open,
+  **Settings → Data** shows the last problem in ClassKernel's own words, under **Sending changes**. Close whatever has the file open,
   or pass that line on.
 - **You can go on typing while changes are sent.** What you type stays, and goes with that send or the next one.
 - **Changes made on another computer** are taken in at the next natural pause, or when you press the chip. Marks,
@@ -104,9 +104,9 @@ message says your changes are in it.
   message at the top of the screen names the file.
 - **Renaming a class**, **renaming or deleting a shared room** and **restoring a backup** change the data folder
   itself, so they send what's waiting first. They need the folder to be reachable.
-- **How often** is set under **Settings → General → Data → Send changes to your data folder**: every 2, 5 or 10
-  minutes, at pauses only, or **with every save** (each change by itself, about a second later). It's chosen on each
-  computer, and it needs **Keep a copy on this computer** to be on.
+- **How often** is set under **Settings → Data → Sending changes**: every 2, 5 or 10 minutes, at pauses only, or **with
+  every save** (each change by itself, about a second later). It's chosen on each computer, and it needs **Copy on this
+  computer** to be on.
 
 ## Automatic backups
 
@@ -123,14 +123,14 @@ The backups are kept **on this computer**, in `%LOCALAPPDATA%\com.classkernel.ap
 Drive folder. A backup inside Drive would be uploaded in full every time the app starts. Each computer keeps its own
 backups of the folder as it was when the app opened there.
 
-- On a computer where **Keep a copy on this computer** is switched off (one other people sign in to), the backups
+- On a computer where **Copy on this computer** is switched off (one other people sign in to), the backups
   hold the same student information, so they're made in the data folder's `backups/` instead, as they used to be.
   Switching that setting off removes this computer's copy and its backups. If your latest changes haven't reached the
   data folder yet, a message says so, and they're removed as soon as they have.
 - Backups made before this change are still in the data folder's `backups/`. They're listed under Restore (marked
   *in the data folder*), and nothing new is added there. Once you're happy, you can delete them in File Explorer.
 
-To go back to one, open **Settings → General → Data → Restore a backup**, choose a backup and press **Restore…**.
+To go back to one, press **Choose…** under **Settings → Data → Restore a backup**, and then **Restore…** beside a backup.
 The backup's files replace the current ones (anything created since that backup is kept), and a safety copy of
 today's data is taken first, so a restore can itself be undone.
 
@@ -185,10 +185,10 @@ when it's done:
   carries on sending that file in the background until it's done.
 
 The copy lives in `%LOCALAPPDATA%\com.classkernel.app\local-copy`. It holds the same student information as the
-data folder, so on a computer other people sign in to, switch it off under **Settings → General → Data → Keep a
-copy on this computer**. The app then works in the data folder itself, and every save goes straight there. While Google
-Drive isn't showing all of a class's files, that class isn't opened, so that nothing is saved over marks you can't see.
-A message says so: press **Try again** in a moment.
+data folder, so on a computer other people sign in to, switch it off under **Settings → Data → Copy on this computer**.
+The app then works in the data folder itself, and every save goes straight there. While Google Drive isn't showing all of
+a class's files, that class isn't opened, so that nothing is saved over marks you can't see. A message says so: press
+**Try again** in a moment.
 
 > **Tip:** Google Drive for desktop's **Mirror files** setting keeps My Drive in an ordinary folder that is there
 > before Drive starts, which avoids the wait altogether (if your Drive fits on the computer).
@@ -218,6 +218,8 @@ another computer:
   with any changes not yet sent to the folder (see [Sending changes to Google Drive](#sending-changes-to-google-drive));
 - the automatic backups (see [Automatic backups](#automatic-backups));
 - how often changes are sent to the data folder;
+- everything under [Settings → Screen](10-settings.md#screen): text size, colours, privacy mode, and what shows on the seats
+  and in pop-ups;
 - whether the navigation rail is expanded;
 - the **once-per-lesson** seat lock and when the current lesson started;
 - Pick a student's **no-repeat** list for the lesson;
@@ -235,14 +237,15 @@ book and follow your school's data-handling policy for where it lives and who ca
 | A red banner says *"Couldn't save … to disk"* | The folder couldn't be written to (e.g. a drive went offline). Fix that, then press **Try again** before closing the app. |
 | *"… wasn't opened, as one of its files can't be read"* | The message names the file. Close it if it's open in another program, then press **Try again** or choose the class again. |
 | *"This start's backup isn't complete"* | The files it names couldn't be read. Close them if they're open in another program, and start ClassKernel again. |
-| A small grey crossed-out cloud stays in the top bar while Google Drive is running | Point at it to see why, or look under **Settings → General → Data** for the *Last problem sending* line. A file open in Excel waits until it's closed; your changes are safe on this computer meanwhile. |
+| A small grey crossed-out cloud stays in the top bar while Google Drive is running | Point at it to see why, or look under **Settings → Data → Sending changes** for the *Last problem* line. A file open in Excel waits until it's closed; your changes are safe on this computer meanwhile. |
 | *"Waiting for your data folder…"* at launch | Google Drive or OneDrive hasn't started yet. Wait, or open this computer's copy. If the folder has moved (a new drive letter), press **Choose a different folder…**: any changes made on this computer are copied into it. |
 | Randomise shows **🔒 Reseat…** | Seats were already assigned this lesson. Press **End lesson**, or **Reseat…** and your PIN. See [Seats](04-seats.md#once-per-lesson-and-the-reseat-pin). |
 | Forgotten the reseat PIN | Close ClassKernel, open `settings.csv` in the data folder with Notepad, delete the value on the `reseat_pin` row (keep `reseat_pin,`), and save. The next unlock asks you to create a new PIN. |
 | A page says *No class selected* | Choose a class from the class menu at the top right. |
-| A test offers no topics to choose from | The class's grade has no topic list. Check its grade on the Class page is a plain number (`10`, not `08` or `2026`) that matches a grade under Settings → Assessments, or set that grade to share another grade's list with **Same topics as**. |
-| An unexpected grade (e.g. *G2026*) is listed under Settings → Assessments | A class has that as its grade. Change the class's grade on its Class page, then delete the grade with the **✕** beside it. |
-| Lesson says it needs a room layout or seating plan | Draw the room under Settings → Room layout, then seat the class on Seats. |
+| One computer shows other colours, bigger text or no privacy cover | [Settings → Screen](10-settings.md#screen) is for each computer separately. Set it on that computer. |
+| A test offers no topics to choose from | The class's grade has no topic list. Check that its grade, under **Class → Details**, is a plain number (`10`, not `08` or `2026`) that matches a grade under [Settings → Marks → Topics](10-settings.md#topics), or set that grade to share another grade's list with **Same topics as**. |
+| An unexpected grade (e.g. *G2026*) is listed under Settings → Marks | A class has that as its grade. Change it under **Class → Details**. Then open **Topics**, choose the grade and delete it with the **✕** beside it. |
+| Lesson says it needs a room layout or seating plan | Draw the room under **Class → Room**, then seat the class on Seats. |
 | *"The room … can't be opened just now"* | The room that this class shares may still be on its way from another computer. The class has a drawing of its own until then, and gets the shared one back by itself; **Look again** tries at once. If the room is gone for good, choose another one under **Room options → Use another room…** (see [One room for several classes](02-setting-up-a-class.md#one-room-for-several-classes)). |
 | Classes that shared a room have different rooms on another computer | That computer has an older version of ClassKernel. Update it, then share the room once more. |
 | The marks or behaviour page shows only a button | That's the privacy cover; press **Show student details**. |

@@ -9,8 +9,8 @@ import { DockSide } from "./types";
 
 /**
  * Strip width in logical pixels: a fifth-ish of the screen, within limits,
- * grown with the app's display size (Settings → General → Display zooms the whole
- * page, so the strip needs the room to match), but never over 30% of the screen.
+ * grown with the app's text size (Settings › Screen: it zooms the whole page,
+ * so the strip needs the room to match), but never over 30% of the screen.
  */
 export function stripWidth(screenLogicalWidth: number, uiScale = 1): number {
   const base = Math.min(340, Math.max(240, screenLogicalWidth * 0.18));

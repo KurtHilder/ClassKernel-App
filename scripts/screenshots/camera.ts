@@ -82,8 +82,9 @@ export type Corner = "tl" | "tr" | "bl" | "br" | "l" | "r" | "t" | "b";
 /**
  * What a callout points at: one or more things to draw one outline around, where its number goes, the space around
  * them (sideways and up-and-down, if they differ), and what is in front of them on the right, where the outline stops.
+ * `off` moves the number (right, down) where it would cover a word.
  */
-export type Callout = { at: Locator | Locator[]; corner?: Corner; pad?: number | [number, number]; behind?: Locator };
+export type Callout = { at: Locator | Locator[]; corner?: Corner; pad?: number | [number, number]; behind?: Locator; off?: [number, number] };
 
 /**
  * Number parts of the page, 1, 2, 3…, with an outline around each, for a
@@ -93,7 +94,7 @@ export type Callout = { at: Locator | Locator[]; corner?: Corner; pad?: number |
 export async function callouts(page: Page, list: Callout[]) {
   await settle(page, 0);
   const marks = [];
-  for (const [i, { at, corner = "tl", pad = 4, behind }] of list.entries()) {
+  for (const [i, { at, corner = "tl", pad = 4, behind, off = [0, 0] }] of list.entries()) {
     const boxes = [];
     for (const l of Array.isArray(at) ? at : [at]) {
       const b = await l.boundingBox();
@@ -106,7 +107,7 @@ export async function callouts(page: Page, list: Callout[]) {
     const inFront = behind ? (await behind.boundingBox())!.x : Infinity;
     const right = Math.min(inFront, Math.max(...boxes.map((b) => b.x + b.width)) + across);
     const bottom = Math.max(...boxes.map((b) => b.y + b.height)) + down;
-    marks.push({ n: i + 1, corner, left, top, right, bottom });
+    marks.push({ n: i + 1, corner, off, left, top, right, bottom });
   }
   await page.evaluate((all) => {
     document.getElementById("callouts")?.remove();
@@ -131,7 +132,7 @@ export async function callouts(page: Page, list: Callout[]) {
       const inside = (v: number, max: number) => Math.min(max - SIZE - 3, Math.max(3, v - SIZE / 2));
       const badge = document.createElement("div");
       badge.textContent = String(m.n);
-      badge.setAttribute("style", `position:absolute;box-sizing:border-box;left:${inside(cx, innerWidth)}px;top:${inside(cy, innerHeight)}px;width:${SIZE}px;height:${SIZE}px;border-radius:50%;background:${COLOUR};color:#fff;border:2px solid #fff;font:700 16px/26px Roboto,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.45)`);
+      badge.setAttribute("style", `position:absolute;box-sizing:border-box;left:${inside(cx + m.off[0], innerWidth)}px;top:${inside(cy + m.off[1], innerHeight)}px;width:${SIZE}px;height:${SIZE}px;border-radius:50%;background:${COLOUR};color:#fff;border:2px solid #fff;font:700 16px/26px Roboto,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.45)`);
       layer.append(badge);
     }
     document.body.append(layer);

@@ -49,7 +49,7 @@ student's flags and attendance history stay hidden until you press **Show detail
 
 | Column | Shows |
 | --- | --- |
-| Flags beside the name | e.g. **SEN**, **Medical** (from Settings → Students) |
+| Flags beside the name | e.g. **SEN**, **Medical** (from Class → Students) |
 | **Attendance rate** | Present and late, as a share of all register marks except excused ones (an excused day doesn't count against the student) |
 | **Absences**, **Lates** | Counts so far |
 

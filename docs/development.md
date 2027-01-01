@@ -41,15 +41,33 @@ another computer would (`src/lib/demoMissingFolder.ts`, used by `e2e/offline.e2e
 
 | Layer | Where | Notes |
 | --- | --- | --- |
-| UI | `src/components/` | React + TypeScript, built with Vite. Material Design 3 styling in `src/styles.css` (colours named by meaning in its `:root`, with dark values under `:root[data-theme="dark"]` for the screen only, so printing stays light, and the navy-and-gold scheme's roles under `:root[data-palette="navy"]` (and with `[data-theme="dark"]`); the theme choice lives in `lib/theme.ts` and `store/theme.ts`; each tool's own styles beside it in `src/plugins/`); dialogs share `components/Modal.tsx`; icons in `components/Icon.tsx`. Settings has a folder of its own (`components/settings/`, one file per tab or panel), as do the Marks screens (`components/marks/`), the page where the room is arranged (`components/room/`), the one for importing students (`components/import/`) and the timetable (`components/timetable/`). Charts with Recharts, Markdown with marked. |
+| UI | `src/components/` | React + TypeScript, built with Vite. Material Design 3 styling in `src/styles.css` (colours named by meaning in its `:root`, with dark values under `:root[data-theme="dark"]` for the screen only, so printing stays light, and the navy-and-gold scheme's roles under `:root[data-palette="navy"]` (and with `[data-theme="dark"]`); the theme choice lives in `lib/theme.ts` and `store/theme.ts`; each tool's own styles beside it in `src/plugins/`); dialogs share `components/Modal.tsx`; icons in `components/Icon.tsx`. Settings has a folder of its own (`components/settings/`: see [A setting](#a-setting)), as do the Marks screens (`components/marks/`), the page where the room is arranged (`components/room/`), the one for importing students (`components/import/`) and the timetable (`components/timetable/`). Charts with Recharts, Markdown with marked. |
 | State | `src/store/appStore.ts` | One Zustand store: the open class's data, preferences, navigation, dialogs and toasts. Every setter saves to disk straight away. Beside it: `roomEdit.ts` (each change on the room page, with its undo steps), `sharedRooms.ts` (one room for several classes), `importStudents.ts` (carries out an import, and takes it back) and `timetable.ts` (from a lesson to its class, and changes to the timetable with their undo). |
 | Hooks | `src/hooks/` | The live lesson (`useLessonSession`), batch entry and the animated seat shuffle, shared by the room plan and the side panel. The keyboard: the keys that work on every screen (`useAppShortcuts`) and a page's single letters (`usePageKeys`), with the list F1 shows and the rules they share in `lib/shortcuts.ts` (a unit test checks the user guide names every key). |
 | Domain logic | `src/lib/` | Pure, unit-tested modules: `seating.ts` (seat assigner), `stats.ts` (marks, weighting, ranks) and `insights.ts` (dashboards, reports, written summaries), `lessons.ts` (seating insights), `exporter.ts` + `xlsx.ts` (spreadsheet export, with a small built-in `.xlsx` writer instead of a dependency), `markSheet.ts` (marks templates and their import, read by the built-in `xlsxRead.ts`), `rosterSheet.ts` (the workbook of classes and students), the import of class lists (see [Reading class lists](#reading-class-lists)), the timetable (see [The timetable and the school's calendar](#the-timetable-and-the-schools-calendar)), `questionMarks.ts` (marks moving with their questions, their totals, and the questions' ids), `undo.ts` (taking one change back), `roomGeometry.ts` (where things stand in the room), `roomArrangements.ts` (rows, groups, a horseshoe), `roomHistory.ts` (undo steps on the room page) and `sharedRooms.ts` (who keeps their seat in another room), `format.ts` (SA number formatting), `time.ts` (UTC storage, zone display), `pin.ts`, `privacy.ts`. |
 | Storage | `src/lib/repo.ts`, `src/lib/csv.ts`, `src/lib/dataRows.ts`, `src/lib/fs.ts` | `repo.ts` maps everything onto the `.csv` / `.md` files (see [Data file reference](data-files.md)). `fs.ts` is either the Tauri backend or an in-memory file system for demo mode, wrapped in `MirrorFS` (repeats each save in this computer's copy, or works in that copy under the data folder's own paths) and `QueuedFS` (writes to one file in order, a burst collapsed, all held back while something needs the folder to stay as it is). |
 | This computer's copy | `src/lib/offline.ts`, `src/lib/batchSync.ts`, `src/lib/merge.ts`, `src/lib/totals.ts`, `src/lib/clashes.ts` | `offline.ts`: the copy itself, its starting point and the marker, and the decision at boot. `batchSync.ts` sends this computer's changes to the data folder, in batches while it's there and all at once when it's back, with a 3-way, row-by-row join (`merge.ts`; `FILE_RULES` in `repo.ts` says how each file joins). `totals.ts` then puts right the totals of tests marked per question and what those tests are out of, and `clashes.ts` says in words what both computers changed. |
-| Tools | `src/plugins/` | Optional tools, compiled in and lazily loaded, switched on in Settings → Tools. See [`src/plugins/README.md`](../src/plugins/README.md) to add one. |
-| Desktop shell | `src-tauri/` | Minimal Rust (Tauri 2): `read_text`, `read_text_opt`, `write_atomic`, `write_binary`, `path_exists`, `mkdirs`, `list_dir`, `rename_path`, `snapshot_backup` (which also refreshes this computer's copy), and `copy_folder` / `remove_local` (only inside the app's own local folder), all on the blocking pool; the file operations are in `fsops.rs` with tests (`rustc --edition 2021 --test src-tauri/src/fsops.rs`, likewise `backup_policy.rs` and `links.rs`; CI runs all three). Plus the dialog plugin for folder and save-as pickers, and the single-instance plugin so a second launch focuses the open window. The window opens hidden (`tauri.conf.json`) and the page shows it once its first screen is drawn and the window is painted in the theme's colours (`store/theme.ts`), so a dark theme never flashes white; `lib.rs` shows it anyway after 4 s if the page never gets that far. A strict CSP (`default-src 'self'`); the page makes no network requests. A link that leads out of the app (in a class's notes) is opened in the computer's browser instead of in the window (`links.rs`, with the `open` crate). The updater plugin (Rust side) fetches the release list and installer from GitHub, only when asked (`lib/updates.ts`, Settings → General → Updates). |
+| Tools | `src/plugins/` | The teaching tools, compiled in and lazily loaded, opened from the Tools list. See [`src/plugins/README.md`](../src/plugins/README.md) to add one. |
+| Desktop shell | `src-tauri/` | Minimal Rust (Tauri 2): `read_text`, `read_text_opt`, `write_atomic`, `write_binary`, `path_exists`, `mkdirs`, `list_dir`, `rename_path`, `snapshot_backup` (which also refreshes this computer's copy), and `copy_folder` / `remove_local` (only inside the app's own local folder), all on the blocking pool; the file operations are in `fsops.rs` with tests (`rustc --edition 2021 --test src-tauri/src/fsops.rs`, likewise `backup_policy.rs` and `links.rs`; CI runs all three). Plus the dialog plugin for folder and save-as pickers, and the single-instance plugin so a second launch focuses the open window. The window opens hidden (`tauri.conf.json`) and the page shows it once its first screen is drawn and the window is painted in the theme's colours (`store/theme.ts`), so a dark theme never flashes white; `lib.rs` shows it anyway after 4 s if the page never gets that far. A strict CSP (`default-src 'self'`); the page makes no network requests. A link that leads out of the app (in a class's notes) is opened in the computer's browser instead of in the window (`links.rs`, with the `open` crate). The updater plugin (Rust side) fetches the release list and installer from GitHub, only when asked (`lib/updates.ts`, Settings → Data). |
 | Tools website | `src/tools/`, `.github/workflows/tools-site.yml` | `vite build --mode tools` renders `ToolsApp` instead of `App` (`main.tsx`): the tools whose manifest isn't marked `needsClassData` or `fullToolbox` (`webTools()`; the 17 `fullToolbox` tools are on ClassKernel Science behind its password, and this site has none), each at its own `#/<id>` address, on the app's store started as in demo mode, always in the navy-and-gold palette. The front page (`ToolsHome.tsx`) lists them under the manifest's `group` (`TOOL_GROUPS` in `registry.ts`: Classroom, Assessment Tools, Physics, Chemistry, Phone Sensors; an empty group isn't shown), with a search by topic (`find.ts`); its own styles are in `tools-site.css`, all under `.tools-site`. Published to GitHub Pages only when that workflow is started by hand (this fork doesn't use it), and by this workflow alone (a second Pages workflow would publish the unbuilt files over it: a blank page). |
+
+### A setting
+
+Every setting is an entry in `components/settings/catalogue.ts`: its section, its name, the one short line under it, what
+**More** opens, and other words that it may be looked for by. The page and its search box both read that list, so a setting
+can't be on the page without being found. To add one:
+
+1. Put it in `UserPrefs` (`lib/types.ts`), and in `loadUserPrefs` and `saveUserPrefs` (`lib/repo.ts`).
+2. Add it to the catalogue with `pref(...)`. That alone gives it its row: a drop-down if it has `options`, a box if it has a
+   `hint`, and a switch otherwise (`PrefRow` in `Row.tsx`).
+3. If it needs more than that, give it a row of its own in `rows.tsx`. A big table is a page of its own (`PAGES` in
+   `SettingsView.tsx`), opened by a `PageRow`.
+
+Keep the line short, and a section to what fits on a laptop's screen. `e2e/settings-page.e2e.ts` opens every setting in the
+catalogue at 1 280 × 640 and 1 366 × 768, and fails if one isn't in view within two clicks.
+
+The settings under **Screen** belong to the computer: they're in its `localStorage` (`lib/screenPrefs.ts`), and laid over
+those of the data folder as they are read (`loadPrefs` in `appStore.ts`). A new one goes in `KEYS` there.
 
 ### Reading class lists
 
@@ -150,7 +168,7 @@ written to a file, and the page forgets it all when it's closed (`components/tim
   nothing is opened again when the folder comes back, and this computer's changes are always sent in the same way. The
   copy, its starting point and the marker stay when the app closes, and the next start goes on from there. The app only
   works in the folder itself until its first copy is made, while a class or a shared room gets another name or a shared
-  room is deleted, and with **Keep a copy on this computer** off.
+  room is deleted, and with **Copy on this computer** off.
 - **Not there isn't removed.** Google Drive may not show a file, a class or most of the folder for a moment, while it
   catches up. So a file the folder held and doesn't show waits, with its class's test files. It counts as removed
   (`findRemoved` in `batchSync.ts`) at a pause, once every look for ten minutes has missed it while the rest of the
@@ -187,7 +205,7 @@ only accept an installer signed with this project's update key:
 - Without the secret, CI still builds an installer (with a warning); it just can't be offered as an update.
 
 This fork looks for updates at its own releases, but has no key of its own yet: the public key in `tauri.conf.json` is
-still the original project's. So its releases have no `latest.json`, and **Check for updates** says *"No update has been
+still the original project's. So its releases have no `latest.json`, and **Check now** (Settings → Data) says *"No update has been
 published yet"*. Once the fork has its own key (generated as above), copies installed before then need the next
 installer run by hand once, as they only accept the old key.
 
@@ -203,7 +221,7 @@ would stop the SmartScreen warning when the installer is first run; the project 
   insights, the spreadsheet export, the seat lock, the PIN, table grouping, time zones and the tools' maths (the
   motion graphs are checked by differentiating the position and integrating the velocity back). They run in CI.
 - **Browser tests** — `e2e/*.e2e.ts`, run by Playwright against the built app in demo mode, with a fresh demo
-  class for every test and a fake microphone for the noise meter. They cover every page and Settings tab, the timetable
+  class for every test and a fake microphone for the noise meter. They cover every page and every setting, the timetable
   at set times of a school year (`e2e/calendars.ts` makes the calendars), importing the class lists in `e2e/lists/`
   (made-up names, in files made by the programs that school systems use), a lesson from register to End lesson, changing
   class part-way through something, marking (including the row highlighting) and each tool, and fail if anything reaches
@@ -244,7 +262,7 @@ A new fork has none of this running, so it has no installer to download. To star
    installer, under **Artifacts** on the run's page.
 2. To publish a release, push a tag: `git tag v1.2.0`, then `git push origin v1.2.0`. The installer appears on the
    Releases page.
-3. For **Check for updates** to work, give the fork an update key of its own (see
+3. For **Check now** under Settings → Data to work, give the fork an update key of its own (see
    [Releases and updates](#releases-and-updates)).
 
 `.github/workflows/tools-site.yml` can publish the tools website, but this fork doesn't use it: the tools are on

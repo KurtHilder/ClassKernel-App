@@ -125,8 +125,8 @@ export default function App() {
   }, []);
 
   // Once the data is open: one quiet check for a newer version, if this
-  // computer has that switched on (Settings → General → Updates). Off by
-  // default, and a failure (no internet, say) is not the teacher's problem.
+  // computer has that switched on (Settings › Data). Off by default, and a
+  // failure (no internet, say) is not the teacher's problem.
   const ready = booted && !!dataDir;
   useEffect(() => {
     if (!ready || !isTauri() || !readCheckAtLaunch()) return;

@@ -87,11 +87,6 @@ Two columns, `key` and `value`:
 
 | Key | Values |
 | --- | --- |
-| `privacy_mode` | `true` / `false` (missing means `true`) |
-| `seat_name_style` | `full`, `firstInitial` or `first` |
-| `seat_points` | Show running points on seats: `true` / `false` |
-| `popover_flags`, `popover_notes` | Show flags / notes in the seat pop-up: `true` / `false` |
-| `ui_scale` | Display size: `1`, `1.25`, `1.5` or `1.75` |
 | `teaching_style` | `room` or `strip` (side panel) |
 | `seat_popup_style` | The student pop-up on the room plan: `list`, `grid` or `round` |
 | `note_text_size` | Text size in the note boxes, in pixels (12–32; default 16) |
@@ -104,7 +99,19 @@ Two columns, `key` and `value`:
 | `exam_weights` | The examinations' share (%) of the weighted mark per grade, `;`-separated, e.g. `10=60;12=75`. A grade not listed is 50. |
 | `topic_links` | Grades that use another grade's topic list, `;`-separated, e.g. `11=10;12=10` (G11 and G12 use G10's list in `topics.csv`). |
 | `report_school`, `report_teacher` | Parent-report header |
-| `plugins_enabled` | Switched-on tools, `;`-separated ids: `class-dashboards`, `parent-reports`, `test-timer`, `clock`, `stopwatch`, `graph-paper`, `practical-graph`, `motion-graph`, `slope-simulator`, `collisions`, `generator`, `induction`, `circuit-builder`, `photoelectric`, `reaction-rates`, `galvanic-cell`, `electrolytic-cell`, `chemistry-reference`, `titration`, `noise-meter` |
+| `plugins_enabled` | The tools pinned to Home, `;`-separated, e.g. `test-timer;dc-motor` (each tool's `id` in `src/plugins/registry.ts`). The key is from when tools were switched on and off. |
+
+Six more rows are for computers with an older version of ClassKernel. They were settings of the whole folder once, and now
+belong to each computer (**Settings → Screen**). This version leaves them as they are. It only reads them once, on a
+computer that was in use before the change, so that it keeps what it had.
+
+| Key | Values |
+| --- | --- |
+| `privacy_mode` | `true` / `false` (missing means `true`) |
+| `seat_name_style` | `full`, `firstInitial` or `first` |
+| `seat_points` | Show running points on seats: `true` / `false` |
+| `popover_flags`, `popover_notes` | Show flags / notes in the seat pop-up: `true` / `false` |
+| `ui_scale` | Text size: `1`, `1.25`, `1.5` or `1.75` |
 
 ### `note_sections.csv`
 
@@ -345,7 +352,7 @@ If a data file couldn't be read, the snapshot has the others, and `not-copied.tx
 The newest complete one of that day is then kept as well.
 
 The snapshots are made in this computer's own folder (`backups/` in the table below), so the synced data folder
-isn't uploaded in full at every launch. Only on a computer that keeps no copy (**Keep a copy on this computer** off)
+isn't uploaded in full at every launch. Only on a computer that keeps no copy (**Copy on this computer** off)
 are they made in the data folder's `backups/`, as all of them were before. Older snapshots there stay listed under
 Restore, and nothing new is added or deleted there. A restore copies back only the `.csv` and `.md` files.
 
@@ -363,7 +370,7 @@ Kept in the app's own folder on each computer (`%LOCALAPPDATA%\com.classkernel.a
 | `local-copy/` | The data folder without `backups/` and `exports/`, made at the first launch with that folder. The app opens from it and saves in it; what's new in the folder comes in at launch and at pauses. `.source.json` records which folder, and when it was last looked through. |
 | `offline-base/` | Each file as this computer last had it in common with the data folder. What has changed since, here and there, is found by comparing with it. |
 | `offline-session.json` | Present while the app works in the copy, also when it's closed: `offline-base/` goes with the copy, and what differs is still to be sent. |
-| `backups/<YYYY-MM-DD_hhmmss>/` | The launch snapshots, as described under Backups above, while this computer keeps a copy. Removed with it when **Keep a copy on this computer** is switched off. |
+| `backups/<YYYY-MM-DD_hhmmss>/` | The launch snapshots, as described under Backups above, while this computer keeps a copy. Removed with it when **Copy on this computer** is switched off. |
 | `state.json` | The data folder in use. |
 
 How each file is joined when both copies changed it (row by row, by seating plan or note, or as a whole file) is set in

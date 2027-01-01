@@ -79,8 +79,8 @@ Press **Type it yourself**, and then **+** under each day to add its lessons. La
 
 ![The whole cycle: ten days, each with its lessons](../images/timetable-cycle.png)
 
-The colours are those of your classes (set on each [Class](02-setting-up-a-class.md#the-class-page-details-colour-and-notes)
-page). A grey lesson has no class in ClassKernel.
+The colours are those of your classes (set under [Class → Details](02-setting-up-a-class.md#details)). A grey lesson has
+no class in ClassKernel.
 
 ### Change or add a lesson
 
@@ -115,11 +115,19 @@ If you rename a class, its lessons go along.
 
 - **Days in the cycle**: after how many school days the timetable starts again. It's **10** for a school with two
   different weeks.
-- **If there's a day off on Day 2, the next school day is**
-  - **Day 3**: the day is simply lost, and the days keep to the week. In a cycle of 10, every second Monday is Day 1.
-  - **Day 2**: the count waits for the day off and goes on where it stopped, so the days move along the week.
+- **After a day off** is about which day comes next:
+  - **Day 2 off, then Day 3**: the day is simply lost, and the days keep to the week. In a cycle of 10, every second Monday
+    is Day 1.
+  - **Day 2 off, then Day 2**: the count waits for the day off and goes on where it stopped, so the days move along the
+    week.
+- **Public holidays**: South Africa's are days off. ClassKernel works them out for every year, with the Monday after one
+  that falls on a Sunday. **More** lists them, year by year. Switch them off if your school doesn't follow them.
 
 ### Terms and school holidays
+
+**Edit ›** beside **Terms and days off** opens their page.
+
+![The page for terms and days off: the terms, other days off, and a month with the days of the cycle](../images/settings-terms.png)
 
 Type each term's first and last day in the last row, and press **Add**. What's between two terms is a holiday.
 
@@ -130,14 +138,10 @@ others go on counting.
 Does your school have its year calendar as an .ics file? Press **Read the school's calendar**, and ClassKernel looks for
 the terms, mid-term breaks and other days off in it. You see them first, and can put them right.
 
-### Days off and public holidays
+### Other days off
 
-![Settings, Timetable, further down: public holidays and other days off](../images/settings-days-off.png)
-
-- **South Africa's public holidays** are days off. ClassKernel works them out for every year, with the Monday after one
-  that falls on a Sunday. Press **See them** for the list, or switch them off if your school doesn't follow them.
-- Add your school's own days off in the table: a mid-term break, a sports day. Add a public holiday that's declared for
-  one year only there too, such as an election day.
+Add your school's own days off in the table below the terms: a mid-term break, a sports day. Add a public holiday that's
+declared for one year only there too, such as an election day.
 
 ### Is it right?
 
@@ -162,7 +166,7 @@ After the last term that has dates, the page asks for the next ones.
 | A lesson is missing | It may not be in the calendar on most of its days. Add it with **+** under **Whole cycle**. |
 | A lesson is at another time now | Press its pencil, or read the newer calendar. |
 | *"It's a web page, not a calendar"* | The link asked you to sign in, and that page was saved. Sign in first, then open the link once more. |
-| **Now** is an hour or more out | Check the clock of the computer, and **Settings → General → Time zone**. |
+| **Now** is an hour or more out | Check the clock of the computer, and **Settings → Data → Time zone**. |
 
 ## Where it's kept
 

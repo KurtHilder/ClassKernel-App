@@ -4,7 +4,7 @@ import { Combo, SHORTCUT_GROUPS } from "../lib/shortcuts";
 import Modal from "./Modal";
 
 // Every keyboard shortcut on one screen: F1 (or ?) opens it from anywhere,
-// teaching mode included, and so does Settings → General → Keyboard shortcuts.
+// teaching mode included, and so does Shortcuts in Settings.
 // The keys themselves are listed in lib/shortcuts.ts.
 
 export const useShortcutsList = create<{ open: boolean }>(() => ({ open: false }));

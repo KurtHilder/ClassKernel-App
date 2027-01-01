@@ -1,8 +1,8 @@
 /* ClassKernel's look follows Material Design 3: a tonal colour scheme grown
    from one seed, pill-shaped buttons, quiet outlined cards, and navigation in a
    rail at the side with the class chosen from the bar on top. Two colour
-   schemes, chosen in Settings › General › Display: green (the default, below)
-   and navy and gold (data-palette="navy", after the dark theme). */
+   schemes, chosen in Settings › Screen: green (the default, below) and navy
+   and gold (data-palette="navy", after the dark theme). */
 
 :root {
   /* Material 3 colour roles, generated from the ClassKernel green #2c6e49
@@ -626,9 +626,9 @@ table.data td input.code-input { font-weight: 700; text-transform: uppercase; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes dialog-in { from { opacity: 0; transform: scale(0.96); } }
 
-/* Tabs (Marks, Settings): Material primary tabs */
-/* Tabs that don't fit wrap onto a second row rather than hiding off the edge
-   (there is no scrollbar to show they're there), e.g. at a larger display size. */
+/* Material primary tabs. Those that don't fit wrap onto a second row rather
+   than hiding off the edge (there is no scrollbar to show they're there), e.g.
+   at a larger text size. */
 .md-tabs {
   display: flex; gap: 0; flex-wrap: wrap; align-items: stretch;
   border-bottom: 1px solid var(--md-outline-variant); margin: -8px 0 20px;

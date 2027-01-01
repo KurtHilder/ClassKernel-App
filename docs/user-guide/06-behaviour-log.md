@@ -27,7 +27,7 @@ The table shows the latest 300 matching entries (it says so when there are more)
 The **✕** at the end of a row deletes that entry, with **Undo**. Use it for a tap on the wrong seat that you didn't
 undo straight away.
 
-With the [dashboards](08-dashboards-and-reports.md) switched on, each student's name is a link to their dashboard.
+Each student's name is a link to their [dashboard](08-dashboards-and-reports.md#student-tab).
 
 ## Outside log
 
@@ -88,7 +88,7 @@ with the student's other notes.
 ![Form F](../images/form-f.png)
 
 - **Candidate's name**, **Grade** and **Subject** come filled in from the class. **Teacher** comes from your name
-  under [Settings → General → Parent reports](10-settings.md#parent-reports). Change any of them if you need to.
+  under [Settings → Marks](10-settings.md#marks). Change any of them if you need to.
 - Write in what was applied for, how many terms you've taught the candidate, and which accommodations would help.
 - Tick **Yes**, **No** or **N/A** for each question. Tap a tick again to clear it.
 - Add the percentage of assessment not completed under controlled conditions.
@@ -101,14 +101,5 @@ To print it again later, press the **🖨** on its note.
 
 ### Notes settings
 
-At the bottom of the Notes page:
-
-![Notes settings](../images/notes-settings.png)
-
-- **Sections and tags** is one list: the sections of a detailed note and the tags of a quick note. It's shared by all
-  your classes.
-  - Drag **⠿** to reorder.
-  - Edit a name and click away to rename it. That renames it in every note too.
-  - **✕** removes it from the list; notes already written keep it.
-  - Type a name and press **+ Section** to add one.
-- **Text size** sets how big the writing is in the note boxes (**A−** / **A+** in a box change it too).
+**Notes settings**, at the top right of the page, opens [Settings → Notes](10-settings.md#notes). There you choose how big
+the writing is in the note boxes, and the **sections** of a detailed note, which are also the tags of a quick one.

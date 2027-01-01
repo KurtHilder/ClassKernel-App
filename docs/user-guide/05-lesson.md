@@ -42,7 +42,7 @@ Tap any student's seat and a pop-up opens beside it:
 - **Note** writes a note about this student (see [Notes](#notes)). It reads **Note (draft)** while one is waiting.
 - **Behaviour buttons**, in two labelled groups — **Positive**, then **Negative** — each starting with its points
   (*+1 Great effort*). Tap one to record it. They are your own buttons, set up under
-  [Settings → Behaviour](10-settings.md#behaviour).
+  [Settings → Lesson](10-settings.md#behaviour-buttons).
 - **✕**, **Esc**, or a tap anywhere outside the pop-up closes it without recording anything. Tapping another
   student's seat closes this pop-up and opens theirs. The student sheet in the side panel closes the same way.
 
@@ -50,8 +50,8 @@ With a keyboard, **Tab** moves from seat to seat and **Enter** opens the pop-up.
 
 ### Grid and round pop-ups
 
-The pop-up above is the **List**. Under [Settings → Teaching mode](10-settings.md#teaching-mode) you can choose
-**Grid** or **Round** instead. Both do the same things as the list.
+The pop-up above is the **List**. Under [Settings → Lesson](10-settings.md#lesson) you can choose **Grid** or **Round**
+instead. Both do the same things as the list.
 
 ![The grid pop-up](../images/popup-grid.png)
 
@@ -77,12 +77,12 @@ The side panel uses the grid when Round is chosen, because there is no seat to c
 Every recording shows a message with **Undo** for a few seconds. With privacy mode on, the message says
 *"recorded"* rather than the student's name.
 
-Flags (e.g. *SEN*) and notes are not shown in the pop-up unless you switch them on in
-[Settings → General](10-settings.md#privacy-on-the-big-screen), for when safety information must be one tap away.
+Flags (e.g. *SEN*) and notes are not shown in the pop-up unless you switch them on under
+[Settings → Screen](10-settings.md#screen), for when safety information must be one tap away.
 
 **Running points on the seats.** Each seat can show the student's points for this lesson, like a scoreboard. With
-privacy mode on this is off by default; switch on *"Show each student's running behaviour points on their seat"*
-in Settings if you want it. With privacy mode off, the points always show.
+privacy mode on this is off by default; switch on **Points on seats**, under Settings → Screen too, if you want it. With
+privacy mode off, the points always show.
 
 <br clear="right">
 
@@ -105,7 +105,7 @@ Tap **Note** on a student's pop-up, or **Quick note** on the toolbar for the les
 
 1. Type the note. **A−** / **A+** make the writing smaller or bigger; the size is remembered.
 2. Tap any tags that fit (**Behaviour**, **Homework**, **Parent contact**…). These are the same list as the
-   sections of a detailed note, and you set them on the [Notes page](06-behaviour-log.md#notes-settings).
+   sections of a detailed note, and you set them under [Settings → Notes](10-settings.md#notes).
 3. Choose one of three buttons:
 
 | Button | What it does |
@@ -163,8 +163,8 @@ hand it in.
 ## Teaching mode
 
 Teaching mode hides the navigation and settings so you can teach from the plan. It comes in two styles; choose the
-default under [Settings → Teaching mode](10-settings.md#teaching-mode). Press **Esc** (or **T**) at any time to
-leave it. Entering teaching mode also re-covers any private screens.
+default under [Settings → Lesson](10-settings.md#lesson). Press **Esc** (or **T**) at any time to leave it. Entering
+teaching mode also re-covers any private screens.
 
 ### Room plan (full screen)
 
@@ -174,7 +174,7 @@ The app fills the screen with the room plan. Tapping seats works exactly as abov
 
 The buttons are grouped (**Record**, **Seating**, **View**), with **Start lesson** / **End lesson** set apart so it
 isn't hit by accident. Choose which edge they sit on — left, right, top or bottom — under
-[Settings → Teaching mode](10-settings.md#teaching-mode), so they're under your hand where you stand.
+[Settings → Lesson](10-settings.md#lesson), so they're under your hand where you stand.
 
 ### Side panel
 

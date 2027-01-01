@@ -151,7 +151,7 @@ export interface SeatAssignment {
 }
 
 /**
- * Per-class random-seating configuration. Lives in Settings (out of sight of
+ * Per-class random-seating configuration. Set under Class › Seating rules (out of sight of
  * the class) so the "Randomise" button on the seating plan can reroll without
  * ever exposing the constraints to students.
  */

@@ -21,7 +21,7 @@ function initials(name: string): string {
 /**
  * Landing page: every class as a card that opens straight into the pages a
  * teacher reaches for — the live lesson, the seating plan and the marks.
- * Setup (students, room layout, seating rules) lives under Settings.
+ * Setup (students, room layout, seating rules) is on the Class page.
  *
  * Above the classes, once there's a timetable, is what's on now and next, with
  * the way to that lesson.

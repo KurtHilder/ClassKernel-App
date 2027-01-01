@@ -174,7 +174,7 @@ export type SendEvery = "2" | "5" | "10" | "pauses" | "now";
 export const SEND_EVERY: SendEvery[] = ["2", "5", "10", "pauses", "now"];
 const SEND_KEY = "classkernel.sendEvery";
 
-/** How often this computer sends changes to the data folder (Settings → Data; every 2 minutes unless changed). */
+/** How often this computer sends changes to the data folder (Settings › Data; every 2 minutes unless changed). */
 export function sendEvery(): SendEvery {
   try {
     const v = localStorage.getItem(SEND_KEY) as SendEvery | null;
@@ -184,7 +184,7 @@ export function sendEvery(): SendEvery {
   }
 }
 
-/** Whether this computer keeps its own copy of the data folder (Settings → Data; on unless switched off). */
+/** Whether this computer keeps its own copy of the data folder (Settings › Data; on unless switched off). */
 export function keepLocalCopy(): boolean {
   try {
     return localStorage.getItem(KEEP_COPY_KEY) !== "0";
@@ -360,7 +360,7 @@ export interface AppState {
   setSendEvery(every: SendEvery): Promise<void>;
   /** Stop sending in batches, everything sent first; resolves false if something couldn't be sent. */
   stopBatching(): Promise<boolean>;
-  /** Switch this computer's copy on or off (Settings → Data); off also removes it, once its changes are in the data folder. */
+  /** Switch this computer's copy on or off (Settings › Data); off also removes it, once its changes are in the data folder. */
   setKeepLocalCopy(on: boolean): Promise<void>;
   setView(view: View): void;
   /** Open one of the enabled plugins full-pane (or bring it back to the front, as it was left). */
@@ -1004,7 +1004,7 @@ export const useApp = create<AppState>((set, get) => {
       // No PIN yet: the first unlock sets one, so every later one needs it.
       const pin = await promptDialog({
         title: "Create a reseat PIN",
-        body: `Seats can be assigned once per lesson. Choose a PIN (${PIN_HINT}) to unlock another assignment — you'll need it every time from now on. You can change it in Settings → Teaching mode.`,
+        body: `Seats can be assigned once per lesson. Choose a PIN (${PIN_HINT}) to unlock another assignment — you'll need it every time from now on. You can change it under Settings › Lesson.`,
         confirmLabel: "Next",
         secret: true,
       });
@@ -1545,7 +1545,7 @@ export function useAppPick<K extends keyof AppState>(...keys: K[]): Pick<AppStat
 //   - at its first start with a folder, until the copy is made (backUpAndCopy);
 //   - for the moment that something is done there that can't be sent file by
 //     file (inDataFolder);
-//   - with "Keep a copy on this computer" switched off. Then a class isn't
+//   - with "Copy on this computer" switched off. Then a class isn't
 //     opened while files that it had aren't shown (readClass).
 
 /** Until when (a time in ms) what's new in the data folder is waited for: takeInFirst. */
@@ -2036,7 +2036,7 @@ async function stop(): Promise<boolean> {
 }
 
 let switching: Promise<void> = Promise.resolve();
-/** "Keep a copy on this computer" was switched on, or off. */
+/** "Copy on this computer" was switched on, or off. */
 async function switchCopy(on: boolean): Promise<void> {
   const { dataDir, folderStatus, showToast, openFolder } = useApp.getState();
   if (on) {
