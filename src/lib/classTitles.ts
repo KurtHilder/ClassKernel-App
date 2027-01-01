@@ -1,6 +1,8 @@
 // The names that lists give to classes: "Class list: 10A PHSC (Mr P. Reed)",
 // "Grade 10 A Physical Sciences 2027", "PHSC 10A".
 
+import { ClassInfo } from "./types";
+
 /** Words in small letters without accents or signs, one space between them: how headings and names of classes are compared. */
 export const plain = (text: string): string =>
   text
@@ -93,3 +95,34 @@ export const classKey = (name: string): string =>
     .replace(/ /g, "")
     .replace(/^(?:grade|graad|gr|g)(?=\d)/, "")
     .replace(/^0+(?=\d)/, "");
+
+/** The year that a class made now is for: from November on, it's the next one. */
+export const schoolYear = (today: string): string => {
+  const [year, month] = today.split("-").map(Number);
+  return String(month >= 11 ? year + 1 : year);
+};
+
+/** What a class in ClassKernel says of itself: its details first, and then its name. */
+export const gradeOf = (c: ClassInfo): string => aboutClass(c.year).grade || aboutClass(c.name).grade;
+export const subjectOf = (c: ClassInfo): string => aboutClass(c.name).subject || aboutClass(c.subject).subject;
+export const yearOf = (c: ClassInfo): string => aboutClass(c.name).forYear;
+
+/** Whether two of these can be the same as far as both are known. */
+export const agree = (a: string, b: string): boolean => !a || !b || a === b;
+
+/** A grade and a letter: "7B", "Grade 10 A". Not "10A/B", which is two classes. */
+const GRADE_AND_LETTER = /(?:grade|graad|gr|g)?[ .]*0?(\d{1,2} ?[a-z]\d?)(?![\p{L}\d]| ?[^\p{L}\d ] ?\p{L}(?!\p{L}))/iu.source;
+const AT_START = new RegExp(`^${GRADE_AND_LETTER}`, "iu");
+const ANYWHERE = new RegExp(`(?<![\\p{L}\\d.,:/])${GRADE_AND_LETTER}`, "giu");
+const short = (letter: string | undefined): string => letter?.replace(" ", "").toLowerCase() ?? "";
+
+/** The grade and the letter that a name starts with: "7b" for "7B-Science", "" for "Key L" and "10A/B". */
+export const letterOf = (name: string): string => short(AT_START.exec(aboutClass(name).name)?.[1]);
+/** Whether two names can't be of one class: "10A" and "10B", but not "10A" and "Key L". */
+export const isOtherClass = (a: string, b: string): boolean => letterOf(a) !== letterOf(b) && letterOf(a) !== "" && letterOf(b) !== "";
+
+/** The first grade and letter anywhere in a text: "10a" for "PHSC10A (Lab 2)". */
+export function letterIn(text: string): string {
+  for (const m of text.replace(/(\p{L}{2})(?=\d)/gu, "$1 ").matchAll(ANYWHERE)) if (Number.parseInt(m[1], 10) >= 1 && Number.parseInt(m[1], 10) <= 12) return short(m[1]);
+  return "";
+}

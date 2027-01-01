@@ -4,7 +4,7 @@
 // (`Choices`); then it's made once more, from the classes as they are by then,
 // and carried out (store/importStudents.ts).
 
-import { aboutClass, classKey } from "./classTitles";
+import { aboutClass, agree, classKey, gradeOf, isOtherClass, schoolYear, yearOf } from "./classTitles";
 import { FoundClass, Listed, flagsOf } from "./classList";
 import { classNameTaken, safeClassName } from "./classNames";
 import { newId } from "./id";
@@ -126,16 +126,6 @@ const isSameId = (l: Listed, s: Student): boolean => l.id !== "" && l.id === s.i
 
 // ---------- which class ----------
 
-/** The year that a class made now is for: from November on, it's the next one. */
-export const schoolYear = (today: string): string => {
-  const [year, month] = today.split("-").map(Number);
-  return String(month >= 11 ? year + 1 : year);
-};
-
-const gradeOf = (c: ClassInfo): string => aboutClass(c.year).grade || aboutClass(c.name).grade;
-/** Whether two of these can be the same as far as both are known. */
-const agree = (a: string, b: string): boolean => !a || !b || a === b;
-
 interface Listing extends FoundClass {
   about: ReturnType<typeof aboutClass>;
   /** The name is exactly the class's: it's ClassKernel's own workbook. */
@@ -153,11 +143,6 @@ export const isTurned = (l: Listed, s: Student): boolean => !isSameName(l, s) &&
 const inCommon = (lines: Listed[], students: Student[]): number =>
   lines.filter((l) => students.some((s) => isOne(l, s) || (!isOtherNumber(l, s) && (isTurned(l, s) || (keyOf(l).surname === keyOf(s).surname && mayBeSame(l, nameOf(s))))))).length;
 
-/** The grade and the letter that a name starts with: "7b" for "7B-Science", "" for "Key L" and "10A/B". */
-const letterOf = (name: string): string => /^(?:grade|graad|gr|g)?[ .]*0?(\d{1,2} ?[a-z]\d?)(?![\p{L}\d]| ?[^\p{L}\d ] ?\p{L}(?!\p{L}))/iu.exec(aboutClass(name).name)?.[1].replace(" ", "").toLowerCase() ?? "";
-/** Whether two names can't be of one class: "10A" and "10B", but not "10A" and "Key L". */
-const isOtherClass = (a: string, b: string): boolean => letterOf(a) !== letterOf(b) && letterOf(a) !== "" && letterOf(b) !== "";
-
 const sameSpaces = (text: string): string => text.replace(/\s+/g, " ").trim();
 
 /** The class that a list goes into, if it's plain from who is in it or from its name; "" for a new one. */
@@ -168,7 +153,6 @@ function classFor(list: Listing, now: Classes, today: string, openClass: string 
     const students = (now.students.get(c.name) ?? []).filter((s) => keyOf(s).inOnePiece.length > 0);
     return eachOnce(students) ?? students;
   };
-  const yearOf = (c: ClassInfo) => aboutClass(c.name).forYear;
   /** Those that it can be, as far as the names say. */
   const possible = now.classes.filter(
     (c) => !c.archived && agree(gradeOf(c), gradeOnList(list)) && agree(yearOf(c), list.about.forYear) && agree(aboutClass(c.name).subject, list.about.subject) && !isOtherClass(c.name, list.title),

@@ -20,6 +20,8 @@
 //   classes/<class>/notes.csv             id,timestamp,student_id,kind,section,text,tags  (see notes.ts)
 //   behaviours.csv, topics.csv, cognitive_levels.csv, settings.csv   app-wide (root)
 //   note_sections.csv                     name  (the notes' sections and tags, app-wide)
+//   timetable.csv                         day,start,end,class,name,room,period,calendar_title  (by day of the cycle)
+//   school_calendar.csv                   kind,name,from,to,day  (the cycle, the terms and the days off)
 //   layouts/<name>/desks.csv + room.csv   the rooms that classes share (class.md: layout)
 //   backups/<stamp>/...                   rolling snapshots: the older ones (now they're
 //                                         kept on this computer: offline.ts localPaths)
@@ -33,6 +35,7 @@ import { readRows } from "./dataRows";
 import { visitSeconds } from "./stats";
 import { withDeskNumbers } from "./tables";
 import { safeRoomName } from "./sharedRooms";
+import { MAX_CYCLE_DAYS } from "./schoolDays";
 import { DEFAULT_NOTE_SECTIONS, Note, asKind, notesToRows, renameSectionInNotes, rowsToNotes } from "./notes";
 import {
   ANSWER_BEHAVIOURS,
@@ -47,6 +50,7 @@ import {
   CognitiveLevel,
   DEFAULT_BEHAVIOURS,
   DEFAULT_COGNITIVE_LEVELS,
+  DEFAULT_SCHOOL_CALENDAR,
   DEFAULT_SEATING_PREFS,
   defaultKind,
   Desk,
@@ -58,6 +62,7 @@ import {
   Mark,
   QuestionMark,
   RoomConfig,
+  SchoolCalendar,
   SeatAssignment,
   SEAT_POPUP_STYLES,
   SeatNameStyle,
@@ -65,6 +70,7 @@ import {
   SeatingPrefs,
   Student,
   TimerPreset,
+  TimetableEntry,
   TopicEntry,
   UserPrefs,
 } from "./types";
@@ -1023,6 +1029,57 @@ export async function saveTimerPresets(dataDir: string, presets: TimerPreset[]):
   await getFS().save(p(dataDir, "timer_presets.csv"), stringifyCsv(rows, TIMER_PRESET_COLS));
 }
 
+// ---------- the timetable ----------
+
+const TIMETABLE_COLS = ["day", "start", "end", "class", "name", "room", "period", "calendar_title"];
+
+export async function loadTimetable(dataDir: string): Promise<TimetableEntry[]> {
+  const rows = await loadCsvFile(p(dataDir, "timetable.csv"));
+  return rows.map((r) => ({
+    day: num(r.day),
+    start: r.start ?? "",
+    end: r.end ?? "",
+    className: r.class ?? "",
+    name: r.name ?? "",
+    room: r.room ?? "",
+    period: r.period ?? "",
+    calendarTitle: r.calendar_title ?? "",
+  }));
+}
+
+export async function saveTimetable(dataDir: string, entries: TimetableEntry[]): Promise<void> {
+  const rows = entries.map((e) => ({ day: e.day, start: e.start, end: e.end, class: e.className, name: e.name, room: e.room, period: e.period, calendar_title: e.calendarTitle }));
+  await getFS().save(p(dataDir, "timetable.csv"), stringifyCsv(rows, TIMETABLE_COLS));
+}
+
+// A file of its own, and not rows in settings.csv: a computer with an older
+// version of the app would take those out again.
+const SCHOOL_CALENDAR_COLS = ["kind", "name", "from", "to", "day"];
+
+export async function loadSchoolCalendar(dataDir: string): Promise<SchoolCalendar> {
+  const rows = await loadCsvFile(p(dataDir, "school_calendar.csv"));
+  const of = (kind: string) => rows.filter((r) => r.kind === kind);
+  const [cycle] = of("cycle");
+  const cycleDays = num(cycle?.day);
+  return {
+    cycleDays: Number.isInteger(cycleDays) && cycleDays > 0 && cycleDays <= MAX_CYCLE_DAYS ? cycleDays : DEFAULT_SCHOOL_CALENDAR.cycleDays,
+    cycleKind: cycle?.name === "on" ? "on" : "week",
+    terms: of("term").map((r) => ({ name: r.name ?? "", from: r.from ?? "", to: r.to ?? "", day: Math.max(1, num(r.day, 1)) })),
+    daysOff: of("day_off").map((r) => ({ name: r.name ?? "", from: r.from ?? "", to: r.to || r.from || "" })),
+    publicHolidays: of("public_holidays")[0]?.name !== "no",
+  };
+}
+
+export async function saveSchoolCalendar(dataDir: string, { cycleDays, cycleKind, terms, daysOff, publicHolidays }: SchoolCalendar): Promise<void> {
+  const rows = [
+    { kind: "cycle", name: cycleKind, from: "", to: "", day: cycleDays },
+    { kind: "public_holidays", name: publicHolidays ? "yes" : "no", from: "", to: "", day: "" },
+    ...terms.map((t) => ({ kind: "term", ...t })),
+    ...daysOff.map((d) => ({ kind: "day_off", ...d, day: "" })),
+  ];
+  await getFS().save(p(dataDir, "school_calendar.csv"), stringifyCsv(rows, SCHOOL_CALENDAR_COLS));
+}
+
 // ---------- backup snapshots ----------
 // Snapshots are taken automatically at every app start (fs.snapshot): on this
 // computer while it keeps a copy, otherwise (and before this version) in the
@@ -1256,6 +1313,8 @@ export const FILE_RULES: Array<{ pattern: RegExp; rule: MergeRule }> = [
   { pattern: /^cognitive_levels\.csv$/, rule: { kind: "whole" } },
   { pattern: /^timer_presets\.csv$/, rule: { kind: "whole" } },
   { pattern: /^note_sections\.csv$/, rule: { kind: "whole" } },
+  { pattern: /^timetable\.csv$/, rule: { kind: "grouped", columns: TIMETABLE_COLS, group: ["day"], each: "lesson" } },
+  { pattern: /^school_calendar\.csv$/, rule: { kind: "keyed", columns: SCHOOL_CALENDAR_COLS, key: ["kind", "from"] } },
   { pattern: /^topics\.csv$/, rule: { kind: "keyed", columns: TOPIC_COLS, key: ["grade", "area", "subtopic"] } },
   { pattern: /^settings\.csv$/, rule: { kind: "keyed", columns: SETTINGS_COLS, key: ["key"] } },
   { pattern: /^layouts\/[^/]+\/(desks|room)\.csv$/, rule: { kind: "whole" } },

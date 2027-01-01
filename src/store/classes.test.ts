@@ -53,6 +53,7 @@ beforeEach(async () => {
     currentClass: "10A",
     folderStatus: null,
     saveError: null,
+    timetable: [],
     showToast: (message: string) => void toasts.push(message),
   });
 });
@@ -91,6 +92,14 @@ describe("renaming a class", () => {
     expect(await names()).toEqual(["10 Alpha", "11B"]);
     expect(useApp.getState().currentClass).toBe("10 Alpha");
     expect((await repo.listClasses(DIR))[0].notes).toContain("Week 1: vectors");
+  });
+
+  it("keeps its lessons in the timetable", async () => {
+    const lesson = (className: string) => ({ day: 1, start: "08:00", end: "08:45", className, name: "", room: "", period: "", calendarTitle: "" });
+    await useApp.getState().setTimetable([lesson("10A"), lesson("12C")]);
+    await useApp.getState().renameClass("10A", "10 Alpha");
+    expect(useApp.getState().timetable).toEqual([lesson("10 Alpha"), lesson("12C")]);
+    expect(await repo.loadTimetable(DIR)).toEqual([lesson("10 Alpha"), lesson("12C")]);
   });
 
   it("can change only the capitals", async () => {

@@ -60,6 +60,7 @@ import {
   ClassInfo,
   CognitiveLevel,
   DEFAULT_ROOM_CONFIG,
+  DEFAULT_SCHOOL_CALENDAR,
   DEFAULT_SEATING_PREFS,
   DEFAULT_USER_PREFS,
   Desk,
@@ -67,17 +68,20 @@ import {
   Mark,
   QuestionMark,
   RoomConfig,
+  SchoolCalendar,
   SeatAssignment,
   SeatingPrefs,
   Student,
   TeachingStyle,
   TimerPreset,
+  TimetableEntry,
   TopicEntry,
   UserPrefs,
 } from "../lib/types";
 
 export type View =
   | "home"
+  | "timetable"
   | "roster"
   | "attendance"
   | "layout"
@@ -323,6 +327,10 @@ export interface AppState {
   cognitiveLevels: CognitiveLevel[];
   userPrefs: UserPrefs;
   timerPresets: TimerPreset[];
+  /** The lessons of every day of the cycle, with those of all classes (timetable.csv). */
+  timetable: TimetableEntry[];
+  /** The cycle, the terms and the days off (school_calendar.csv). */
+  schoolCalendar: SchoolCalendar;
 
   boot(): Promise<void>;
   /**
@@ -448,6 +456,8 @@ export interface AppState {
   setCognitiveLevels(levels: CognitiveLevel[]): Promise<void>;
   setUserPrefs(prefs: UserPrefs): Promise<void>;
   setTimerPresets(presets: TimerPreset[]): Promise<void>;
+  setTimetable(timetable: TimetableEntry[]): Promise<void>;
+  setSchoolCalendar(calendar: SchoolCalendar): Promise<void>;
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -649,6 +659,8 @@ export const useApp = create<AppState>((set, get) => {
   cognitiveLevels: [],
   userPrefs: DEFAULT_USER_PREFS,
   timerPresets: [],
+  timetable: [],
+  schoolCalendar: DEFAULT_SCHOOL_CALENDAR,
 
   async boot() {
     try {
@@ -793,12 +805,11 @@ export const useApp = create<AppState>((set, get) => {
     takeInUntil = inCopy && kind === "data" ? Date.now() + folderTiming.takeInMs : 0;
     if (inCopy) await takeInFirst(paths, path, null, takeInUntil);
     else await filesInBackups(paths, path).then((files) => folderFinds().expect(files), (e) => console.warn("Couldn't look in the backups", e));
-    const { classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, noteSections } =
-      await loadAppWide(path);
+    const { userPrefs, ...lists } = await loadAppWide(path);
     setTimeZone(userPrefs.timeZone);
     const previous = get().currentClass;
-    set({ noteSections });
-    set({ dataDir: path, classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, currentClass: null, ...closeSwitchedOff(get(), userPrefs) });
+    set({ dataDir: path, userPrefs, ...lists, currentClass: null, ...closeSwitchedOff(get(), userPrefs) });
+    const { classes } = lists;
     if (kind === "copy") set({ folderStatus: { kind: "copy", realDir: path, copyRefreshedAt: "", back: false } });
     else if (inCopy) workBatched(path);
     else set({ folderStatus: null });
@@ -1206,6 +1217,9 @@ export const useApp = create<AppState>((set, get) => {
       writeDrafts(key(oldName), {});
     }
     set({ classes: await repo.listClasses(dataDir) });
+    // Its lessons in the timetable are still its own.
+    const { timetable, setTimetable } = get();
+    if (timetable.some((e) => e.className === oldName)) await setTimetable(timetable.map((e) => (e.className === oldName ? { ...e, className: newName } : e)));
     if (get().currentClass === oldName) await get().openClass(newName);
     return true;
   },
@@ -1474,6 +1488,18 @@ export const useApp = create<AppState>((set, get) => {
     setTimeZone(userPrefs.timeZone);
     set({ userPrefs, ...closeSwitchedOff(get(), userPrefs) });
     if (dataDir) await guarded("settings", () => repo.saveUserPrefs(dataDir, userPrefs));
+  },
+
+  async setTimetable(timetable) {
+    const { dataDir } = get();
+    set({ timetable });
+    if (dataDir) await guarded("the timetable", () => repo.saveTimetable(dataDir, timetable));
+  },
+
+  async setSchoolCalendar(schoolCalendar) {
+    const { dataDir } = get();
+    set({ schoolCalendar });
+    if (dataDir) await guarded("the term dates", () => repo.saveSchoolCalendar(dataDir, schoolCalendar));
   },
 
   async setTimerPresets(timerPresets) {
@@ -2125,7 +2151,7 @@ export function sendWhileHidden(): void {
 
 /** Everything the app holds for the whole data folder (not one class). */
 async function loadAppWide(path: string) {
-  const [classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, noteSections] = await Promise.all([
+  const [classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, noteSections, timetable, schoolCalendar] = await Promise.all([
     repo.listClasses(path),
     repo.loadBehaviourCodes(path),
     repo.listSharedRooms(path),
@@ -2134,8 +2160,10 @@ async function loadAppWide(path: string) {
     repo.loadUserPrefs(path),
     repo.loadTimerPresets(path),
     repo.loadNoteSections(path),
+    repo.loadTimetable(path),
+    repo.loadSchoolCalendar(path),
   ]);
-  return { classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, noteSections };
+  return { classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, noteSections, timetable, schoolCalendar };
 }
 
 /** Since when the data folder itself hasn't shown all of a class's files. */

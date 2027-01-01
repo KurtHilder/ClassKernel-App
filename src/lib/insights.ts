@@ -4,6 +4,7 @@
 // plain-language summaries built from fixed, explainable rules. Pure functions
 // over the class's data; "today" always comes in as an argument.
 
+import { addDays } from "./dates";
 import { dateInZone } from "./time";
 import { fmtNum, fmtPct, fmtSigned } from "./format";
 import {
@@ -60,11 +61,7 @@ export const PERIODS: Array<{ id: Period; label: string }> = [
 
 const PERIOD_DAYS: Record<Exclude<Period, "all">, number> = { "2w": 14, "4w": 28 };
 
-/** Shift a YYYY-MM-DD date by whole days (calendar arithmetic, no time zones). */
-export function addDays(date: string, days: number): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
+export { addDays };
 
 /** First day (inclusive) a period covers, or null for "all". */
 export function periodStart(period: Period, today: string): string | null {

@@ -39,6 +39,17 @@ const date = (instead: string): Column => ({
   problem: `isn't a date like 2026-11-02, so ${instead}`,
 });
 
+/** A time of day: Excel can make 8:00, 08:00:00 or 1:15 PM of 08:00. */
+const time = (instead: string): Column => ({
+  read: (value) => {
+    const [, h, m, half] = value.trim().match(/^(\d{1,2})[:.hH](\d\d)(?::\d\d)?(?:\s*([ap])\.?m\.?)?$/i) ?? [];
+    if (!h) return null;
+    const hour = half ? (Number(h) % 12) + (half.toLowerCase() === "p" ? 12 : 0) : Number(h);
+    return hour < 24 && Number(m) < 60 ? `${String(hour).padStart(2, "0")}:${m}` : null;
+  },
+  problem: `isn't a time like 08:45, so ${instead}`,
+});
+
 const STATUSES: Record<string, string> = { p: "P", present: "P", a: "A", absent: "A", l: "L", late: "L", e: "E", excused: "E" };
 const status: Column = {
   read: (value) => STATUSES[value.trim().toLowerCase()] ?? null,
@@ -82,9 +93,16 @@ const COLUMNS: Record<string, Record<string, Column>> = {
   "notes.csv": { kind: oneOf("quick", "detailed", "formF") },
   "question_marks.csv": { q_number: zero, mark: blank },
   "room.csv": { value: yesNo },
+  "school_calendar.csv": {
+    kind: oneOf("cycle", "public_holidays", "term", "day_off"),
+    from: date("those dates aren't counted"),
+    to: date("the last day isn't known here"),
+    day: number("it's Day 1 here"),
+  },
   "seating.csv": { seat_index: zero },
   "seating_prefs.csv": { type: oneOf("apart", "together", "front") },
   "settings.csv": { value: yesNo },
+  "timetable.csv": { day: number("the lesson isn't on any day"), start: time("the lesson isn't shown"), end: time("the lesson isn't shown") },
   "timer_presets.csv": { reading_minutes: zero, writing_minutes: zero, display: oneOf("circle", "hourglass", "flip"), chime: yesNo },
 };
 
