@@ -171,7 +171,7 @@ export function letterForPct(pct: number | null): string {
   return "F";
 }
 
-/** A percentage as a grade on the teacher's chosen scale (Settings → Assessments). */
+/** A percentage as a grade on the teacher's chosen scale (Settings › Marks). */
 export function gradeForPct(pct: number | null, scale: GradeScale): string {
   return scale === "symbol" ? letterForPct(pct) : symbolForPct(pct);
 }

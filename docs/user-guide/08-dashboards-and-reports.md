@@ -2,16 +2,15 @@
 
 [← Marks](07-marks.md) · [Contents](../README.md) · Next: [Teaching tools →](09-teaching-tools.md)
 
-The analysis lives in two optional tools: **Class & student dashboards** and **Parent reports**. Switch them on
-under [Settings → Tools](10-settings.md#tools); they then appear under **Tools** on Home and in the expanded
-navigation drawer. Both work on the class chosen in the top bar, and only **read** your data — they never change
-it.
+The analysis lives in two tools: **Class & student dashboards** and **Parent reports**. Open them from **Tools**, and
+[pin](09-teaching-tools.md#pin-the-tools-you-use) them if you want them on Home. Both work on the class chosen in the top
+bar, and only **read** your data — they never change it.
 
-![Home with the tools switched on](../images/home-tools.png)
+![Home with tools pinned under the classes](../images/home-tools.png)
 
 ## Class & student dashboards
 
-Open the dashboards from their card on Home. With privacy mode on, press **Show student details**.
+With privacy mode on, press **Show student details** first.
 
 The dashboards have two tabs, **Class** and **Student**, and one **period** filter for both:
 **Last 2 weeks**, **Last 4 weeks** or **All** (remembered on this computer). Each tab opens with a short written
@@ -71,7 +70,7 @@ At the bottom of the Class tab. These learn from the seat history saved each tim
 ### Student tab
 
 Everything recorded for one child. Step through the class with **‹ ›** or choose a name from the menu. You can also
-get here from the **chart** button in Settings → Students, or a student's name in the Behaviour log.
+get here from the **chart** button under Class → Students, or a student's name in the Behaviour log.
 
 ![The Student dashboard](../images/dashboard-student.png)
 
@@ -94,9 +93,9 @@ get here from the **chart** button in Settings → Students, or a student's name
 
 A one-page A4 report per student for parent evenings. There are two ways in:
 
-- the **Parent reports** card on Home — the whole class, or one student; or
-- with the dashboards on too, **Print report** on a student's tab, or **Print all reports** on the Class tab (shown
-  once the student details are uncovered).
+- the **Parent reports** tool — the whole class, or one student; or
+- in the dashboards, **Print report** on a student's tab, or **Print all reports** on the Class tab (shown once the
+  student details are uncovered).
 
 Both open a full-screen print preview: options on the left, the pages on the right exactly as they will print.
 
@@ -106,15 +105,15 @@ Both open a full-screen print preview: options on the left, the pages on the rig
 
 | Option | What it does |
 | --- | --- |
-| **Class** | (From the Home card) the class menu, since the preview covers the top bar. |
-| **Students** | (From the Home card) **Whole class**, one page each, or one student. |
+| **Class** | (In the tool) the class menu, since the preview covers the top bar. |
+| **Students** | (In the tool) **Whole class**, one page each, or one student. |
 | **Period: From / To** | The dates the report covers. **From the start** clears the start date. |
 | **Include** | Tick the sections to print: *Marks*, *Topic strengths*, *Behaviour & class questions*, *Attendance & outside*. Remembered on this computer. |
 | **Print** | Prints the pages (or saves a PDF via the Windows printer list). |
 | **Close** / **Home** (or **Esc**) | Leaves the preview. |
 
-Put your **school name** and **your name** at the top of every page under
-[Settings → General → Parent reports](10-settings.md#parent-reports).
+Put your **school's name** and **your name** at the top of every page under
+[Settings → Marks](10-settings.md#marks).
 
 <br clear="right">
 

@@ -1,5 +1,5 @@
 import { useAppPick } from "../store/appStore";
-import { enabledPlugins } from "../plugins/registry";
+import { pluginById } from "../plugins/registry";
 import Icon from "./Icon";
 import { openToolLauncher } from "./ToolLauncher";
 
@@ -10,17 +10,15 @@ import { openToolLauncher } from "./ToolLauncher";
 // Ctrl+W closes the tool in front and Ctrl+K opens the list (hooks/useAppShortcuts.ts).
 
 export default function AppSwitcher({ classroomPage }: { classroomPage: string }) {
-  const { view, activePlugin, openTools, userPrefs, openPlugin, closeTool, goToClassroom } = useAppPick(
+  const { view, activePlugin, openTools, openPlugin, closeTool, goToClassroom } = useAppPick(
     "view",
     "activePlugin",
     "openTools",
-    "userPrefs",
     "openPlugin",
     "closeTool",
     "goToClassroom",
   );
-  const on = enabledPlugins(userPrefs.enabledPlugins);
-  const tools = openTools.map((id) => on.find((p) => p.id === id)).filter((p) => !!p);
+  const tools = openTools.map(pluginById).filter((p) => !!p);
   if (tools.length === 0) return null;
   const inClassroom = view !== "plugin";
 

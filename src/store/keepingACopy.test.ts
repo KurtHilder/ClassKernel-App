@@ -4,7 +4,7 @@ import { localPaths } from "../lib/offline";
 import { folderTiming, sendTiming, setSimulateMissingFolder, useApp } from "./appStore";
 import { AT_FIRST, REAL, app, atStep, close, cutShort, disk, everywhere, hide, inFiles, launch, newComputer, onScreen, open, sent, type, typeThere, useSettings } from "./testFolder";
 
-// "Keep a copy on this computer" switched off: the students' information has
+// "Copy on this computer" switched off: the students' information has
 // to leave this computer, all of it, but nothing that the data folder doesn't
 // have yet. So what's waiting goes there first, however long that takes.
 

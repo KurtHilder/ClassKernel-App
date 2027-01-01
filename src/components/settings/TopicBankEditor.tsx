@@ -15,12 +15,14 @@ import {
 } from "../../lib/topics";
 import Icon from "../Icon";
 import SavedInput from "../marks/SavedInput";
+import { useGrades } from "./MarksRows";
 
 /**
- * The per-grade topic bank (topics.csv) that question dropdowns offer: grades,
- * content areas and their subtopics, and grades that share one list.
+ * Settings › Topics: the topics that a question can be tagged with, grade by
+ * grade, for every class (topics.csv). Grades can share one list.
  */
-export default function TopicBankEditor({ grades }: { grades: string[] }) {
+export default function TopicBankEditor() {
+  const grades = useGrades();
   const { classes, topics, setTopics, userPrefs, setUserPrefs, showToast, confirmDialog, promptDialog } = useAppPick(
     "classes",
     "topics",
@@ -68,7 +70,7 @@ export default function TopicBankEditor({ grades }: { grades: string[] }) {
             ? `Its ${own} subtopic${own === 1 ? " is" : "s are"} removed.`
             : "",
       usedBy.length
-        ? `${joinAnd(usedBy)} still ${usedBy.length === 1 ? "has" : "have"} this grade, so it stays in the list until that is changed on the Class notes page.`
+        ? `${joinAnd(usedBy)} still ${usedBy.length === 1 ? "has" : "have"} this grade, so it stays in the list until that is changed under Class › Details.`
         : "",
     ];
     const ok = await confirmDialog({
@@ -163,35 +165,32 @@ export default function TopicBankEditor({ grades }: { grades: string[] }) {
   const sources = grades.filter((g) => g !== grade && !links[g]);
 
   return (
-    <div className="panel">
-      <h3>Assessable topics by grade</h3>
-      <p className="muted lead">
-        Shared across all classes and used to tag each question. Each class's grade is set on its Class notes page. Stored in{" "}
-        <code>topics.csv</code>.
-      </p>
-      <div className="row" style={{ marginBottom: 12 }}>
-        <span className="muted">Grade:</span>
-        <select value={grade} onChange={(e) => setPickedGrade(e.target.value)} aria-label="Grade">
-          {grades.length === 0 && <option value="">— none —</option>}
-          {grades.map((g) => (
-            <option key={g} value={g}>
-              {gradeLabel(g)}
-            </option>
-          ))}
-        </select>
+    <>
+      <div className="view-header">
+        <label className="row">
+          <span className="muted">Grade</span>
+          <select value={grade} onChange={(e) => setPickedGrade(e.target.value)} aria-label="Grade">
+            {grades.length === 0 && <option value="">— none —</option>}
+            {grades.map((g) => (
+              <option key={g} value={g}>
+                {gradeLabel(g)}
+              </option>
+            ))}
+          </select>
+        </label>
         {grade && (
-          <button className="icon-only small danger" onClick={() => void removeGrade()} title="Delete grade">
+          <button className="icon-only small danger" onClick={() => void removeGrade()} title="Delete grade" aria-label={`Delete ${gradeLabel(grade)}`}>
             <Icon name="close" size={18} />
           </button>
         )}
         <button className="small" onClick={() => void addGrade()}>
-          <Icon name="add" size={20} /> Grade
+          <Icon name="add" size={18} /> Grade
         </button>
         {grade && (links[grade] || sources.length > 0) && (
-          <label className="row topic-share">
-            <span className="muted">Same topics as:</span>
+          <label className="row">
+            <span className="muted">Same topics as</span>
             <select value={list === grade ? "" : list} onChange={(e) => void shareWith(e.target.value)}>
-              <option value="">— its own list —</option>
+              <option value="">Its own list</option>
               {sources.map((g) => (
                 <option key={g} value={g}>
                   {gradeLabel(g)}
@@ -200,44 +199,35 @@ export default function TopicBankEditor({ grades }: { grades: string[] }) {
             </select>
           </label>
         )}
-      </div>
-
-      {!grade ? (
-        <p className="muted">Add a grade to start building its topic list.</p>
-      ) : (
-        <>
-          {group.length > 1 && (
-            <p className="topic-shared-note">
-              <Icon name="groups" size={18} /> One list for {groupLabel}: a change here changes it for all of them.
-            </p>
-          )}
-          <p className="muted lead">
-            Type subtopics into a table, or paste a column straight from a spreadsheet. Paste two tab-separated
-            columns to fill Subtopic and Short at once.
-          </p>
-          {areas.map((area) => (
-            <div key={area} className="topic-area">
-              <div className="row">
-                <b>{area}</b>
-                <button className="icon-only small danger" onClick={() => void removeArea(area)} title="Delete content area">
-                  <Icon name="close" size={18} />
-                </button>
-              </div>
-              <TopicAreaTable
-                rows={subtopicsForGrade(topics, list, area)}
-                onRename={(oldSub, val) => renameSubtopic(area, oldSub, val)}
-                onSetShort={(sub, val) => setShort(area, sub, val)}
-                onRemove={(sub) => removeSubtopic(area, sub)}
-                onAdd={(rows) => addSubtopics(area, rows)}
-              />
-            </div>
-          ))}
+        <div className="spacer" />
+        {grade && (
           <button onClick={() => void addArea()}>
             <Icon name="add" size={20} /> Content area
           </button>
-        </>
+        )}
+      </div>
+
+      {!grade && <p className="muted">Add a grade to start building its topic list.</p>}
+      {group.length > 1 && (
+        <p className="topic-shared-note">
+          <Icon name="groups" size={18} /> One list for {groupLabel}: a change here changes it for all of them.
+        </p>
       )}
-    </div>
+      <div className="topic-areas">
+        {areas.map((area) => (
+          <TopicAreaTable
+            key={area}
+            area={area}
+            rows={subtopicsForGrade(topics, list, area)}
+            onRename={(oldSub, val) => renameSubtopic(area, oldSub, val)}
+            onSetShort={(sub, val) => setShort(area, sub, val)}
+            onRemove={(sub) => removeSubtopic(area, sub)}
+            onRemoveArea={() => void removeArea(area)}
+            onAdd={(rows) => addSubtopics(area, rows)}
+          />
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -247,16 +237,20 @@ export default function TopicBankEditor({ grades }: { grades: string[] }) {
  * entry or a whole pasted column/spreadsheet selection.
  */
 function TopicAreaTable({
+  area,
   rows,
   onRename,
   onSetShort,
   onRemove,
+  onRemoveArea,
   onAdd,
 }: {
+  area: string;
   rows: Array<{ subtopic: string; short: string }>;
   onRename: (oldSub: string, value: string) => void;
   onSetShort: (sub: string, value: string) => void;
   onRemove: (sub: string) => void;
+  onRemoveArea: () => void;
   onAdd: (rows: Array<{ subtopic: string; short: string }>) => void;
 }) {
   const [newSub, setNewSub] = useState("");
@@ -281,9 +275,13 @@ function TopicAreaTable({
     <table className="data topic-table">
       <thead>
         <tr>
-          <th>Subtopic</th>
-          <th style={{ width: 150 }}>Short label</th>
-          <th style={{ width: 36 }}></th>
+          <th>{area}</th>
+          <th style={{ width: 120 }}>Short label</th>
+          <th style={{ width: 48 }}>
+            <button className="icon-only small danger" onClick={onRemoveArea} title="Delete content area" aria-label={`Delete ${area}`}>
+              <Icon name="close" size={18} />
+            </button>
+          </th>
         </tr>
       </thead>
       <tbody>
@@ -292,6 +290,7 @@ function TopicAreaTable({
             <td>
               <input
                 key={`sub-${r.subtopic}`}
+                aria-label="Topic"
                 defaultValue={r.subtopic}
                 onBlur={(e) => {
                   // A successful rename remounts this row (its key changes); a
@@ -302,10 +301,10 @@ function TopicAreaTable({
               />
             </td>
             <td>
-              <SavedInput saved={r.short} onLeave={(short) => onSetShort(r.subtopic, short)} placeholder="—" />
+              <SavedInput saved={r.short} onLeave={(short) => onSetShort(r.subtopic, short)} placeholder="—" aria-label={`Short label for ${r.subtopic}`} />
             </td>
             <td>
-              <button className="icon-only small danger" onClick={() => onRemove(r.subtopic)} title="Remove subtopic">
+              <button className="icon-only small danger" onClick={() => onRemove(r.subtopic)} title="Remove topic" aria-label={`Remove ${r.subtopic}`}>
                 <Icon name="close" size={18} />
               </button>
             </td>
@@ -314,7 +313,9 @@ function TopicAreaTable({
         <tr className="topic-add-row">
           <td>
             <input
-              placeholder="add a subtopic — or paste a list"
+              placeholder="Add a topic, or paste a list"
+              aria-label={`New topic in ${area}`}
+              title="A pasted column adds one topic for each row. A second column fills in the short labels."
               value={newSub}
               onChange={(e) => setNewSub(e.target.value)}
               onPaste={handlePaste}
@@ -328,7 +329,8 @@ function TopicAreaTable({
           </td>
           <td>
             <input
-              placeholder="short"
+              placeholder="Short"
+              aria-label="Its short label"
               value={newShort}
               onChange={(e) => setNewShort(e.target.value)}
               onKeyDown={(e) => {
@@ -340,8 +342,8 @@ function TopicAreaTable({
             />
           </td>
           <td>
-            <button className="small" onClick={addOne} title="Add subtopic">
-              +
+            <button className="icon-only small" onClick={addOne} title="Add topic" aria-label={`Add the topic to ${area}`}>
+              <Icon name="add" size={18} />
             </button>
           </td>
         </tr>

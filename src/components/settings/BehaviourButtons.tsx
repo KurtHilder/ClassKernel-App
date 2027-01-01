@@ -12,7 +12,7 @@ import { useRowReorder } from "../../hooks/useRowReorder";
  * Settings › Behaviour buttons: the buttons on the seating plan during a
  * lesson, shared by every class (behaviours.csv).
  */
-export default function BehaviourButtonsTab() {
+export default function BehaviourButtons() {
   const { behaviourCodes, setBehaviourCodes, renameBehaviourCode, showToast, confirmDialog, promptDialog } = useAppPick(
     "behaviourCodes",
     "setBehaviourCodes",
@@ -82,17 +82,21 @@ export default function BehaviourButtonsTab() {
   };
 
   return (
-    <div className="panel">
-      <h3>Behaviour buttons</h3>
-      <p className="muted">
-        These are the buttons shown on the seating plan during a lesson. Shared across all your classes (stored in{" "}
-        <code>behaviours.csv</code>). Each has a code of up to three characters (e.g. <b>+HW</b>), shown with its
-        colour and icon on the grid and round pop-ups. Drag the <span aria-hidden>⠿</span> handle to reorder them.
-      </p>
+    <>
+      <div className="view-header">
+        <span className="muted">Drag to set the order of the buttons.</span>
+        <div className="spacer" />
+        <button onClick={() => void add("positive")}>
+          <Icon name="add" size={20} /> Positive
+        </button>
+        <button onClick={() => void add("negative")}>
+          <Icon name="add" size={20} /> Negative
+        </button>
+      </div>
       <table className="data bh-table">
         <thead>
           <tr>
-            <th style={{ width: 26 }}></th>
+            <th style={{ width: 40 }}></th>
             <th style={{ width: 80 }}>Code</th>
             <th style={{ width: 60 }}>Icon</th>
             <th>Label</th>
@@ -105,8 +109,8 @@ export default function BehaviourButtonsTab() {
         <tbody>
           {behaviourCodes.map((c, i) => (
             <tr key={c.code} ref={reorder.rowRef(i)} className={reorder.rowClass(i)}>
-              <td className="drag-handle" {...reorder.handle(i)} title="Drag to reorder" aria-label="Drag to reorder">
-                ⠿
+              <td>
+                <button {...reorder.handle(i, c.label)}>⠿</button>
               </td>
               <td>
                 <input
@@ -115,7 +119,7 @@ export default function BehaviourButtonsTab() {
                   defaultValue={c.code}
                   maxLength={CODE_MAX}
                   aria-label={`Code for ${c.label}`}
-                  title="Up to 3 characters, shown on the tiles (e.g. +HW) — edit and click away to rename"
+                  title="Up to 3 characters, shown on the tiles (e.g. +HW). A new code goes into every class's behaviour log too."
                   onBlur={(e) => {
                     e.target.value = commitCode(c.code, e.target.value);
                   }}
@@ -178,18 +182,7 @@ export default function BehaviourButtonsTab() {
           ))}
         </tbody>
       </table>
-      <div className="row button-row">
-        <button onClick={() => void add("positive")}>
-          <Icon name="add" size={20} /> Positive behaviour
-        </button>
-        <button onClick={() => void add("negative")}>
-          <Icon name="add" size={20} /> Negative behaviour
-        </button>
-      </div>
-      <p className="muted tail">
-        Changing a code changes it in every class's behaviour log too, so the history keeps its labels.
-      </p>
-    </div>
+    </>
   );
 }
 

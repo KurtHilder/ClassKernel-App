@@ -20,7 +20,6 @@ import PrivacyGate from "./PrivacyGate";
 import ReportPreview from "./report/ReportPreview";
 import Icon from "./Icon";
 import Segmented from "./Segmented";
-import { PARENT_REPORTS_ID } from "../plugins/registry";
 import EmptyState from "./EmptyState";
 
 const PERIOD_KEY = "classkernel.dashboardPeriod";
@@ -78,8 +77,6 @@ export default function DashboardView() {
   const closeReport = useCallback(() => setReportFor(null), []);
   // Printing is only offered once the privacy cover is lifted.
   const revealed = !userPrefs.privacyMode || sensitiveRevealed;
-  // Printing parent reports is a separate tool; offer it only when it's on.
-  const reportsOn = userPrefs.enabledPlugins.includes(PARENT_REPORTS_ID);
   const [period, setPeriodState] = useState<Period>(readPeriod);
   const setPeriod = (p: Period) => {
     setPeriodState(p);
@@ -159,7 +156,7 @@ export default function DashboardView() {
       <div className="view-header">
         <Segmented label="Period" options={PERIODS.map((p) => ({ value: p.id, label: p.label }))} value={period} onChange={setPeriod} />
         <div className="spacer" />
-        {reportsOn && revealed && students.length > 0 && (
+        {revealed && students.length > 0 && (
           <button
             className="tonal"
             onClick={() =>
@@ -174,7 +171,7 @@ export default function DashboardView() {
 
       <PrivacyGate label="behaviour, attendance and marks analysis">
         {students.length === 0 ? (
-          <div className="panel muted">Add students to the class (Settings → Students) to see the dashboards.</div>
+          <div className="panel muted">Add students to the class, under Class › Students, to see the dashboards.</div>
         ) : tab === "student" && profile ? (
           <StudentDashboard
             students={students}

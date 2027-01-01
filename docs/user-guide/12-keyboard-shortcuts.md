@@ -12,7 +12,7 @@ nothing.
 ## The list in the app
 
 Press **F1** (or **?**) on any screen, teaching mode included, to see every shortcut in one list. Press it again,
-or **Esc**, to close it. The same list opens from **Settings → General → Keyboard shortcuts → Show the shortcuts**.
+or **Esc**, to close it. The same list opens with **Shortcuts** in Settings.
 
 The buttons tell you too: point at one and its tooltip ends with its key, for example *Choose a random student (P)*
 or *Attendance (Alt+2)*.
@@ -109,7 +109,7 @@ In a test's marking grid, quick marking and the mark calculator (see [Marks](07-
 
 | Keys | What they do |
 | --- | --- |
-| **Enter** | Grid: the next box, across or down as **Settings → Assessments** says |
+| **Enter** | Grid: the next box, across or down as **Settings → Marks** says |
 | **Shift+Enter** | Grid: back one box |
 | **Tab** / **Shift+Tab** | Grid: the next or previous box the other way |
 | **↑** **↓** **←** **→** | Grid: move around (**←** and **→** move on at the start or end of the mark) |
@@ -131,7 +131,7 @@ In any dialog: a question, a note, a comment.
 
 ### Room layout
 
-On the page where you arrange the room (see [Setting up a class](02-setting-up-a-class.md#room-layout)).
+On the page where you arrange the room (see [Setting up a class](02-setting-up-a-class.md#room)).
 
 | Keys | What they do |
 | --- | --- |
@@ -186,7 +186,7 @@ The open tools stay open, as when you tap a page on the rail, and **Ctrl+Tab** b
 
 **Ctrl+K** opens the tools list from any screen, with the cursor already in its search box. Type part of a tool's
 name, or what it's for (*titration*, *graph*, *timer*), and press **Enter** to open the first tool found, or click
-the one you want. A tool that is switched off is switched on as it opens.
+the one you want.
 
 **Ctrl+Tab** works like **Alt+Tab** between programs: it goes back to whatever was in front before, a tool or the
 classroom page, and pressing it again comes back. Everything stays just as you left it.
@@ -258,8 +258,8 @@ On the Lesson page, and in both teaching modes:
 - **N** opens a quick note about the whole lesson. **Ctrl+Enter** saves it; **Esc** keeps it as a draft for later.
   For a note about one student, tap their seat and press **Note**.
 - **B** starts **Batch entry**: choose the behaviour, tap the students, and press **Save**. **Esc** cancels.
-- **T** starts teaching mode, in the style you chose under
-  [Settings → Teaching mode](10-settings.md#teaching-mode). In teaching mode, **T** (or **Esc**) leaves it.
+- **T** starts teaching mode, in the style you chose under [Settings → Lesson](10-settings.md#lesson). In teaching mode,
+  **T** (or **Esc**) leaves it.
 
 The keys wait while a seat's pop-up is open, while a batch is being picked, and while the seats are being shuffled,
 just as the buttons do. **Randomise**, **Start lesson** and **End lesson** have no key on purpose: they change the

@@ -38,7 +38,7 @@ export const PAGE_KEYS: ReadonlyArray<{ view: View; name: string; digit: string 
   { view: "behaviourLog", name: "Behaviour log", digit: "5" },
   { view: "notes", name: "Notes", digit: "6" },
   { view: "assessments", name: "Marks", digit: "7" },
-  { view: "classInfo", name: "Class", digit: "8" },
+  { view: "roster", name: "Class", digit: "8" },
   { view: "settings", name: "Settings", digit: "9" },
 ];
 
@@ -114,7 +114,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     title: "Entering marks",
     where: "In a test's marking grid, quick marking and the mark calculator.",
     items: [
-      { keys: [["Enter"]], does: "Grid: the next box, across or down as Settings → Assessments says" },
+      { keys: [["Enter"]], does: "Grid: the next box, across or down as Settings › Marks says" },
       { keys: [["Shift", "Enter"]], does: "Grid: back one box" },
       { keys: [["Tab"], ["Shift", "Tab"]], does: "Grid: the next or previous box the other way" },
       { keys: [["↑"], ["↓"], ["←"], ["→"]], does: "Grid: move around (← and → at the start or end of the mark)" },
@@ -138,7 +138,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
   {
     id: "layout",
     title: "Room layout",
-    where: "On the page where you arrange the room.",
+    where: "On the Class page's Room tab.",
     items: [
       { keys: [["Ctrl", "Z"]], does: "Undo" },
       { keys: [["Ctrl", "Y"], ["Ctrl", "Shift", "Z"]], does: "Redo" },
@@ -209,4 +209,14 @@ export function letterKey(e: KeyboardEvent): string | null {
   if (e.defaultPrevented || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return null;
   if (e.key.length !== 1 || isTyping(e.target) || overlayUp()) return null;
   return e.key.toUpperCase();
+}
+
+/**
+ * A box being typed in is finished with first, as a click elsewhere would
+ * finish it: its change is kept, and the focus doesn't stay behind in a page
+ * that is no longer on the screen.
+ */
+export function leaveField(): void {
+  const at = document.activeElement;
+  if (at instanceof HTMLElement && at !== document.body) at.blur();
 }

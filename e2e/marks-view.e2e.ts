@@ -1,5 +1,5 @@
 import { Locator, Page } from "@playwright/test";
-import { expect, nav, reveal, test } from "./fixtures";
+import { expect, nav, reveal, settings, test } from "./fixtures";
 
 // Looking at marks without changing them: View on a test (the marking grid, or
 // the single-mark list, as plain numbers) and the class markbook.
@@ -126,12 +126,11 @@ async function markbookRow(page: Page, surname: string) {
 
 test("the markbook blends informal tasks and exams by the grade's split from Settings", async ({ page }) => {
   // The demo's Mid-term exam counts as an examination; the rest are informal, all at weight 1.
-  await nav(page, "Settings");
-  await page.getByText("Assessments", { exact: true }).first().click();
+  await settings(page, "Marks");
   const examShare = page.getByLabel(/Examinations' share/);
   await examShare.fill("75");
   await examShare.press("Enter");
-  await expect(page.locator(".weighting-table tbody td").nth(1)).toHaveText("25%");
+  await expect(examShare).toHaveValue("75");
 
   await nav(page, "Marks");
   await page.getByRole("button", { name: "Markbook" }).click();

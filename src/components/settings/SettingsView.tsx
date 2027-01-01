@@ -1,108 +1,155 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
-import { create } from "zustand";
-import { useApp, useAppPick } from "../../store/appStore";
-import RosterView from "../RosterView";
+import { ComponentType, ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import { useSubPage } from "../../store/subPage";
 import ExportView from "../ExportView";
-import { openRoomPage } from "../room/origin";
-import { openCalendarPage } from "../timetable/state";
-import Icon, { IconName } from "../Icon";
-import GeneralTab from "./GeneralTab";
-import BehaviourButtonsTab from "./BehaviourButtonsTab";
-import TeachingModeSettings from "./TeachingModeSettings";
-import AssessmentSettings from "./AssessmentSettings";
-import PluginSettings from "./PluginSettings";
-import SeatingRulesEditor from "./SeatingRulesEditor";
-import TimetableSettings from "./TimetableSettings";
+import Icon from "../Icon";
+import { openShortcuts } from "../ShortcutsDialog";
+import BehaviourButtons from "./BehaviourButtons";
+import CognitiveLevelsEditor from "./CognitiveLevelsEditor";
+import ElsewhereRow from "./ElsewhereRow";
+import MonthLook from "./MonthLook";
+import { CONTROL } from "./Row";
+import { SettingCard } from "./SettingRow";
+import TermDates from "./TermDates";
+import TopicBankEditor from "./TopicBankEditor";
+import { CATALOGUE, SECTIONS, SectionId, SettingId, sectionOf, settingIds } from "./catalogue";
+import SettingRows from "./rows";
+import { findSettings } from "./search";
+import { closePage, search, showSection, useSettingsPage } from "./state";
 
-export type SettingsTab = "general" | "timetable" | "students" | "layout" | "seating" | "assessments" | "tools" | "export" | "behaviour" | "teaching";
+/** The settings that are a page of their own. */
+const PAGES: Partial<Record<SettingId, ComponentType>> = {
+  behaviours: BehaviourButtons,
+  topics: TopicBankEditor,
+  levels: CognitiveLevelsEditor,
+  export: ExportView,
+  terms: TermDates,
+};
 
-// App-wide tabs first, then the ones that belong to the class chosen in the
-// app bar, so it is clear which settings follow the class and which don't.
-const TABS: Array<{ id: SettingsTab; label: string; icon: IconName; perClass: boolean }> = [
-  { id: "general", label: "General", icon: "tune", perClass: false },
-  { id: "timetable", label: "Timetable", icon: "calendar_month", perClass: false },
-  { id: "behaviour", label: "Behaviour", icon: "thumbs_up_down", perClass: false },
-  { id: "teaching", label: "Teaching mode", icon: "co_present", perClass: false },
-  { id: "assessments", label: "Assessments", icon: "quiz", perClass: false },
-  { id: "tools", label: "Tools", icon: "build", perClass: false },
-  { id: "export", label: "Export", icon: "download", perClass: false },
-  { id: "students", label: "Students", icon: "group", perClass: true },
-  { id: "layout", label: "Room layout", icon: "grid_view", perClass: true },
-  { id: "seating", label: "Seating rules", icon: "rule", perClass: true },
-];
-
-const useSettingsTabRequest = create<{ tab: SettingsTab | null }>(() => ({ tab: null }));
-
-/** Open Settings on one tab (the tools list's "Switch tools on or off"). */
-export function openSettingsTab(tab: SettingsTab) {
-  useSettingsTabRequest.setState({ tab });
-  useApp.getState().setView("settings");
+/** Settings: a list of sections with a search box above it, and beside it the rows of one section, or what was found. */
+export default function SettingsView() {
+  const { open, from } = useSettingsPage();
+  useSubPage(open && CATALOGUE[open].name, closePage, undefined, from?.name);
+  const Page = open && PAGES[open];
+  return Page ? <Page /> : <SettingsList />;
 }
 
-export default function SettingsView() {
-  const { classes, currentClass } = useAppPick("classes", "currentClass");
-  const active = useMemo(() => classes.filter((c) => !c.archived), [classes]);
-  const [tab, setTab] = useState<SettingsTab>("general");
-  // Asked to show one tab (openSettingsTab): it does, even if Settings was already open.
-  const asked = useSettingsTabRequest((r) => r.tab);
-  useEffect(() => {
-    if (!asked) return;
-    setTab(asked);
-    useSettingsTabRequest.setState({ tab: null });
-  }, [asked]);
-  const perClass = TABS.find((t) => t.id === tab)?.perClass;
+function SettingsList() {
+  const { section, query, at } = useSettingsPage();
+  const isSearch = query.trim() !== "";
+  const box = useRef<HTMLInputElement>(null);
+  const side = useRef<HTMLElement>(null);
+  const rows = useRef<HTMLDivElement>(null);
 
-  // The tabs stay put; only the open tab's page scrolls, under them.
+  // Ready to type in, where that doesn't bring up a keyboard on the screen.
+  useEffect(() => {
+    if (!at && matchMedia("(pointer: fine)").matches) box.current?.focus();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useLayoutEffect(() => {
+    rows.current!.scrollTop = 0;
+  }, [section, query]);
+
+  // On a narrow window the sections are one row that scrolls sideways.
+  useEffect(() => {
+    side.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [section]);
+
   return (
     <div className="settings-view">
-      <div className="settings-head">
-        <div className="md-tabs" role="tablist" aria-label="Settings">
-          {TABS.map((t, i) => (
-            <Fragment key={t.id}>
-              {t.perClass && !TABS[i - 1]?.perClass && <span className="md-tab-divider" aria-hidden />}
-              <button
-                role="tab"
-                aria-selected={tab === t.id}
-                className={`md-tab ${tab === t.id ? "active" : ""}`}
-                // The room has a page of its own, with the way back to here.
-                onClick={() => (t.id === "layout" && currentClass ? openRoomPage({ name: "Settings", go: () => openSettingsTab(tab) }) : setTab(t.id))}
-              >
-                <Icon name={t.icon} size={20} />
-                {t.label}
-              </button>
-            </Fragment>
-          ))}
+      <div className="settings-page">
+        <div className="settings-side">
+          <label className="settings-search">
+            <Icon name="search" size={20} />
+            <input
+              ref={box}
+              type="search"
+              placeholder="Find a setting"
+              aria-label="Find a setting"
+              autoComplete="off"
+              spellCheck={false}
+              value={query}
+              onChange={(e) => search(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" && query) {
+                  e.preventDefault();
+                  search("");
+                }
+                if (e.key === "Enter" && isSearch) {
+                  e.preventDefault(); // Or it would press the button that it goes to.
+                  rows.current?.querySelector<HTMLElement>(CONTROL)?.focus();
+                }
+              }}
+            />
+          </label>
+          <nav ref={side} className="settings-sections" aria-label="Settings">
+            {SECTIONS.map((s) => {
+              const isOn = !isSearch && s.id === section;
+              return (
+                <button key={s.id} className={isOn ? "on" : ""} aria-current={isOn ? "page" : undefined} onClick={() => showSection(s.id)}>
+                  <Icon name={s.icon} size={20} /> {s.name}
+                </button>
+              );
+            })}
+          </nav>
+          <button className="text small settings-keys" onClick={openShortcuts}>
+            <Icon name="keyboard" size={20} /> Shortcuts <kbd>F1</kbd>
+          </button>
         </div>
+        <div ref={rows} className="settings-rows">
+          {isSearch ? <FoundRows query={query.trim()} /> : <SectionRows section={section} />}
+        </div>
+      </div>
+    </div>
+  );
+}
 
-        {perClass && currentClass && (
-          <p className="settings-for muted">
-            For <b>{currentClass}</b> — change the class from the menu at the top right.
-          </p>
+function SectionRows({ section }: { section: SectionId }) {
+  const { name, says } = sectionOf(section);
+  const ids = settingIds().filter((id) => CATALOGUE[id].in === section);
+  const boxes = [...new Set(ids.map((id) => CATALOGUE[id].box))];
+  const cards: ReactNode = boxes.map((box) => (
+    <SettingCard key={box}>
+      <SettingRows ids={ids.filter((id) => CATALOGUE[id].box === box)} />
+    </SettingCard>
+  ));
+  return (
+    <div className="set-page">
+      <div className="settings-title">
+        <h2>{name}</h2>
+        {says && (
+          <span>
+            <Icon name="desktop_windows" size={18} /> {says}
+          </span>
         )}
       </div>
+      {section === "timetable" ? (
+        <div className="tt-settings">
+          <div>{cards}</div>
+          <MonthLook />
+        </div>
+      ) : (
+        cards
+      )}
+    </div>
+  );
+}
 
-      {/* A class's tab starts afresh when the class changes, as its pages do (see App). */}
-      <div className="settings-body">
-        {tab === "general" && <GeneralTab />}
-        {tab === "timetable" && <TimetableSettings onReadCalendar={() => openCalendarPage(() => openSettingsTab("timetable"))} />}
-        {tab === "behaviour" && <BehaviourButtonsTab />}
-        {tab === "teaching" && <TeachingModeSettings />}
-        {tab === "assessments" && <AssessmentSettings />}
-        {tab === "tools" && <PluginSettings />}
-        {tab === "export" && <ExportView />}
-        {perClass &&
-          (active.length === 0 ? (
-            <div className="panel muted">Create a class first, then set it up here.</div>
-          ) : !currentClass ? (
-            <div className="panel muted">
-              Pick a class from the menu at the top right to edit its {TABS.find((t) => t.id === tab)?.label.toLowerCase()}.
-            </div>
-          ) : tab === "students" ? (
-            <RosterView key={currentClass} />
-          ) : (
-            <SeatingRulesEditor key={currentClass} />
-          ))}
-      </div>
+function FoundRows({ query }: { query: string }) {
+  const found = findSettings(query);
+  return (
+    <div className="set-page">
+      {found.map(({ title, settings, pages }) => (
+        <section key={title} className="settings-found">
+          <h2>{title}</h2>
+          <SettingCard>
+            <SettingRows ids={settings} />
+            {pages.map((id) => (
+              <ElsewhereRow key={id} id={id} />
+            ))}
+          </SettingCard>
+        </section>
+      ))}
+      <p role="status">{found.length === 0 && `Nothing matches “${query}”. Try a shorter word, such as PIN or dark.`}</p>
     </div>
   );
 }

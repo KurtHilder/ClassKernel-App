@@ -1,6 +1,6 @@
 import { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { expect, nav, switchOnAndOpen as openTool, test } from "./fixtures";
+import { expect, nav, openTool, test } from "./fixtures";
 import { allow, askFirst, fakeTone, feel, headTo, pitchTo, stillOn, tiltTo } from "./sensorFeeds";
 
 // The phone-sensor tools, fed made-up readings (sensorFeeds.ts): a laptop has no

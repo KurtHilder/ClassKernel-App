@@ -1,8 +1,8 @@
 /* ClassKernel's look follows Material Design 3: a tonal colour scheme grown
    from one seed, pill-shaped buttons, quiet outlined cards, and navigation in a
    rail at the side with the class chosen from the bar on top. Two colour
-   schemes, chosen in Settings › General › Display: green (the default, below)
-   and navy and gold (data-palette="navy", after the dark theme). */
+   schemes, chosen in Settings › Screen: green (the default, below) and navy
+   and gold (data-palette="navy", after the dark theme). */
 
 :root {
   /* Material 3 colour roles, generated from the ClassKernel green #2c6e49
@@ -128,6 +128,8 @@
   --mark-done: #e2e4e2;
   --radius: var(--md-shape-m);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+  /* A drop-down's arrow. */
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='%23414942'%3E%3Cpath d='M480-360 280-560h400L480-360Z'/%3E%3C/svg%3E");
 
   /* Type: whole-pixel sizes only, and the three bundled Roboto weights (400,
      500, 700; anything heavier draws as 700 anyway). Corners: the --md-shape
@@ -148,6 +150,7 @@
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
+    --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='%23c0c9c0'%3E%3Cpath d='M480-360 280-560h400L480-360Z'/%3E%3C/svg%3E");
     --md-primary: #94d5a9;
     --md-on-primary: #00391f;
     --md-primary-container: #0c5130;
@@ -361,7 +364,7 @@ input:focus, select:focus, textarea:focus {
 input, select { min-height: 40px; }
 select {
   appearance: none; padding-right: 36px; cursor: pointer;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='%23414942'%3E%3Cpath d='M480-360 280-560h400L480-360Z'/%3E%3C/svg%3E");
+  background-image: var(--arrow);
   background-repeat: no-repeat; background-position: right 8px center; background-size: 22px;
 }
 input:disabled, select:disabled, textarea:disabled { opacity: 0.5; }
@@ -452,6 +455,17 @@ input[type="checkbox"].switch:focus-visible { outline: 3px solid var(--md-primar
 .nav-item.active .nav-indicator { background: var(--nav-indicator); color: var(--on-nav-indicator); }
 .nav-label { font-size: 12px; font-weight: 500; letter-spacing: 0.5px; line-height: 16px; text-align: center; }
 .nav-item.active .nav-label { color: var(--text); font-weight: 700; }
+/* Collapsed, the places share the height there is: 64 px each when there's room,
+   closer together when there isn't, and they only scroll when that's not enough. */
+.nav-rail { container: rail / size; }
+.nav-rail:not(.expanded) .nav-scroll > .nav-items { flex: 1; min-height: 0; gap: 0; }
+.nav-rail:not(.expanded) .nav-scroll .nav-item { flex: 0 1 64px; min-height: 44px; justify-content: center; }
+@container rail (max-height: 690px) {
+  .nav-rail:not(.expanded) .nav-head { height: 44px; margin-bottom: 0; }
+  .nav-rail:not(.expanded) .nav-item { gap: 0; }
+  .nav-rail:not(.expanded) .nav-indicator { height: 28px; }
+  .nav-rail:not(.expanded) .nav-foot { padding-top: 4px; }
+}
 .nav-item:focus-visible { outline: none; }
 .nav-item:focus-visible .nav-indicator { outline: 3px solid var(--md-primary); outline-offset: 1px; }
 .nav-section { display: none; }
@@ -583,18 +597,15 @@ table.data.marks-list th, table.data.marks-list td { padding-left: 8px; padding-
 /* Editable cells look editable without needing a hover (touch has none). */
 table.data td input { width: 100%; border-color: var(--md-outline-variant); background: var(--md-surface-container-lowest); padding: 5px 8px; min-height: 36px; }
 table.data td input:hover { border-color: var(--md-outline); }
-table.data td.drag-handle { width: 26px; text-align: center; color: var(--text-dim); cursor: grab; user-select: none; touch-action: none; }
-table.data td.drag-handle:active { cursor: grabbing; }
 table.data tr.dragging { opacity: 0.4; }
 table.data tr.drag-over td { box-shadow: inset 0 2px 0 var(--accent); }
 table.data td input.code-input { font-weight: 700; text-transform: uppercase; }
-.topic-area { margin-bottom: 16px; }
-.topic-share { margin-left: 12px; }
+/* The content areas side by side, where there's room. */
+.topic-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; align-items: start; }
 .topic-shared-note {
   display: flex; align-items: center; gap: 6px; margin: 0 0 12px; padding: 6px 10px; border-radius: var(--md-shape-s);
   background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-size: 13px;
 }
-.topic-table { margin-top: 6px; }
 .topic-table .topic-add-row td { background: var(--md-surface-container-low); }
 .topic-table .topic-add-row input::placeholder { color: var(--text-dim); }
 
@@ -615,9 +626,9 @@ table.data td input.code-input { font-weight: 700; text-transform: uppercase; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes dialog-in { from { opacity: 0; transform: scale(0.96); } }
 
-/* Tabs (Marks, Settings): Material primary tabs */
-/* Tabs that don't fit wrap onto a second row rather than hiding off the edge
-   (there is no scrollbar to show they're there), e.g. at a larger display size. */
+/* Material primary tabs. Those that don't fit wrap onto a second row rather
+   than hiding off the edge (there is no scrollbar to show they're there), e.g.
+   at a larger text size. */
 .md-tabs {
   display: flex; gap: 0; flex-wrap: wrap; align-items: stretch;
   border-bottom: 1px solid var(--md-outline-variant); margin: -8px 0 20px;
@@ -631,11 +642,13 @@ table.data td input.code-input { font-weight: 700; text-transform: uppercase; }
   content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px;
   border-radius: 3px 3px 0 0; background: var(--md-primary);
 }
-.md-tab-divider { width: 1px; flex-shrink: 0; margin: 12px 8px; background: var(--md-outline-variant); }
+/* The Class page's tabs stay in view at the top while the page scrolls under them. */
+.class-tabs { position: sticky; top: -20px; z-index: 5; flex: none; margin: -16px -24px 14px; padding: 4px 24px 0; background: var(--md-surface); }
+.class-tabs .md-tab { min-height: 44px; }
+.main-pane:has(> .classroom-pane:not([hidden]) > .class-tabs) { scroll-padding-top: 64px; }
 
 /* Segmented buttons (components/Segmented.tsx): one choice out of a few. */
 .seg { display: inline-flex; flex-wrap: nowrap; max-width: 100%; }
-.seg-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .seg button {
   margin-left: -1px; border-radius: 0; border-color: var(--md-outline); color: var(--text);
   min-height: 40px; padding: 0 16px; gap: 6px; white-space: nowrap;
@@ -713,9 +726,10 @@ table.data tr:has(.att-seg :focus-visible) td { background: color-mix(in srgb, v
 .swatch { width: 30px; height: 30px; min-height: 30px; padding: 0; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--md-on-surface) 18%, transparent); }
 .swatch:hover { border-color: var(--accent); transform: scale(1.08); }
 .swatch.on { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--field); }
-.bh-swatches { flex-wrap: wrap; gap: 4px; max-width: 290px; }
+.bh-swatches { flex-wrap: wrap; gap: 4px; min-width: 140px; max-width: 290px; }
 .bh-swatches .swatch { width: 24px; height: 24px; min-height: 24px; }
-.bh-label-input { color: var(--on-fill); font-weight: 700; border-color: transparent; }
+.bh-label-input { min-width: 120px; color: var(--on-fill); font-weight: 700; border-color: transparent; }
+.bh-table .code-input { min-width: 52px; }
 /* The behaviour table lets the icon picker hang out of it; its corners are rounded by hand instead. */
 table.data.bh-table { overflow: visible; }
 table.data.bh-table thead th:first-child { border-top-left-radius: var(--md-shape-m); }
@@ -1249,18 +1263,54 @@ button.icon-choice.on { background: var(--md-secondary-container); color: var(--
 .class-card-lesson { grid-column: 1 / -1; }
 .class-card-open { align-self: flex-start; }
 
-/* ---------- settings ---------- */
-/* The tabs hold still at the top; only the open tab scrolls, under them, with
-   its scrollbar at the page's edge. */
-.main-pane:has(> .classroom-pane:not([hidden]) > .settings-view) { display: flex; flex-direction: column; overflow: hidden; }
-.settings-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.settings-head { flex: none; }
-.settings-head .md-tabs { margin-bottom: 16px; }
-.settings-head .md-tab { padding: 0 10px; gap: 6px; }
-.settings-head .md-tab.active::after { left: 8px; right: 8px; }
-.settings-head .md-tab-divider { margin-inline: 4px; }
-.settings-body { flex: 1; min-height: 0; overflow: auto; margin: 0 -24px -20px; padding: 4px 24px 20px; }
-.settings-for { margin: -4px 0 12px; font-size: 13px; }
+/* ---------- settings (components/settings/) ----------
+   It fills the pane: the sections and the search box hold still on the left,
+   the rows beside them scroll. Big text or a narrow window folds the sections
+   to the top, and in a very low one the whole page scrolls. */
+.main-pane:has(> .classroom-pane:not([hidden]) > .settings-view) { display: flex; flex-direction: column; overflow: hidden auto; }
+.settings-view { container: settings / size; flex: 1; min-height: 200px; }
+.settings-page { height: 100%; display: grid; grid-template-columns: 212px minmax(0, 1fr); gap: 0 28px; }
+.settings-side { min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.settings-search { position: relative; display: block; margin-bottom: 8px; }
+.settings-search .icon { position: absolute; left: 12px; top: 10px; color: var(--text-dim); pointer-events: none; }
+.settings-search input { width: 100%; padding: 0 12px 0 40px; border-radius: 20px; }
+.settings-sections { display: flex; flex-direction: column; gap: 2px; }
+.settings-sections button { justify-content: flex-start; gap: 12px; min-height: 44px; padding: 0 16px 0 12px; border: none; border-radius: 22px; color: var(--md-on-surface-variant); }
+.settings-sections button.on { background: var(--md-secondary-container); color: var(--md-on-secondary-container); font-weight: 700; }
+.settings-keys { align-self: flex-start; margin-top: auto; gap: 12px; color: var(--md-on-surface-variant); }
+/* The rows' scrollbar is at the pane's edge. */
+.settings-rows { min-height: 0; overflow: auto; margin: -20px -24px -20px -6px; padding: 20px 24px 20px 6px; scroll-padding: 24px; }
+.settings-rows .set-page { max-width: none; }
+.settings-rows :is(.settings-title, .set-card) { max-width: 760px; }
+.settings-title { display: flex; align-items: center; gap: 12px; min-height: 40px; padding-bottom: 8px; }
+.settings-title h2, .settings-found > h2, .sub-head h2 { margin: 0; }
+.settings-title h2 { font-size: 20px; font-weight: 400; line-height: 28px; }
+.settings-title span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-dim); }
+.settings-found > h2 { padding-bottom: 6px; font-size: 13px; font-weight: 500; color: var(--text-dim); }
+.settings-found + .settings-found { margin-top: 14px; }
+.settings-rows .tt-settings > div { flex-basis: 520px; }
+
+@container settings (max-width: 800px) {
+  .settings-page { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 10px; }
+  .settings-side { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .settings-search { margin: 0; }
+  .settings-keys { grid-area: 1 / 2; align-self: center; margin: 0; }
+  .settings-sections { grid-column: 1 / -1; flex-direction: row; overflow-x: auto; scrollbar-width: none; margin: -4px -24px; padding: 4px 24px; }
+  .settings-sections button { flex: none; gap: 8px; min-height: 40px; }
+  .settings-rows { margin: -4px -24px -20px; padding: 4px 24px 20px; }
+}
+/* A laptop's window: everything a little closer, so that a section is in view without scrolling. */
+@container settings (max-height: 580px) {
+  .settings-sections button { min-height: 38px; }
+  .settings-title { min-height: 32px; padding-bottom: 6px; }
+  .settings-rows .set-card + .set-card { margin-top: 8px; }
+  .settings-rows .set-row { min-height: 46px; padding-block: 3px; }
+  .settings-rows .set-control > :where(button), .settings-rows .set-control :where(select, input:not([type="checkbox"])) { min-height: 32px; }
+}
+@container settings (max-height: 360px) {
+  .settings-page { display: block; overflow: auto; height: calc(100% + 40px); margin: -20px -24px; padding: 20px 24px; }
+  .settings-rows { margin-top: 6px; overflow: visible; }
+}
 
 /* ---------- dashboard ---------- */
 .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
@@ -1410,14 +1460,13 @@ table.data.tt-dates input[type="date"] { width: 128px; padding-inline: 6px 4px; 
 .tt-add-row td { background: var(--md-surface-container-low); }
 .tt-add-row small { margin-left: 8px; }
 
-/* Settings › Timetable: the settings, and a month to see them in. */
-.tt-settings { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: flex-start; }
+/* Settings › Timetable, and the page with the term dates: a month beside them to see them in. */
+.tt-settings { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .tt-settings > div { flex: 999 1 600px; min-width: 0; }
-.tt-holidays summary { width: fit-content; padding: 2px 0 8px; cursor: pointer; font-weight: 500; color: var(--md-primary); }
-.tt-holidays ul { columns: 260px auto; margin: 4px 0 12px; padding: 0; list-style: none; }
+.tt-holidays ul { columns: 220px auto; margin: 4px 0 0; padding: 0; list-style: none; }
 .tt-holidays li { break-inside: avoid; line-height: 24px; }
 .tt-holidays li span { display: inline-block; width: 86px; font-variant-numeric: tabular-nums; }
-.tt-month { position: sticky; top: 0; flex: 0 0 372px; padding: 12px 16px 16px; }
+.tt-month { position: sticky; top: 0; flex: 0 0 348px; margin: 0; padding: 12px 16px 16px; }
 .tt-month header { display: flex; align-items: center; }
 .tt-month h3 { flex: 1; margin: 0; }
 .tt-month table { width: 100%; border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
@@ -1724,11 +1773,20 @@ table.data.tt-dates input[type="date"] { width: 128px; padding-inline: 6px 4px; 
 }
 @page seating { size: A4 landscape; margin: 10mm; }
 
-/* ---------- plugins (Tools on Home, the frame, the settings list) ---------- */
-.tool-card {
-  justify-content: flex-start; align-items: center; gap: 16px; min-height: 80px; padding: 16px;
-  background: var(--md-surface-container-low); border: none; border-radius: var(--md-shape-m);
-  text-align: left; font-size: 14px; font-weight: 400; color: var(--text);
+/* ---------- plugins (Tools on Home, the tools list, the frame) ---------- */
+/* A tool: nearly all of it opens the tool, and the pin at its end keeps it on Home. */
+.tool-card, .launcher-tool {
+  display: flex; align-items: center; min-height: 80px; padding-right: 8px;
+  background: var(--md-surface-container-low); border-radius: var(--md-shape-m);
+}
+.tool-open {
+  flex: 1; min-width: 0; align-self: stretch; justify-content: flex-start; gap: 16px; padding: 8px 4px 8px 16px;
+  border: none; border-radius: var(--md-shape-m); color: var(--text); font-weight: 400; text-align: left;
+}
+.pin-btn.on { color: var(--md-primary); }
+.tool-running {
+  margin-left: auto; flex: none; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 500;
+  background: var(--nav-indicator); color: var(--on-nav-indicator);
 }
 .tool-icon {
   width: 48px; height: 48px; flex-shrink: 0; border-radius: var(--md-shape-m); display: grid; place-items: center;
@@ -1790,19 +1848,6 @@ table.data.tt-dates input[type="date"] { width: 128px; padding-inline: 6px 4px; 
    rest of its look is in src/tools/tools-site.css. */
 .tools-site .main-pane { border-top-left-radius: 0; }
 
-.plugin-list { list-style: none; margin: 0; padding: 0; }
-.plugin-row {
-  display: flex; align-items: center; gap: 12px; padding: 14px 0;
-  border-top: 1px solid var(--md-outline-variant);
-}
-.plugin-row:first-child { border-top: none; }
-.plugin-toggle { display: flex; align-items: center; gap: 16px; flex: 1; cursor: pointer; }
-.plugin-icon {
-  width: 40px; height: 40px; flex-shrink: 0; border-radius: var(--md-shape-m); display: grid; place-items: center;
-  background: var(--md-tertiary-container); color: var(--md-on-tertiary-container);
-}
-.plugin-row .muted { font-size: 13px; margin-top: 2px; }
-
 /* ---------- privacy ---------- */
 .privacy-gate {
   background: var(--md-surface-container-low); border-radius: var(--md-shape-l);
@@ -1816,9 +1861,81 @@ table.data.tt-dates input[type="date"] { width: 128px; padding-inline: 6px 4px; 
 }
 .privacy-gate-btn { font-size: 16px; padding: 12px 26px; }
 
+/* Settings in rows (components/settings/SettingRow.tsx): name and line on the
+   left, control on the right, the rows that belong together in one box. */
+.set-page { container: set-page / inline-size; max-width: 860px; }
+.set-card { background: var(--panel); border: 1px solid var(--md-outline-variant); border-radius: var(--md-shape-m); }
+.set-card + .set-card { margin-top: 12px; }
+.set-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 24px;
+  min-height: 52px; padding: 6px 14px 6px 16px;
+}
+.set-row + .set-row { border-top: 1px solid var(--md-outline-variant); }
+.set-row :is(h3, p), .set-block > :is(h3, p) { margin: 0; }
+.set-row h3, .set-block > h3 { font-size: 14px; font-weight: 500; line-height: 20px; }
+.set-row p, .set-block > p { font-size: 13px; line-height: 18px; color: var(--text-dim); text-wrap: pretty; }
+.set-row.off h3 { color: var(--text-dim); }
+.set-rest, .set-note { grid-column: 1 / -1; max-width: 76ch; }
+.set-rest { padding: 4px 0 6px; font-size: 13px; line-height: 20px; color: var(--text-dim); }
+.set-note > * { margin: 4px 0 6px; }
+.set-row code { overflow-wrap: anywhere; }
+.set-row.list { align-items: start; padding-block: 10px; }
+.set-control { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.set-control > :where(button), .set-control :where(select, input:not([type="checkbox"])) { min-height: 36px; padding-block: 4px; }
+.set-control > :where(select, input:not([type="checkbox"])) { width: 212px; }
+/* A setting that was asked for lights up for a moment. */
+.set-row.lit { animation: lit 2.4s ease-out; }
+@keyframes lit { 0%, 45% { background-color: var(--md-secondary-container); } }
+@media (prefers-reduced-motion: reduce) { .set-row.lit { animation: none; background: var(--md-secondary-container); } }
+.set-card > :first-child { border-radius: 11px 11px 0 0; }
+.set-card > :last-child { border-radius: 0 0 11px 11px; }
+.set-card > :only-child { border-radius: 11px; }
+.set-block { padding: 12px 16px 14px; }
+.set-block > p { margin-bottom: 10px; }
+.set-block > .row { margin-top: 10px; }
+.set-block select { width: 190px; }
+.export-sheets { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 16px; }
+.export-sheets label { display: flex; align-items: center; gap: 8px; min-height: 30px; cursor: pointer; }
+.export-sheets .muted { font-size: 12px; font-variant-numeric: tabular-nums; }
+/* A part of a page that a setting opens: its heading, a line, and what it starts. */
+.sub-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 10px; }
+.sub-head h2 { flex: 1 0 100%; font-size: 16px; font-weight: 500; line-height: 24px; }
+.sub-head p { flex: 1 1 320px; max-width: 76ch; margin: 0; color: var(--text-dim); }
+* + .sub-head { margin-top: 24px; }
+/* More, at the end of a row's line: as high as the line, but easier to hit than it looks. */
+.set-more {
+  min-height: 0; height: 18px; padding: 0 2px 0 4px; gap: 0; border: none; overflow: visible; vertical-align: top;
+  font-size: 13px; line-height: 18px;
+}
+.set-more::before { display: none; }
+.set-more::after { content: ""; position: absolute; inset: -10px -8px; }
+.set-more:hover { text-decoration: underline; }
+.set-more .icon { transition: transform 0.15s; }
+.set-more[aria-expanded="true"] .icon { transform: rotate(180deg); }
+/* Small boxes side by side, each with its name above it. */
+.set-fields { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-fields label { display: grid; gap: 1px; font-size: 12px; line-height: 14px; color: var(--text-dim); }
+.set-fields input { min-height: 32px; padding: 3px 8px; font-size: 14px; color: var(--text); }
+.grade-fields label { justify-items: center; }
+.grade-fields input { width: 46px; min-height: 30px; padding: 2px 4px; text-align: center; }
+/* A short list to change and to put in order. */
+.set-list { display: grid; gap: 3px; width: 340px; max-width: 100%; margin: 0; padding: 0; list-style: none; }
+.set-list li { display: flex; align-items: center; gap: 6px; }
+.set-list li:last-child { padding-left: 34px; }
+.set-list input { flex: 1; min-width: 0; }
+.drag-handle { flex: none; width: 28px; min-height: 32px; padding: 0; border: none; border-radius: 6px; color: var(--text-dim); cursor: grab; touch-action: none; user-select: none; }
+.drag-handle:active { cursor: grabbing; }
+.set-list .dragging { opacity: 0.4; }
+.set-list .drag-over { box-shadow: 0 -2px 0 var(--accent); }
+@container set-page (max-width: 560px) {
+  .set-row { gap: 6px 16px; }
+  .set-row.tall { grid-template-columns: minmax(0, 1fr); }
+  .set-row.tall .set-control { justify-content: flex-start; flex-wrap: wrap; }
+}
+/* The little i in a table's heading. */
+.th-info { width: 28px; min-height: 28px; height: 28px; margin: -6px 0; padding: 0; border: none; border-radius: 50%; color: inherit; vertical-align: middle; }
+
 .pref-row { display: flex; align-items: center; gap: 16px; padding: 10px 0; }
-.pref-block h4 { margin: 14px 0 6px; }
-.send-problem code { word-break: break-all; }
 .pref-row > span { max-width: 720px; }
 .pref-row > input[type="checkbox"].switch { order: 2; margin-left: auto; }
 
@@ -1872,15 +1989,14 @@ button.send-status.icon-only { padding: 0; width: 32px; justify-content: center;
 }
 .mini-stack > * { pointer-events: auto; }
 /* While a pop-up is up, a page scrolls far enough to bring its last rows out
-   from under it (the last switch in Settings → Tools sat beneath the noise
-   meter's pop-up, which is how that tool couldn't be switched off while it
-   ran). A pop-up is 104 px tall, 16 px from the edge, 10 px from the next.
+   from under it. A pop-up is 104 px tall, 16 px from the edge, 10 px from the
+   next.
    Pages that fill the pane and scroll inside themselves are left alone. */
 @media screen {
   body:has(.mini-stack > *) { --mini-clear: 124px; }
   body:has(.mini-stack > * + *) { --mini-clear: 238px; }
   body:has(.mini-stack > *) .main-pane:not(:has(> .classroom-pane:not([hidden]) > :is(.room-page, .settings-view, .marking-view), > .plugin-view, > .tool-pane:not([hidden]))),
-  body:has(.mini-stack > *) .settings-body { padding-bottom: calc(20px + var(--mini-clear)); }
+  body:has(.mini-stack > *) .settings-rows { padding-bottom: calc(20px + var(--mini-clear)); }
 }
 /* Teaching mode: End lesson is at the bottom of a right-hand bar, or the right
    end of a bottom bar, so the pop-ups move out of its way. */
@@ -1972,8 +2088,14 @@ button.send-status.icon-only { padding: 0; width: 32px; justify-content: center;
 /* ---------- misc ---------- */
 .field-label { display: inline-flex; align-items: center; gap: 6px; color: var(--text-dim); font-size: 13px; }
 .field-hint { margin-top: -6px; }
-.pair-chip { display: inline-flex; align-items: center; gap: 4px; margin: 0 8px 8px 0; }
-.pair-chip .tag { margin-right: 0; font-size: 13px; padding: 6px 10px; border-radius: 14px; }
+/* A seating rule: two students, and × to take it away. */
+.rule-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.rule-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 4px 0 12px; border-radius: 16px;
+  font-size: 13px; font-weight: 500; background: var(--md-secondary-container); color: var(--md-on-secondary-container);
+}
+.rule-chip.apart { background: var(--tag-warn); color: var(--on-tag-warn); }
+.rule-chip button { width: 26px; height: 26px; min-height: 26px; padding: 0; border: none; border-radius: 50%; color: inherit; }
 .backup-list { list-style: none; margin: 8px 0 0; padding: 0; max-width: 420px; }
 .backup-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 5px 0; border-top: 1px solid var(--border); }
 
@@ -2096,7 +2218,17 @@ button.send-status.icon-only { padding: 0; width: 32px; justify-content: center;
 .class-dot { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: 0; box-shadow: 0 0 0 1px var(--md-outline-variant); }
 .class-dot.none { background: transparent; box-shadow: inset 0 0 0 1px var(--md-outline); }
 .top-bar { border-bottom: 3px solid var(--class-colour, transparent); }
-.class-colour-row { margin-top: 10px; }
+.class-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.class-notes textarea { field-sizing: content; min-height: 140px; max-height: 60vh; font: 13px/1.5 Consolas, "Roboto Mono", monospace; }
+.class-notes-shown { padding: 4px 4px 4px 16px; border-left: 1px solid var(--md-outline-variant); overflow-wrap: anywhere; }
+.class-notes-shown :is(h1, h2, h3) { margin: 12px 0 6px; font-size: 18px; font-weight: 400; line-height: 24px; }
+.class-notes-shown > :first-child { margin-top: 0; }
+.class-notes-shown > :last-child { margin-bottom: 0; }
+@container set-page (max-width: 560px) {
+  .class-notes { grid-template-columns: 1fr; }
+  .class-notes-shown { padding: 12px 4px 4px; border-left: none; border-top: 1px solid var(--md-outline-variant); }
+}
+.students-table { min-width: 1040px; }
 
 /* ---------- dashboards ---------- */
 /* The written summary: a filled card in the secondary container. */
@@ -2246,9 +2378,6 @@ button.note-tag.on { background: var(--md-primary); color: var(--md-on-primary);
 .note-group ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .note-group li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: start; }
 .note-group .note-text-shown { margin: 0; }
-.note-settings { margin-top: 24px; }
-.note-settings h4 { margin: 18px 0 6px; }
-.note-settings table input { width: 260px; }
 
 /* Form F in its box: the details as a two-column form, then the checklist. */
 .formf-details { display: grid; gap: 8px; margin-bottom: 12px; }
@@ -2392,24 +2521,11 @@ kbd {
 .launcher-groups { flex: 1; min-height: 0; overflow-y: auto; margin-top: 12px; padding-right: 4px; }
 .launcher-group h3 { margin: 12px 0 8px; font-size: 14px; font-weight: 500; color: var(--text-dim); }
 .launcher-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
-.launcher-tool {
-  display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 56px; padding: 8px 12px;
-  background: var(--md-surface-container-low); border: none; border-radius: var(--md-shape-m);
-  text-align: left; font-size: 14px; font-weight: 500; color: var(--text);
-}
-.launcher-tool:hover { background: var(--md-surface-container-high); }
+.launcher-tool { min-height: 56px; padding-right: 4px; }
+.launcher-tool .tool-open { gap: 12px; padding-left: 12px; font-weight: 500; }
 .launcher-icon {
-  width: 40px; height: 40px; flex: none; border-radius: var(--md-shape-m); display: grid; place-items: center;
+  width: 36px; height: 36px; flex: none; border-radius: var(--md-shape-m); display: grid; place-items: center;
   background: var(--md-tertiary-container); color: var(--md-on-tertiary-container);
 }
 .launcher-name { flex: 1; min-width: 0; }
-.launcher-tool.off .launcher-icon { background: var(--md-surface-container-highest); color: var(--md-on-surface-variant); }
-.launcher-badge {
-  flex: none; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 500;
-  background: var(--md-surface-container-highest); color: var(--md-on-surface-variant);
-}
-.launcher-badge.running { background: var(--nav-indicator); color: var(--on-nav-indicator); }
-.tool-card .tool-running {
-  margin-left: auto; flex: none; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 500;
-  background: var(--nav-indicator); color: var(--on-nav-indicator);
-}
+.launcher-hint { display: flex; align-items: center; gap: 6px; font-size: 13px; }

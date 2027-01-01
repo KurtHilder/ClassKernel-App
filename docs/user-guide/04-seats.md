@@ -3,7 +3,7 @@
 [← Attendance](03-attendance.md) · [Contents](../README.md) · Next: [Lesson →](05-lesson.md)
 
 Open **Seats** in the navigation rail. The seating plan is shown in
-[the room you've drawn](02-setting-up-a-class.md#room-layout), with the front of the room marked.
+[the room you've drawn](02-setting-up-a-class.md#room), with the front of the room marked.
 
 ![The Seats page](../images/seats.png)
 
@@ -16,7 +16,7 @@ Open **Seats** in the navigation rail. The seating plan is shown in
 | **Plan menu** (e.g. *Default*) | Switches between the class's seating plans. |
 | **New plan** | Starts another named plan, e.g. a *Test* layout beside a *Group work* layout. |
 | **Delete plan** | Deletes the plan shown (asks first). |
-| **Edit room** | Opens the page where you [draw the room](02-setting-up-a-class.md#room-layout), to move, add or take out desks. **Done** brings you back. |
+| **Edit room** | Opens the page where you [draw the room](02-setting-up-a-class.md#room), to move, add or take out desks. **Done** brings you back. |
 | **Clear seats** | Empties every seat in the plan (with Undo). |
 | **Randomise** | Rerolls the seating, honouring your [seating rules](02-setting-up-a-class.md#seating-rules). Once per lesson — see below. |
 | **Print** | Prints the plan on one landscape A4 page, headed with the class, room, plan and date — e.g. for a cover teacher. |
@@ -48,8 +48,8 @@ starts it and marks the class present (see [Start lesson](05-lesson.md#start-les
 How it seats the class:
 
 - Students are spread **evenly** over the desks, front desks filled first.
-- **Keep apart**, **keep together** and **sit near the front** rules from Settings are applied. If they can't all
-  be met, everyone is still seated and a message says how many rules were missed.
+- It follows the class's [seating rules](02-setting-up-a-class.md#seating-rules): who sits apart, together or near the
+  front. If they can't all be met, everyone is still seated and a message says how many rules were missed.
 
 ## Once per lesson, and the reseat PIN
 
@@ -62,8 +62,7 @@ The lock lifts when you **End lesson** (see [Lesson](05-lesson.md#end-lesson)) o
 again within the same lesson, press **Reseat…** and enter your **reseat PIN**.
 
 The first time you unlock, the app asks you to **create** a PIN (4–6 digits, typed twice). From then on that PIN is
-needed every time. Change or remove it under
-[Settings → Teaching mode](10-settings.md#teaching-mode).
+needed every time. Change or remove it under [Settings → Lesson](10-settings.md#lesson).
 
 ![Creating a reseat PIN](../images/reseat-pin-create.png)
 

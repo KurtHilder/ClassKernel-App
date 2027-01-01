@@ -2,13 +2,19 @@
 
 [← Dashboards and parent reports](08-dashboards-and-reports.md) · [Contents](../README.md) · Next: [Settings →](10-settings.md)
 
-ClassKernel ships with extra tools that stay **switched off** until you want them, so the app is exactly as simple
-as you need. Switch any of them on under [Settings → Tools](10-settings.md#tools). They then appear as cards under
-**Tools** on Home and in the expanded navigation drawer. Every tool, switched on or not, is also in the **Tools** list:
-the **Tools** button on the navigation rail, **All tools** on Home, or the **+** in the switcher (below). Opening one
-that is off from there switches it on.
+ClassKernel has all its tools built in. Open any of them from the **Tools** list: the **Tools** button on the navigation
+rail, **All tools** on Home, or **Ctrl+K** on any page. Type what you're looking for, and **Enter** opens the first one.
 
-<img src="../images/nav-drawer.png" alt="The navigation drawer listing the switched-on tools" align="right" height="600">
+## Pin the tools you use
+
+The **pin** beside a tool in the list keeps it on Home and in the expanded navigation drawer, one click away. Press it
+again, there or on Home, to take it off. A tool without a pin opens from the list just as well.
+
+![The Tools list, with four tools pinned](../images/tools-list.png)
+
+## The tools
+
+<img src="../images/nav-drawer.png" alt="The navigation drawer, listing the pinned tools" align="right" height="600">
 
 | Tool | In one line |
 | --- | --- |
@@ -76,7 +82,6 @@ say **Open**. Teaching mode leaves the tools open underneath, and they are as yo
 A simulation in the background stands still until you bring it back, then carries on from where it was (so does the
 open tap in pH Curves), so the tools waiting behind don't slow the computer down; the stopwatch and the test timer keep
 timing. While a tool is shown to the class, **Ctrl+Tab** leaves it on the screen: **Esc** hands the screen back first.
-Switching a tool off in **Settings → Tools** closes it.
 
 **Space** runs and pauses the simulation in front (it opens and closes the tap in pH Curves, and drops the magnet),
 in **Show to class** too. See [Running simulations with Space](12-keyboard-shortcuts.md#running-simulations-with-space).
@@ -164,7 +169,7 @@ A full-screen classroom clock.
 | Control | Choices |
 | --- | --- |
 | **Analog** / **Digital** | A round face, or the timer's flip digits. |
-| **Time zone** | The app's time zone (Settings → General) or any other — handy for a field trip or an overseas exam centre. |
+| **Time zone** | The app's time zone (Settings → Data) or any other — handy for a field trip or an overseas exam centre. |
 | **24-hour** / **12-hour** | Hour format. |
 | **Seconds**, **Date** | Show or hide them. |
 | **Fullscreen** | Fills the screen. |
@@ -1687,7 +1692,7 @@ Listens through the computer's microphone and shows the class how loud the room 
 
 **On other screens** the meter keeps listening, as a small pop-up in the bottom-right corner (inside the side panel
 in teaching mode) showing the % and dB(A) in the same colours, with **Stop** and a button back to the meter. It
-stacks with the test timer's pop-up. Switching the tool off in Settings also stops it.
+stacks with the test timer's pop-up.
 
 ![The noise meter's pop-up](../images/noise-mini.png)
 

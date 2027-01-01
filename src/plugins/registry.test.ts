@@ -1,7 +1,7 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PLUGINS, TOOL_GROUPS, enabledPlugins, pluginById, togglePluginId, webToolGroups, webTools } from "./registry";
+import { PLUGINS, TOOL_GROUPS, pinnedTools, pluginById, togglePin, webToolGroups, webTools } from "./registry";
 
 describe("plugin catalogue", () => {
   it("gives every plugin a unique, stable-looking id and the text the UI needs", () => {
@@ -18,11 +18,11 @@ describe("plugin catalogue", () => {
     }
   });
 
-  it("lists only enabled plugins, in catalogue order, ignoring ids it doesn't know", () => {
+  it("lists only the pinned tools, in catalogue order, ignoring ids it doesn't know", () => {
     const ids = PLUGINS.map((p) => p.id);
-    expect(enabledPlugins([]).length).toBe(0);
-    expect(enabledPlugins(["not-a-plugin"]).length).toBe(0);
-    expect(enabledPlugins([...ids].reverse()).map((p) => p.id)).toEqual(ids);
+    expect(pinnedTools([]).length).toBe(0);
+    expect(pinnedTools(["not-a-plugin"]).length).toBe(0);
+    expect(pinnedTools([...ids].reverse()).map((p) => p.id)).toEqual(ids);
   });
 
   it("files every tool under a group, keeps each group's tools together, and leaves no group empty on the website", () => {
@@ -55,10 +55,10 @@ describe("plugin catalogue", () => {
     expect(webTools()).toHaveLength(19);
   });
 
-  it("toggles one id at a time without disturbing the rest", () => {
-    expect(togglePluginId([], "a")).toEqual(["a"]);
-    expect(togglePluginId(["a", "b"], "c")).toEqual(["a", "b", "c"]);
-    expect(togglePluginId(["a", "b"], "a")).toEqual(["b"]);
+  it("pins one tool at a time without disturbing the rest", () => {
+    expect(togglePin([], "a")).toEqual(["a"]);
+    expect(togglePin(["a", "b"], "c")).toEqual(["a", "b", "c"]);
+    expect(togglePin(["a", "b"], "a")).toEqual(["b"]);
   });
 });
 

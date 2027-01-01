@@ -1,20 +1,19 @@
-import { useApp, useAppPick } from "../store/appStore";
+import { CLASS_VIEWS, useApp, useAppPick } from "../store/appStore";
 import { useSubPageStore } from "../store/subPage";
 import { pluginById } from "../plugins/registry";
 import { EXPLAINED_TOOLS, ExplanationsSwitch } from "../plugins/shared/explanations";
 import Icon from "./Icon";
 import ClassPicker from "./ClassPicker";
+import { ClassTitle } from "./ClassTabs";
 import AppSwitcher from "./AppSwitcher";
 import { SendStatus } from "./FolderBanner";
 import { leaveImportPage, useImportPage } from "./import/state";
 import { classroomPageTitle } from "./NavRail";
 import { useRoomPageOrigin } from "./room/origin";
-import RoomTitle from "./room/RoomTitle";
 
 // The bar across the top of every page: where you are on the left, the
 // switcher between the classroom and the open tools, and which class you are
-// working with on the right. Choosing the class here, once, replaces the class
-// list the old sidebar carried and the "Editing class" pickers inside Settings.
+// working with on the right. It's chosen here, once, for every page.
 
 function pageTitle(view: string, activePlugin: string | null): string {
   if (view === "home") return "ClassKernel";
@@ -23,11 +22,10 @@ function pageTitle(view: string, activePlugin: string | null): string {
 }
 
 export default function TopAppBar() {
-  const { view, activePlugin, classroomView, setView, goToClassroom, showToast } = useAppPick(
+  const { view, activePlugin, classroomView, goToClassroom, showToast } = useAppPick(
     "view",
     "activePlugin",
     "classroomView",
-    "setView",
     "goToClassroom",
     "showToast",
   );
@@ -37,18 +35,16 @@ export default function TopAppBar() {
   const sub = useSubPageStore((st) => (onTool ? null : st.page));
   const title = pageTitle(view, activePlugin);
   const classroomPage = classroomPageTitle(classroomView);
-  const roomOrigin = useRoomPageOrigin();
+  const roomOrigin = useRoomPageOrigin((r) => r.origin);
   const importOrigin = useImportPage((s) => s.origin);
   const back = sub
     ? { label: `Back to ${sub.backTo ?? title}`, go: sub.onBack }
     : onTool
       ? { label: `Back to the classroom: ${classroomPage}`, go: goToClassroom }
-      : view === "layout"
+      : view === "layout" && roomOrigin
         ? { label: `Back to ${roomOrigin.name}`, go: roomOrigin.go }
         : view === "import"
           ? { label: `Back to ${importOrigin.name}`, go: leaveImportPage }
-        : view === "roster"
-          ? { label: "Back to Settings", go: () => setView("settings") }
           : null;
   const explained = onTool && !!activePlugin && EXPLAINED_TOOLS.has(activePlugin);
   // The title gives up room to the switcher while any tool is open.
@@ -70,8 +66,8 @@ export default function TopAppBar() {
             {sub.title}
             {sub.detail && <span className="top-bar-detail"> ({sub.detail})</span>}
           </>
-        ) : view === "layout" ? (
-          <RoomTitle />
+        ) : CLASS_VIEWS.includes(view) ? (
+          <ClassTitle />
         ) : (
           title
         )}

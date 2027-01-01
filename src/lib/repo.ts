@@ -64,6 +64,7 @@ import {
   RoomConfig,
   SchoolCalendar,
   SeatAssignment,
+  SEAT_NAME_STYLES,
   SEAT_POPUP_STYLES,
   SeatNameStyle,
   SeatPopupStyle,
@@ -1170,8 +1171,6 @@ export async function restoreBackup(dataDir: string, from: BackupRef, safetyDir:
 
 const SETTINGS_COLS = ["key", "value"];
 
-const SEAT_NAME_STYLES: SeatNameStyle[] = ["full", "firstInitial", "first"];
-
 export async function loadUserPrefs(dataDir: string): Promise<UserPrefs> {
   const rows = await loadCsvFile(p(dataDir, "settings.csv"));
   const kv = new Map(rows.map((r) => [r.key, r.value ?? ""]));
@@ -1189,9 +1188,9 @@ export async function loadUserPrefs(dataDir: string): Promise<UserPrefs> {
     popoverShowNotes: kv.get("popover_notes") === "true",
     uiScale: Math.min(2, Math.max(1, uiScale > 0 ? uiScale : 1)),
     lessonBarSide: LESSON_BAR_SIDES.includes(barSide) ? barSide : "left",
-    // Unknown ids are kept as they are — a plugin missing from this build is
-    // still switched on for a build that has it.
-    enabledPlugins: (kv.get("plugins_enabled") ?? "")
+    // Unknown ids are kept as they are — a tool missing from this build is
+    // still pinned for a build that has it.
+    pinnedTools: (kv.get("plugins_enabled") ?? "")
       .split(";")
       .map((s) => s.trim())
       .filter(Boolean),
@@ -1248,7 +1247,7 @@ export async function saveUserPrefs(dataDir: string, prefs: UserPrefs): Promise<
     { key: "popover_notes", value: prefs.popoverShowNotes ? "true" : "false" },
     { key: "ui_scale", value: String(prefs.uiScale) },
     { key: "lesson_bar_side", value: prefs.lessonBarSide },
-    { key: "plugins_enabled", value: prefs.enabledPlugins.join(";") },
+    { key: "plugins_enabled", value: prefs.pinnedTools.join(";") },
     { key: "teaching_style", value: prefs.teachingStyle },
     { key: "seat_popup_style", value: prefs.seatPopupStyle },
     { key: "note_text_size", value: String(prefs.noteTextSize) },

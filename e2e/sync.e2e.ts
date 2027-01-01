@@ -1,5 +1,5 @@
 import { Locator, Page } from "@playwright/test";
-import { cutToOneQuestion, enableTools, expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
+import { classTab, cutToOneQuestion, expect, nav, openTool, reveal, setting, settingPage, settings, test } from "./fixtures";
 
 // Changes are saved on this computer and sent to the data folder (Google
 // Drive) in batches: every few minutes and at natural pauses, not after every
@@ -130,7 +130,7 @@ test("All present keeps the mark of a student who has been removed from the clas
   await markFirstAbsent(page);
   const name = (await page.locator("table.data tbody td").first().innerText()).trim();
   const today = await page.locator('.view-header input[type="date"]').inputValue();
-  await settingsTab(page, "Students");
+  await classTab(page, "Students");
   await reveal(page);
   const theirRow = page.locator("table.data tbody tr").filter({ has: page.getByLabel(`Adam number for ${name}`) });
   await theirRow.getByTitle("Remove student").click();
@@ -543,10 +543,10 @@ test("a mark changed on both computers is listed by name, covered while the clas
   await expect(banner.locator("li")).toHaveText([line]);
 
   // Covered again on the next page, as the pages are, and never with privacy mode off.
-  await settingsTab(page, "General");
+  await settings(page, "Screen");
   await expect(show).toBeVisible();
   await expect(banner).not.toContainText(name);
-  await page.getByRole("checkbox", { name: /^Privacy mode/ }).uncheck();
+  await page.getByRole("checkbox", { name: "Privacy mode" }).uncheck();
   await expect(banner.locator("li")).toHaveText([line]);
   await banner.getByRole("button", { name: "Dismiss" }).click();
   await expect(banner).toHaveCount(0);
@@ -554,26 +554,26 @@ test("a mark changed on both computers is listed by name, covered while the clas
 
 test("settings changed on both computers are listed at once: they aren't about a student", async ({ page }) => {
   await launch(page, 60);
-  const change = async (names: string) => {
-    await settingsTab(page, "General");
-    await page.getByLabel("Seat names on the class-facing seating plan:").selectOption(names);
-    await settingsTab(page, "Assessments");
+  const change = async (popup: string) => {
+    await settings(page, "Lesson");
+    await page.getByLabel("Student pop-up", { exact: true }).selectOption(popup);
+    await settingPage(page, "Marks", "Cognitive levels");
     await page.getByRole("button", { name: "Level", exact: true }).click();
   };
-  await change("firstInitial");
+  await change("Grid");
   await chip(page).click();
-  await expect.poll(() => onDrive(page, "settings.csv")).toContain("seat_name_style,firstInitial");
-  const [settings, levels] = await Promise.all(["settings.csv", "cognitive_levels.csv"].map((rel) => onDrive(page, rel)));
+  await expect.poll(() => onDrive(page, "settings.csv")).toContain("seat_popup_style,grid");
+  const [prefs, levels] = await Promise.all(["settings.csv", "cognitive_levels.csv"].map((rel) => onDrive(page, rel)));
 
-  await change("first");
+  await change("Round");
   await page.evaluate(
-    ([names, more]) => Promise.all([window.__ckDemo!.editOnDrive("settings.csv", names), window.__ckDemo!.editOnDrive("cognitive_levels.csv", more)]),
-    [settings!.replace("seat_name_style,firstInitial", "seat_name_style,full"), `${levels}X,Theirs\r\n`],
+    ([popup, more]) => Promise.all([window.__ckDemo!.editOnDrive("settings.csv", popup), window.__ckDemo!.editOnDrive("cognitive_levels.csv", more)]),
+    [prefs!.replace("seat_popup_style,grid", "seat_popup_style,list"), `${levels}X,Theirs\r\n`],
   );
   await chip(page).click();
   await expect(page.locator(".folder-banner li")).toHaveText([
     "Changed in both places — cognitive_levels.csv: kept this computer's version.",
-    "Changed in both places — seat_name_style in settings.csv: kept this computer's “first”, not “full”.",
+    "Changed in both places — seat_popup_style in settings.csv: kept this computer's “round”, not “list”.",
   ]);
 });
 
@@ -591,7 +591,7 @@ test("End lesson is a natural pause: what it saved is sent at once", async ({ pa
 test("class notes that come in show at once, and leaving their box saves only what was typed", async ({ page }) => {
   const file = `classes/${CLASS}/class.md`;
   await launch(page, 60);
-  await nav(page, "Class");
+  await classTab(page, "Details");
   const notes = page.locator("main textarea");
   await expect(notes).not.toHaveValue(/Lab on Friday/);
 
@@ -604,7 +604,7 @@ test("class notes that come in show at once, and leaving their box saves only wh
   // In and out of the box, as closing the app does: nothing typed, nothing saved.
   await notes.focus();
   await notes.blur();
-  await expect(page.locator(".toast", { hasText: "Class details saved" })).toHaveCount(0);
+  await expect(page.locator(".toast", { hasText: "Saved" })).toHaveCount(0);
   await expect(chip(page)).toHaveText("Up to date");
 
   // What is typed goes with what came in.
@@ -612,7 +612,7 @@ test("class notes that come in show at once, and leaving their box saves only wh
   await page.keyboard.press("Control+End");
   await page.keyboard.type(", room 4");
   await notes.blur();
-  await expect(page.locator(".toast")).toContainText("Class details saved");
+  await expect(page.locator(".toast")).toHaveText("Saved");
   await chip(page).click();
   await expect.poll(() => onDrive(page, file)).toContain("Lab on Friday, room 4");
 });
@@ -629,8 +629,8 @@ test("a name or a short name that comes in while Settings is open isn't undone b
     await expect(box).toHaveValue(value);
   };
 
-  await settingsTab(page, "General");
-  const school = page.getByLabel("School name");
+  await settings(page, "Marks");
+  const school = page.getByLabel("School on reports", { exact: true });
   await school.fill("Hilltop High");
   await school.blur();
   await chip(page).click();
@@ -641,7 +641,7 @@ test("a name or a short name that comes in while Settings is open isn't undone b
   await comesInAndStays(school, "Hillside High");
   expect(await onDrive(page, "settings.csv")).toContain("report_school,Hillside High");
 
-  await settingsTab(page, "Assessments");
+  await settingPage(page, "Marks", "Topics");
   const short = page.locator(".topic-table tr", { has: page.locator('input[value="Forces"]') }).locator("input").nth(1);
   await expect(short).toHaveValue("For");
   await changeOnDrive(page, "topics.csv", 3, "Frc", (c) => c[2] === "Forces");
@@ -652,7 +652,6 @@ test("a name or a short name that comes in while Settings is open isn't undone b
 test("a report comment that comes in isn't undone by leaving its box", async ({ page }) => {
   const file = `classes/${CLASS}/report_comments.csv`;
   await launch(page, 1);
-  await enableTools(page, ["parent-reports"]);
   await openTool(page, "Parent reports");
   await reveal(page);
   const comment = page.locator(".report-edit").first();
@@ -671,8 +670,8 @@ test("a report comment that comes in isn't undone by leaving its box", async ({ 
 
 test("With every save, each change goes to the data folder by itself a moment later", async ({ page }) => {
   await launch(page, 60);
-  await settingsTab(page, "General");
-  await page.getByRole("group", { name: "Send changes to your data folder" }).getByRole("button", { name: "With every save" }).click();
+  await settings(page, "Data");
+  await page.getByLabel("Sending changes", { exact: true }).selectOption("With every save");
   const before = await onDrive(page, ATTENDANCE);
   await markFirstAbsent(page);
   await expect(chip(page)).toHaveText("Sending…");
@@ -684,8 +683,8 @@ test("a copy that isn't to be kept goes as soon as its changes are in the data f
   await launch(page, 1);
   await page.evaluate(() => window.__ckDemo!.driveAway!());
   await markFirstAbsent(page);
-  await settingsTab(page, "General");
-  await page.getByRole("checkbox", { name: /Keep a copy on this computer/ }).click();
+  await settings(page, "Data");
+  await page.getByRole("checkbox", { name: "Copy on this computer" }).click();
   await page.locator(".modal").getByRole("button", { name: "Remove" }).click();
   const toast = page.locator(".toast");
   await expect(toast).toContainText("its copy and backups are removed as soon as they have");
@@ -719,8 +718,8 @@ test("when the folder can't be reached it says so once, stays quiet, and says wh
   // Further tries (every 2 s here) don't say it again.
   await page.waitForTimeout(5_000);
   await expect(toast).toHaveCount(0);
-  await settingsTab(page, "General");
-  await expect(page.locator(".send-problem")).toContainText("Last problem sending");
+  await settings(page, "Data");
+  await expect(page.locator(".send-problem")).toContainText("Last problem");
 
   await page.evaluate(() => window.__ckDemo!.driveBack!());
   await expect(toast).toContainText("Your data folder is back", { timeout: 8_000 });
@@ -731,8 +730,8 @@ test("when the folder can't be reached it says so once, stays quiet, and says wh
 
 test("renaming a class is done in the data folder itself, and sending in batches carries on", async ({ page }) => {
   await launch(page, 60);
-  await nav(page, "Class");
-  await page.getByRole("button", { name: "Rename class" }).click();
+  await classTab(page, "Details");
+  await page.getByRole("button", { name: "Rename…" }).click();
   await page.locator(".modal input").fill("7B Science");
   await page.locator(".modal button.primary").click();
   await expect(page.locator(".top-bar .class-picker-name")).toHaveText("7B Science");
@@ -750,10 +749,18 @@ test("the launch backup is kept on this computer, not in the data folder, and re
   await launch(page, 60);
   const before = await onDrive(page, ATTENDANCE);
   await markFirstAbsent(page);
-  await settingsTab(page, "General");
+  await settings(page, "Data");
+  const choose = setting(page, "Restore a backup").getByRole("button", { name: "Choose…" });
   const backup = page.locator(".backup-list li").first();
+  await choose.click();
   await expect(backup).toBeVisible();
   await expect(backup).not.toContainText("in the data folder");
+  await backup.getByRole("button", { name: "Restore…" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(choose).toBeFocused();
+
+  await choose.click();
   await backup.getByRole("button", { name: "Restore…" }).click();
   await page.getByRole("button", { name: "Restore backup" }).click();
   await expect(page.locator(".toast")).toHaveText("Backup restored");

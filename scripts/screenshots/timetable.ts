@@ -1,6 +1,6 @@
 import { Page } from "@playwright/test";
 import { schoolCalendarFile, teacherCalendar } from "../../e2e/calendars";
-import { nav } from "../../e2e/fixtures";
+import { classTab, nav } from "../../e2e/fixtures";
 import { modal } from "./camera";
 
 // A teacher's classes and calendars, for the pictures of the timetable. All of it is made up.
@@ -25,7 +25,7 @@ export async function addClasses(page: Page) {
     await page.locator("main").getByRole("button", { name: "New class" }).click();
     for (const [i, text] of [name, grade, subject, room].entries()) await modal(page).locator("input").nth(i).fill(text);
     await modal(page).locator("button.primary").click();
-    await nav(page, "Class");
+    await classTab(page, "Details");
     await page.locator(`main button.swatch[title*='${colour}']`).first().click();
   }
 }

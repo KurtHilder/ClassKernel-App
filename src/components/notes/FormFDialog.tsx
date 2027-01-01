@@ -12,7 +12,7 @@ import { DraftHint, StudentSelect, TextSizeButtons, timestampFor, useLongNote } 
 /**
  * The IEB's Form F (teacher comment for an accommodation or exemption
  * application), filled in as a note: the details the app knows come filled in
- * (name, grade, subject, and the teacher from Settings → General), then the
+ * (name, grade, subject, and the teacher from Settings › Marks), then the
  * teacher's answers. Save and print lays it out as the form, ready to sign.
  * Until it's saved or cancelled, it stays as a draft (useLongNote).
  */
@@ -106,7 +106,7 @@ export default function FormFDialog({ request }: { request: NoteEditorRequest })
           </label>
         ))}
       </div>
-      {noTeacher && <p className="muted note-hint">Tip: add your name under Settings → General → Parent reports and it fills in here.</p>}
+      {noTeacher && <p className="muted note-hint">Tip: add your name under Settings › Marks and it fills in here.</p>}
 
       <label className="note-section">
         <span>{FORM_F_HELPFUL.label}</span>

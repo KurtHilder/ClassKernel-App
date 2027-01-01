@@ -1,10 +1,10 @@
 import { Page, test as base } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { ALL_TOOLS, addClass, enableTools, expect, nav, openClass, reveal, settingsTab, test } from "../../e2e/fixtures";
+import { addClass, classTab, expect, nav, openClass, pinTools, reveal, setting, settingPage, settings, test, toolsList } from "../../e2e/fixtures";
 import { fakeTone, feel, headTo, swingTone, tiltTo } from "../../e2e/sensorFeeds";
 import { ReadSheet, readXlsx } from "../../src/lib/xlsxRead";
 import { buildXlsx } from "../../src/lib/xlsx";
-import { VIEW, modal, openTool, panel, prep, seats, settle, shot, shotFrom, shotOf, toTop, toasts } from "./camera";
+import { VIEW, modal, openTool, prep, seats, settle, shot, shotFrom, shotOf, toTop, toasts } from "./camera";
 import { firstLists, newerLists, pressImport, readFile } from "./classLists";
 import { MONDAY, addClasses, at, readCalendars } from "./timetable";
 
@@ -20,6 +20,13 @@ async function downloadTemplate(page: Page): Promise<ReadSheet[]> {
 
 /** The (edited) sheets as an .xlsx, as a teacher saving in Excel would. */
 const rebuild = (sheets: ReadSheet[]) => buildXlsx(sheets.map((s) => ({ name: s.name, columns: s.rows[0], rows: s.rows.slice(1) })));
+
+/** The version that the pictures of the installed app show. */
+const VERSION = "0.1.0";
+
+/** On the reports and Form F. Made up, as the pictures are public. */
+const SCHOOL = "Example College";
+const TEACHER = "Ms J. Smith";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -49,7 +56,7 @@ test("home, the class menu and setting up a class", async ({ page }) => {
   await fields.nth(3).fill("Lab 3");
   await shotOf(page, modal(page), "new-class-dialog", 2);
   await modal(page).locator("button.primary").click();
-  await nav(page, "Class");
+  await classTab(page, "Details");
   await page.locator("main button.swatch[title*='Green']").first().click();
 
   await page.locator(".top-bar .class-picker-btn").click();
@@ -59,7 +66,7 @@ test("home, the class menu and setting up a class", async ({ page }) => {
   await fields.nth(2).fill("Physical Sciences");
   await fields.nth(3).fill("Lab 3");
   await modal(page).locator("button.primary").click();
-  await nav(page, "Class");
+  await classTab(page, "Details");
   await page.locator("main button.swatch[title*='Purple']").first().click();
 
   await page.locator(".top-bar .class-picker-btn").click();
@@ -72,24 +79,21 @@ test("home, the class menu and setting up a class", async ({ page }) => {
   await shotOf(page, [page.locator(".top-bar .class-picker-btn"), page.locator(".top-bar .menu")], "class-menu", 4);
   await page.keyboard.press("Escape");
 
-  // The Class page: details, colour and free notes.
-  await nav(page, "Class");
-  await shot(page, "class-notes");
-
-  // Settings → Students: the privacy cover, then the roster.
-  await settingsTab(page, "Students");
+  // The Class page: the privacy cover, then the students.
+  await classTab(page, "Students");
   await shot(page, "privacy-cover");
   await reveal(page);
   await page.locator("main tbody tr").nth(3).locator("input").nth(5).fill("Extra time in tests");
   await shot(page, "students");
 
-  // Settings → Seating rules, with one keep-apart pair.
-  await settingsTab(page, "Seating rules");
-  const pickers = page.locator("main .panel select");
-  await pickers.nth(0).selectOption({ index: 1 });
-  await pickers.nth(1).selectOption({ index: 2 });
+  // Its seating rules, with one more pair to keep apart; and its details, colour and free notes.
+  await classTab(page, "Seating rules");
+  await page.getByLabel("First student").selectOption({ index: 1 });
+  await page.getByLabel("Second student").selectOption({ index: 2 });
   await page.getByRole("button", { name: "Keep apart" }).click();
   await shot(page, "seating-rules");
+  await classTab(page, "Details");
+  await shot(page, "class-details");
 });
 
 test("importing class lists", async ({ page }) => {
@@ -136,9 +140,10 @@ test("the timetable", async ({ page }) => {
 
   await nav(page, "Home");
   await shotOf(page, page.locator(".tt-strip"), "timetable-home", 8);
-  await settingsTab(page, "Timetable");
+  await settings(page, "Timetable");
   await shot(page, "settings-timetable");
-  await shotFrom(page, page.locator("main .panel", { hasText: "Other days off" }).last().locator("h3").first(), "settings-days-off");
+  await settingPage(page, "Timetable", "Terms and days off");
+  await shot(page, "settings-terms");
 
   // Freedom Day.
   await at(page, "2027-04-27T08:10");
@@ -165,21 +170,21 @@ test("the room, and the classes that share it", async ({ page }) => {
 
   // Another class in the same lab, with a drawing and seats of its own, and one in another lab.
   await addClass(page, "8C Natural Sciences", students(22), ["8", "Natural Sciences", "Lab 2"]);
-  await settingsTab(page, "Room layout");
+  await classTab(page, "Room");
   await press("Put these desks in");
   await nav(page, "Seats");
   await press("Randomise");
   await expect(seats(page)).toHaveCount(22, { timeout: 10_000 });
   await expect(page.locator(".shuffle-overlay")).toHaveCount(0);
   await addClass(page, "10A Physical Sciences", students(26), ["10", "Physical Sciences", "Lab 3"]);
-  await settingsTab(page, "Room layout");
+  await classTab(page, "Room");
   await page.locator(".room-ways button", { hasText: "Groups" }).click();
   await press("Put these desks in");
   await addClass(page, "12B Physical Sciences", students(26), ["12", "Physical Sciences", "Lab 3"]);
 
   // The room page, with one desk picked, and then a row of them.
   await openClass(page, "7B-Science");
-  await settingsTab(page, "Room layout");
+  await classTab(page, "Room");
   await page.locator(".room-item", { hasText: "Door" }).click();
   await desk(5).click();
   await shot(page, "room-layout");
@@ -212,7 +217,7 @@ test("the room, and the classes that share it", async ({ page }) => {
   await press("Share this room");
   await expect(modal(page)).toHaveCount(0);
   await openClass(page, "12B Physical Sciences");
-  await settingsTab(page, "Room layout");
+  await classTab(page, "Room");
   await expect(page.locator(".room-drawn .room-row")).toHaveCount(2);
   await shot(page, "room-start");
   await option("Use another room…");
@@ -319,10 +324,10 @@ test("lesson", async ({ page }) => {
   await shotOf(page, modal(page), "end-lesson-dialog", 2);
   await modal(page).locator("button.primary").click();
 
-  // The grid and round pop-ups (Settings → Teaching mode → Student pop-up).
+  // The grid and round pop-ups (Settings → Lesson → Student pop-up).
   for (const style of ["Grid", "Round"] as const) {
-    await settingsTab(page, "Teaching mode");
-    await page.getByRole("group", { name: "Student pop-up" }).getByRole("button", { name: style }).click();
+    await settings(page, "Lesson");
+    await page.getByLabel("Student pop-up", { exact: true }).selectOption(style);
     await nav(page, "Lesson");
     await seats(page).nth(4).click({ force: true });
     const target = style === "Grid" ? [page.locator(".behaviour-popover")] : [page.locator(".student-ring"), page.locator(".ring-name")];
@@ -352,7 +357,7 @@ test("notes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1500 });
   await page.getByRole("button", { name: "Form F" }).click();
   const field = (label: string) => modal(page).locator(".formf-row", { hasText: label }).locator("input");
-  await field("Teacher").fill("Mr K. Hilder");
+  await field("Teacher").fill(TEACHER);
   await field("applied for").fill("Extra time (25%)");
   await field("terms").fill("3");
   await modal(page).locator(".note-section textarea").fill("Extra time; a reader for longer questions.");
@@ -371,8 +376,6 @@ test("notes", async ({ page }) => {
   await page.setViewportSize(VIEW);
   await shot(page, "form-f-print");
   await page.locator(".formf-portal").getByRole("button", { name: "Close" }).click();
-
-  await shotOf(page, page.locator(".note-settings"), "notes-settings", 0);
 });
 
 test("behaviour log", async ({ page }) => {
@@ -466,16 +469,18 @@ test("marks", async ({ page }) => {
   await shot(page, "markbook");
 });
 
-test("tools: switching on, dashboards and parent reports", async ({ page }) => {
+test("tools: the list and its pins, dashboards and parent reports", async ({ page }) => {
   await prep(page);
-  await settingsTab(page, "General");
-  await page.locator("#report-school").fill("St Benedict's College");
-  await page.locator("#report-teacher").fill("Mr K. Hilder");
-  await page.locator("#report-teacher").blur();
+  await settings(page, "Marks");
+  await page.getByLabel("School on reports", { exact: true }).fill(SCHOOL);
+  await page.getByLabel("Your name on reports", { exact: true }).fill(TEACHER);
+  await page.getByLabel("Your name on reports", { exact: true }).blur();
 
-  await enableTools(page, ALL_TOOLS);
-  await page.setViewportSize({ width: 1280, height: 1180 });
-  await shot(page, "settings-tools");
+  await pinTools(page, ["Class & student dashboards", "Parent reports", "Test Timer", "Inclined Plane"]);
+  await nav(page, "Tools");
+  await page.setViewportSize({ width: 1280, height: 1300 });
+  await shotOf(page, toolsList(page), "tools-list", 0, 600);
+  await page.keyboard.press("Escape");
   await page.setViewportSize(VIEW);
 
   await nav(page, "Home");
@@ -520,7 +525,6 @@ test("tools: switching on, dashboards and parent reports", async ({ page }) => {
 test("teaching tools", async ({ page }) => {
   test.setTimeout(240_000);
   await prep(page);
-  await enableTools(page, ALL_TOOLS);
 
   await openTool(page, "Test Timer");
   await shot(page, "test-timer-setup");
@@ -798,7 +802,6 @@ test("teaching tools", async ({ page }) => {
 test("teaching tools: the newer simulations, and teacher mode", async ({ page }) => {
   test.setTimeout(240_000);
   await prep(page);
-  await enableTools(page, ALL_TOOLS);
 
   // Limiting reactants: Mg with HCl in grams, reacted; the rowing crews built; and teacher mode's side panel.
   await openTool(page, "Limiting Reactants");
@@ -913,7 +916,6 @@ test("teaching tools: the phone sensors", async ({ page }) => {
   await fakeTone(page);
   await page.reload();
   await prep(page);
-  await enableTools(page, ALL_TOOLS);
   const start = () => page.getByRole("button", { name: "Start", exact: true }).click();
   const big = page.locator(".sensor-big");
 
@@ -969,49 +971,57 @@ test("teaching tools: the phone sensors", async ({ page }) => {
 
 test("settings", async ({ page }) => {
   await prep(page);
-  await settingsTab(page, "General");
-  await shot(page, "settings-general");
-  await page.setViewportSize({ width: 1280, height: 1100 });
-  await shotOf(page, panel(page, "Classes and students from a list"), "settings-class-lists", 0);
-  // The demo's in-memory folder, shown as a teacher's real one would be.
-  await panel(page, "Data")
-    .locator("code")
-    .first()
-    .evaluate((e) => (e.textContent = "C:\\Users\\teacher\\OneDrive\\ClassroomData"));
-  await shotOf(page, panel(page, "Data"), "settings-data", 0);
+  // One section: its name, and its boxes of rows.
+  const section = (name: string) => shotOf(page, [page.locator(".settings-title h2"), page.locator(".set-card").first(), page.locator(".set-card").last()], name, 12);
+  await settings(page, "Screen");
+  await shot(page, "settings-screen");
+  await page.getByLabel("Find a setting").fill("seat");
+  await shot(page, "settings-search");
 
-  await settingsTab(page, "Teaching mode");
-  await shotOf(page, panel(page, "Teaching mode"), "settings-teaching-mode", 0);
-  await settingsTab(page, "Behaviour");
-  await shotOf(page, panel(page, "Behaviour buttons"), "settings-behaviour-buttons", 0);
+  await settings(page, "Lesson");
+  await section("settings-lesson");
+  await settingPage(page, "Lesson", "Behaviour buttons");
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await shotOf(page, page.locator(".bh-table"), "settings-behaviour-buttons", 12);
   const iconButton = page.getByRole("button", { name: "Icon for Talking / off task" });
   await iconButton.click();
   await shotOf(page, [iconButton, page.locator(".icon-picker")], "behaviour-icon-picker", 6);
   await page.keyboard.press("Escape");
+  await page.setViewportSize(VIEW);
 
-  await settingsTab(page, "Assessments");
-  await shotOf(page, [panel(page, "Mark entry"), panel(page, "Show results as")], "settings-mark-entry-and-results", 0);
-  await shotOf(page, panel(page, "Weighting"), "settings-weighting", 0);
-  // A second grade sharing the demo grade's topics, so the picture shows Same topics as and its note.
+  // A second grade that shares the demo grade's topics, so the picture shows Same topics as and its note.
+  await settingPage(page, "Marks", "Topics");
   await page.getByRole("button", { name: "Grade", exact: true }).click();
   await modal(page).locator("input").fill("8");
   await modal(page).locator("button.primary").click();
-  await page.getByLabel("Same topics as:").selectOption("7");
-  await toTop(page, ".settings-body");
-  await shot(page, "settings-assessments");
+  await page.getByLabel("Same topics as").selectOption("7");
+  await shot(page, "settings-topics");
+  await settings(page, "Marks");
+  await section("settings-marks");
+  await settings(page, "Notes");
+  await section("settings-notes");
 
-  await settingsTab(page, "Export");
+  await settingPage(page, "Data", "Export to Excel");
   await shot(page, "settings-export");
+  // The data as in the installed app: with its updates, and a real folder in place of the demo's.
+  await page.evaluate((version) => {
+    const invoke = (command: string) => Promise.resolve(command === "plugin:app|version" ? version : null);
+    Object.assign(window, { __TAURI_INTERNALS__: { invoke, transformCallback: () => 0 } });
+  }, VERSION);
+  await settings(page, "Data");
+  await setting(page, "Data folder").locator("code").evaluate((e) => (e.textContent = "C:\\Users\\teacher\\OneDrive\\ClassroomData"));
+  await expect(setting(page, "Updates")).toContainText(VERSION);
+  await section("settings-data");
+  await page.evaluate(() => Reflect.deleteProperty(window, "__TAURI_INTERNALS__"));
 
-  // Colours: the setting, then the teaching room plan in Dark, and in navy and gold.
-  await settingsTab(page, "General");
-  await shotOf(page, panel(page, "Display"), "settings-display", 0);
-  await page.getByRole("group", { name: "Light or dark" }).getByRole("button", { name: "Dark" }).click();
+  // Colours: the teaching room plan in Dark, and in navy and gold.
+  await settings(page, "Screen");
+  await page.getByLabel("Light or dark", { exact: true }).selectOption("Dark");
   await nav(page, "Lesson");
   await shot(page, "lesson-dark");
-  await settingsTab(page, "General");
-  await page.getByRole("group", { name: "Light or dark" }).getByRole("button", { name: "Light" }).click();
-  await page.getByRole("group", { name: "Colour scheme" }).getByRole("button", { name: "Navy and gold" }).click();
+  await settings(page, "Screen");
+  await page.getByLabel("Light or dark", { exact: true }).selectOption("Light");
+  await page.getByLabel("Colours", { exact: true }).selectOption("Navy and gold");
   await nav(page, "Lesson");
   await shot(page, "lesson-navy");
 });

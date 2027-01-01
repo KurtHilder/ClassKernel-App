@@ -16,7 +16,7 @@ type Face = "analog" | "digital";
 
 interface ClockOptions {
   face: Face;
-  /** IANA zone; "" follows the app's time zone (Settings → General). */
+  /** IANA zone; "" follows the app's time zone (Settings › Data). */
   zone: string;
   hour12: boolean;
   showSeconds: boolean;

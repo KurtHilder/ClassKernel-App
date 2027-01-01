@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { enableTools, expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
+import { expect, nav, openTool, pickTool, pinTools, reveal, test, toolsList } from "./fixtures";
 
 // Switching between the classroom and the open tools, like switching between
 // apps: each stays just as it was left, the switcher in the top bar brings any
@@ -10,7 +10,6 @@ const chip = (page: Page, name: string) => switcher(page).getByRole("button", { 
 const classroom = (page: Page) => switcher(page).locator(".switch-chip.classroom");
 
 test("a tool stays as it was left while the teacher goes back to the classroom, and so does the classroom page", async ({ page }) => {
-  await enableTools(page, ["chemistry-reference"]);
   // Half-way through entering a test's marks.
   await nav(page, "Marks");
   await page.locator("tr", { hasText: "Mid-term exam" }).getByRole("button", { name: "Enter marks" }).click();
@@ -20,8 +19,7 @@ test("a tool stays as it was left while the teacher goes back to the classroom, 
 
   // Open the chemistry reference from the Tools list on the rail, on its Substances tab.
   await page.locator(".nav-rail .nav-item", { hasText: "Tools" }).click();
-  await page.getByRole("dialog", { name: "Tools" }).getByRole("button", { name: /Periodic Table/ }).click();
-  await expect(page.locator(".top-bar-title")).toHaveText("Periodic Table");
+  await pickTool(page, "Periodic Table");
   await page.locator("main .md-tab", { hasText: "Substances & bonds" }).click();
   await expect(page.locator(".sub-detail")).toContainText("Water");
 
@@ -45,13 +43,11 @@ test("a tool stays as it was left while the teacher goes back to the classroom, 
 });
 
 test("Ctrl+Tab flicks between the last two, and × closes a tool, which then opens afresh", async ({ page }) => {
-  await enableTools(page, ["chemistry-reference", "clock"]);
   await openTool(page, "Periodic Table");
   await page.locator("main .md-tab", { hasText: "Polyatomic ions" }).click();
   // Straight from one tool to the next, with the switcher's +.
   await switcher(page).getByRole("button", { name: "Open another tool" }).click();
-  await page.getByRole("dialog", { name: "Tools" }).locator(".launcher-tool").filter({ has: page.getByText("Clock", { exact: true }) }).click();
-  await expect(page.locator(".top-bar-title")).toHaveText("Clock");
+  await pickTool(page, "Clock");
   await page.keyboard.press("Control+Tab");
   await expect(page.locator(".top-bar-title")).toHaveText("Periodic Table");
   await expect(page.locator("main .md-tab.active")).toHaveText("Polyatomic ions");
@@ -70,17 +66,24 @@ test("Ctrl+Tab flicks between the last two, and × closes a tool, which then ope
   await expect(page.locator("main .md-tab.active")).toHaveText("Periodic table");
 });
 
-test("a tool switched off in Settings closes; one shown to the class keeps the screen from Ctrl+Tab", async ({ page }) => {
-  await enableTools(page, ["clock", "collisions"]);
+test("a tool opens without a pin and stays off Home; taking its pin out leaves it open, and Undo puts it back", async ({ page }) => {
   await openTool(page, "Clock");
-  await settingsTab(page, "Tools");
-  await page.locator("#plugin-clock").uncheck();
-  // Closed with it: nothing left in the switcher, and Ctrl+Tab has nowhere to go.
-  await expect(switcher(page)).toHaveCount(0);
-  await page.keyboard.press("Control+Tab");
-  await expect(page.locator("#plugin-clock")).toBeVisible();
+  await nav(page, "Home");
+  const cards = page.locator(".tool-card");
+  await expect(cards).toHaveCount(0);
+  await pinTools(page, ["Clock", "Stopwatch"]);
+  await expect(cards).toHaveCount(2);
+  await cards.getByRole("button", { name: "Keep Clock on Home" }).click();
+  await expect(cards).toHaveCount(1);
+  await expect(chip(page, "Clock")).toBeVisible();
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await expect(cards).toHaveCount(2);
+  // The card itself opens the tool.
+  await cards.locator(".tool-open", { hasText: "Stopwatch" }).click();
+  await expect(page.locator(".top-bar-title")).toHaveText("Stopwatch");
+});
 
-  // Shown to the class, a tool keeps the screen until it hands it back.
+test("a tool shown to the class keeps the screen from Ctrl+Tab until it hands it back", async ({ page }) => {
   await openTool(page, "Collisions");
   await page.getByRole("button", { name: "Show to class" }).click();
   const board = page.locator(".teacher-mode");
@@ -93,7 +96,6 @@ test("a tool switched off in Settings closes; one shown to the class keeps the s
 });
 
 test("a tool behind the classroom leaves the keys alone", async ({ page }) => {
-  await enableTools(page, ["stopwatch"]);
   await openTool(page, "Stopwatch");
   const display = page.locator(".sw-display");
   const reading = await display.getAttribute("aria-label");
@@ -110,7 +112,6 @@ test("a tool behind the classroom leaves the keys alone", async ({ page }) => {
 });
 
 test("a simulation behind the classroom stands still, and carries on from there when it is back", async ({ page }) => {
-  await enableTools(page, ["collisions"]);
   await openTool(page, "Collisions");
   const time = page.locator(".sim-readout", { hasText: /^Time/ }).locator(".sim-readout-value");
   const seconds = async () => Number((await time.textContent())!.replace(" s", "").replace(",", "."));
@@ -127,22 +128,19 @@ test("a simulation behind the classroom stands still, and carries on from there 
   await expect.poll(seconds).toBeGreaterThan(left);
 });
 
-test("the Tools list finds a tool and switches it on; past eight open, the one used longest ago closes", async ({ page }) => {
-  await page.locator(".nav-rail .nav-item", { hasText: "Tools" }).click();
-  const dialog = page.getByRole("dialog", { name: "Tools" });
-  await expect(dialog.locator(".launcher-tool.off")).not.toHaveCount(0);
+test("the Tools list finds a tool and opens it; past eight open, the one used longest ago closes", async ({ page }) => {
+  await nav(page, "Tools");
+  const dialog = toolsList(page);
   await dialog.getByRole("searchbox", { name: "Find a tool" }).fill("Nernst");
   await expect(dialog.locator(".launcher-tool")).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect(page.locator(".top-bar-title")).toHaveText("Galvanic Cells");
-  await expect(page.locator(".toast")).toContainText("switched on");
 
   // Seven more from the switcher's +, then a ninth.
   const more = ["Clock", "Stopwatch", "Graph Paper", "Plot Data", "Kinematic Graphs", "Inclined Plane", "AC Generator", "Collision Theory"];
   for (const name of more) {
     await switcher(page).getByRole("button", { name: "Open another tool" }).click();
-    await page.getByRole("dialog", { name: "Tools" }).locator(".launcher-tool").filter({ has: page.getByText(name, { exact: true }) }).click();
-    await expect(page.locator(".top-bar-title")).toHaveText(name);
+    await pickTool(page, name);
   }
   await expect(page.locator(".toast")).toContainText("Galvanic Cells was closed");
   await expect(switcher(page).locator(".switch-chip.tool")).toHaveCount(8);
@@ -150,7 +148,6 @@ test("the Tools list finds a tool and switches it on; past eight open, the one u
 });
 
 test("Explanations hides the notes under a simulation's settings, and is remembered", async ({ page }) => {
-  await enableTools(page, ["collisions"]);
   await openTool(page, "Collisions");
   const notes = page.locator(".sim-controls p.muted.sim-note");
   await expect(notes.first()).toBeVisible();
@@ -160,7 +157,6 @@ test("Explanations hides the notes under a simulation's settings, and is remembe
   await expect(toggle).toHaveAttribute("aria-checked", "false");
   await expect(notes.first()).toBeHidden();
   await page.reload();
-  await enableTools(page, ["collisions"]);
   await openTool(page, "Collisions");
   await expect(page.getByRole("switch", { name: "Explanations" })).toHaveAttribute("aria-checked", "false");
   await expect(page.locator(".sim-controls p.muted.sim-note").first()).toBeHidden();

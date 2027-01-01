@@ -1,6 +1,6 @@
-// Icons a behaviour button can carry (Settings → Behaviour → Icon): Material
-// Symbols (Outlined, weight 400), inlined as SVG paths like the app's own icons
-// (see Icon.tsx), grouped for the picker. Source: Google's Material Symbols,
+// Icons a behaviour button can carry (Settings › Lesson › Behaviour buttons):
+// Material Symbols (Outlined, weight 400), inlined as SVG paths like the app's
+// own icons (see Icon.tsx), grouped for the picker. Source: Google's Material Symbols,
 // Apache License 2.0 (https://github.com/google/material-design-icons).
 // Generated from the @material-symbols/svg-400 package; to add one, paste its
 // 400-weight outlined path below and list it in a group.

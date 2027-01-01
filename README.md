@@ -47,7 +47,7 @@ Windows may show a blue **Windows protected your PC** box, because the installer
 >
 > - Don't take the installer from the [original project](#about-this-copy). It is older and has far fewer tools.
 > - To update, download the newest installer from here and run it over the old one. Your data stays where it is.
->   **Settings → General → Updates** can't do this for you yet: it says *"No update has been published yet"*.
+>   **Check now**, under **Settings → Data**, can't do this for you yet: it says *"No update has been published yet"*.
 
 ## Your first lesson
 
@@ -55,8 +55,8 @@ Windows may show a blue **Windows protected your PC** box, because the installer
 | --- | --- | --- |
 | **1** | Choose a **data folder**, ideally inside OneDrive or Google Drive so it is backed up. | The welcome screen, the first time you open the app |
 | **2** | Press **Import class lists** and give it the school's list: an Excel file, a PDF, or names you paste or type. This makes your classes, with their students. | **Home** |
-| **3** | Check that everyone is there. Add a student, flags or notes if you need to. | **Settings → Students** |
-| **4** | Draw the room: choose how the desks stand, then change what you like. | **Settings → Room layout** |
+| **3** | Check that everyone is there. Add a student, flags or notes if you need to. | **Class → Students** |
+| **4** | Draw the room: choose how the desks stand, then change what you like. | **Class → Room** |
 | **5** | Press **Randomise**. This seats everyone, starts the lesson and marks the class present. | **Seats** |
 | **6** | Mark who is absent or late. | **Attendance** |
 | **7** | Teach. Tap a seat to record behaviour. | **Lesson** |
@@ -86,11 +86,14 @@ Next year, import the new lists in the same way. The students you know bring the
 
 ### Check the students
 
-![Settings, Students tab, with its parts numbered 1 to 6](docs/images/readme-students.png)
+Everything about a class is on its **Class** page, one click away on the left. It opens on **Students**:
 
-1. The **Settings tabs**. The last three (Students, Room layout, Seating rules) are for the class chosen at the top right.
-2. **Import students…** reads a list of this class, or a newer one.
-3. **Template** saves the class as a spreadsheet. Fill it in and import it, for example to add flags and notes for everyone.
+![The Class page's Students tab, with its parts numbered 1 to 6](docs/images/readme-students.png)
+
+1. The Class page's **tabs**: the students, the room, the seating rules, and the class's details. They are about the class
+   chosen at the top right.
+2. **Template** saves the class as a spreadsheet. Fill it in and import it, for example to add flags and notes for everyone.
+3. **Import…** reads that spreadsheet, or a newer list of this class.
 4. **Add student** adds an empty row to type in.
 5. **Adam no.** is optional. With it, imports recognise a student even after a change of name.
 6. **Flags** (such as `SEN;Medical`) and **Notes** stay off the screens the class sees.
@@ -99,10 +102,11 @@ More: [Setting up a class](docs/user-guide/02-setting-up-a-class.md#import-your-
 
 ### Draw the room
 
-A new class starts with the question *How are the desks arranged?* Choose **Rows**, **Groups**, **Horseshoe** or
-**Test: one each**, and there is a seat for everyone straight away. Then make it match your room:
+That's the next tab, **Room**. A new class starts with the question *How are the desks arranged?* Choose **Rows**,
+**Groups**, **Horseshoe** or **Test: one each**, and there is a seat for everyone straight away. Then make it match
+your room:
 
-![The page where you draw the room, with its parts numbered 1 to 6](docs/images/readme-room.png)
+![The Class page's Room tab, with its parts numbered 1 to 6](docs/images/readme-room.png)
 
 1. **Add** desks, tables, your own desk, doors, windows and labels. Tap one, or drag it to where you want it.
 2. **Tap a desk** to pick it: you can then name, turn, copy, size, colour or delete it. **Drag** it to move it.
@@ -114,7 +118,7 @@ A new class starts with the question *How are the desks arranged?* Choose **Rows
 Do several of your classes use the same lab? Press **Room options → Share with other classes…**, and you only draw it
 once. Each class keeps its own seating plan.
 
-More: [Setting up a class](docs/user-guide/02-setting-up-a-class.md#room-layout).
+More: [Setting up a class](docs/user-guide/02-setting-up-a-class.md#room).
 
 ## Find your way around
 
@@ -122,11 +126,11 @@ More: [Setting up a class](docs/user-guide/02-setting-up-a-class.md#room-layout)
 
 1. The **navigation rail** opens each page. **☰** at the top widens it to show full names.
 2. The **class menu**. Choose a class here once, and every page follows it.
-3. A **class card**, with short cuts to its seating, marks and lesson. **Open class** has its details, colour and notes, and
-   is where you rename or archive it.
+3. A **class card**, with short cuts to its seating, marks and lesson. **Open class** has all there is about the class: its
+   students, its room, its seating rules and its details.
 4. **Import class lists** makes your classes from the school's list. **New class** makes one by hand.
-5. The **tools** you have switched on.
-6. **Tools** lists every tool, switched on or not.
+5. The **tools** you have pinned.
+6. **Tools** lists every tool.
 
 **Made a mistake?** Most actions show a message with an **Undo** button for a few seconds. **Ctrl+Z** presses it.
 
@@ -177,8 +181,8 @@ More: [Attendance](docs/user-guide/03-attendance.md).
 4. **Unseated** lists anyone without a seat.
 5. **Print** the plan on one A4 page, for a cover teacher.
 
-Randomise follows your **seating rules**: who to keep apart, who to keep together and who sits near the front. The
-rules stay in Settings, so the class never sees them. More: [Seats](docs/user-guide/04-seats.md).
+Randomise follows your **seating rules**: who to keep apart, who to keep together and who sits near the front. They're on
+the Class page, under a cover, so the class never sees them. More: [Seats](docs/user-guide/04-seats.md).
 
 ### Lesson
 
@@ -187,7 +191,7 @@ The numbers match the [picture at the top](#classkernel).
 1. **Tap a seat** to open that student's pop-up.
 2. Mark **attendance** for today.
 3. **OUTSIDE** times a trip out of the classroom. **Note** writes a note about the student.
-4. Your **behaviour buttons**, positive and negative. Set up your own in **Settings → Behaviour**.
+4. Your **behaviour buttons**, positive and negative. Set up your own under **Settings → Lesson**.
 5. **Batch entry** records one behaviour for several students. **Pick a student** chooses someone at random to answer.
    **Quick note** is about the whole lesson.
 6. **Start lesson** marks the class present and becomes **End lesson**, which saves the lesson to the class's history.
@@ -246,7 +250,7 @@ More: [Marks](docs/user-guide/07-marks.md).
 
 ### Dashboards and parent reports
 
-These two are switched off at first. Open them from **Tools**.
+Open these two from **Tools**.
 
 ![The class dashboard with its parts numbered 1 to 5](docs/images/readme-dashboard.png)
 
@@ -254,7 +258,7 @@ These two are switched off at first. Open them from **Tools**.
 2. Choose the **period**.
 3. A short **summary** in words.
 4. The **main numbers**. Further down are graphs, students to watch, and pairs who behave worse together.
-5. **Print all reports** makes a parent report for every student. (It shows when **Parent reports** is switched on too.)
+5. **Print all reports** makes a parent report for every student.
 
 ![A parent report with its parts numbered 1 to 6](docs/images/readme-report.png)
 
@@ -269,16 +273,22 @@ More: [Dashboards and parent reports](docs/user-guide/08-dashboards-and-reports.
 
 ### Settings
 
-| Tab | What you set there |
+![The Settings page with its parts numbered 1 to 5](docs/images/readme-settings.png)
+
+1. **Find a setting**: type a word, such as *PIN* or *dark*, and change it straight away.
+2. The six **sections**.
+3. Each **row** is one setting, with its control on the right. It's saved as soon as you change it.
+4. **More** opens the rest of the explanation.
+5. **Screen** is for this computer only, so the board and your laptop can differ.
+
+| Section | What you set there |
 | --- | --- |
-| **General** | Privacy, display size, light or dark, colours, time zone, the parent-report heading, your data folder and backups |
+| **Screen** | Text size, light or dark, colours, privacy, and what shows on the seats |
+| **Lesson** | Teaching mode, the student pop-up, the reseat PIN, and your behaviour buttons with their points, colours and icons |
+| **Marks** | Levels or symbols, the informal / examination split, topics for each grade, cognitive levels, and the parent-report heading |
+| **Notes** | The size of the writing, and the sections of a detailed note |
+| **Data** | Your data folder and backups, updates, the time zone, and the export of registers, behaviour, marks and more to Excel |
 | **Timetable** | How your school's cycle works, the terms, the school holidays and the public holidays |
-| **Behaviour** | Your behaviour buttons, with their points, colours and icons |
-| **Teaching mode** | How the lesson pop-up and teaching mode look, and the reseat PIN |
-| **Assessments** | Topics for each grade, cognitive levels, levels or symbols, and the informal / examination split |
-| **Tools** | Which tools are switched on |
-| **Export** | Save registers, behaviour, marks and more as one Excel workbook |
-| **Students**, **Room layout**, **Seating rules** | For the class chosen at the top right |
 
 | Dark | Navy and gold |
 | :---: | :---: |
@@ -288,15 +298,14 @@ More: [Settings](docs/user-guide/10-settings.md).
 
 ## Teaching tools
 
-All 36 tools are built in and work offline. They stay **off** until you want them, so the app stays simple.
+All 36 tools are built in and work offline. Open them from **Tools**, and pin the ones you use.
 
-<img src="docs/images/readme-tools.png" alt="The Tools list with its parts numbered 1 to 5" width="760">
+<img src="docs/images/readme-tools.png" alt="The Tools list with its parts numbered 1 to 4" width="760">
 
 1. **Search** by name or topic, such as *titration*. **Ctrl+K** opens this list from any screen.
-2. **Open** means the tool is running now.
-3. No label means it is **switched on**.
-4. **Off** tools can be opened too. Opening one switches it on.
-5. Switch tools on or off in **Settings**.
+2. Press a **tool** to open it.
+3. **Open** means the tool is running now.
+4. The **pin** keeps a tool on Home.
 
 ### What each tool is for
 
@@ -428,18 +437,18 @@ The class pages (registers, seats, marks and so on) are only in the app.
 
 ## Your data
 
-![Settings, General, Data panel, with its parts numbered 1 to 3](docs/images/readme-data.png)
+![Settings, Data, with four of its rows numbered 1 to 4](docs/images/readme-data.png)
 
 1. **Where your data is.** One folder of plain files, with a sub-folder for each class.
-2. **Keep a copy on this computer**, so you can carry on if Google Drive or OneDrive hasn't started. Switch it off on a
+2. The **copy on this computer**, so you can carry on if Google Drive or OneDrive hasn't started. Switch it off on a
    computer other people sign in to.
 3. **How often changes are sent** to your data folder. Every change is saved on this computer straight away.
+4. **Restore a backup** puts your files back as they were on another day.
 
 What keeps it safe:
 
 - **Backups.** The whole folder is backed up every time the app starts. All of today's backups are kept, plus the last one
-  from each of the 14 days before that you used the app. Go back to one with **Restore a backup**, further down the same
-  page.
+  from each of the 14 days before that you used the app.
 - **Two computers.** If you change things on both, the changes are joined row by row.
 - **No internet?** You can keep working. Your changes are sent when the folder is back.
 
@@ -481,7 +490,7 @@ More: [Keyboard shortcuts](docs/user-guide/12-keyboard-shortcuts.md).
 | A page with only **Show student details** on it | That is the privacy cover. Press the button. |
 | **Reseat…** instead of **Randomise** | Seats were already assigned this lesson. Press **End lesson**, or **Reseat…** and enter your PIN. |
 | The Timetable page has another day than your school | Press the day, such as **Day 6**, and choose the right one. |
-| Lesson asks for a room layout or seating plan | Draw the room in **Settings → Room layout**, then seat the class on **Seats**. |
+| Lesson asks for a room layout or seating plan | Draw the room under **Class → Room**, then seat the class on **Seats**. |
 | You can't find a tool | Press **Ctrl+K** and type its name or topic. |
 
 There are more in [Troubleshooting](docs/user-guide/11-your-data.md#troubleshooting).

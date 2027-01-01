@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { Page } from "@playwright/test";
-import { expect, nav, openClass, reveal, settingsTab, test } from "./fixtures";
+import { classTab, expect, nav, openClass, reveal, test } from "./fixtures";
 import { ReadSheet, readXlsx } from "../src/lib/xlsxRead";
 import { buildXlsx } from "../src/lib/xlsx";
 
@@ -13,7 +13,7 @@ const DEMO = "7B-Science";
 
 const start = (page: Page) => page.locator(".import-start");
 const toast = (page: Page) => page.locator(".toast");
-/** The students in Settings → Students, one row each. */
+/** The students on the Class page, one row each. */
 const students = (page: Page) => page.locator("main table.data tbody tr");
 /** A row of the list that's being imported, by what it says. */
 const line = (page: Page, text: string) => page.locator(".import-students tbody tr").filter({ hasText: text });
@@ -29,9 +29,9 @@ async function openFromHome(page: Page) {
 }
 
 async function openFromClass(page: Page) {
-  await settingsTab(page, "Students");
+  await classTab(page, "Students");
   await reveal(page);
-  await page.getByRole("button", { name: "Import students…" }).click();
+  await page.getByRole("button", { name: "Import…" }).click();
   await expect(start(page)).toBeVisible();
 }
 
@@ -49,9 +49,9 @@ const doImport = (page: Page) => page.locator(".import-foot").getByRole("button"
 /** The page on a day in the school year, or before the next one: new classes get the year in their names from November to February. */
 const onDay = (page: Page, day: string) => page.clock.setFixedTime(new Date(`${day}T08:00:00`));
 
-/** Everyone in the class that's open, as "Surname, First name". Ends on its Students page. */
+/** Everyone in the class that's open, as "Surname, First name". Ends on its Students. */
 async function namesInClass(page: Page): Promise<string[]> {
-  await settingsTab(page, "Students");
+  await classTab(page, "Students");
   await reveal(page);
   await expect(students(page).first()).toBeVisible();
   return students(page).evaluateAll((rows) =>
@@ -328,7 +328,7 @@ const rebuild = (sheets: ReadSheet[]) => buildXlsx(sheets.map((s) => ({ name: s.
 const sheetOf = (sheets: ReadSheet[], name: string) => sheets.find((s) => s.name === name)!;
 
 test("one class's workbook: what's filled in is imported, and nothing else changes", async ({ page }) => {
-  await settingsTab(page, "Students");
+  await classTab(page, "Students");
   await reveal(page);
   const { name, sheets } = await downloadWorkbook(page);
   expect(name).toBe("Students - 7B-Science.xlsx");
@@ -356,14 +356,14 @@ test("one class's workbook: what's filled in is imported, and nothing else chang
 
 test("every class's workbook makes a new class, under the name that's typed in it", async ({ page }) => {
   await onDay(page, "2027-01-14");
-  await settingsTab(page, "General");
+  await openFromHome(page);
+  await page.getByText("Would you rather fill in a spreadsheet?").click();
   const { name, sheets } = await downloadWorkbook(page);
   expect(name).toBe("Classes and students.xlsx");
   expect(sheetOf(sheets, "Classes").rows[0]).toEqual(["Class", "Grade", "Subject", "Room"]);
   sheetOf(sheets, "Classes").rows.push(["G12 - Key C", "12", "Physical Sciences", "M6"]);
   sheetOf(sheets, "Students").rows.push(["G12 - Key C", "Mokoena", "Lebo", "", "M", "", "", ""], ["G12 - Key C", "Pillay", "Anika", "", "F", "", "", ""]);
 
-  await page.getByRole("button", { name: "Import class lists" }).click();
   await choose(page, name, rebuild(sheets));
   await expect(classes(page)).toHaveText([/7B-Science\s*Nothing new/, /G12 - Key C\s*New class, 2 students/]);
   await doImport(page);

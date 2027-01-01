@@ -4,15 +4,30 @@
 
 Setting up takes three steps, all done once: **import your class lists**, which makes the classes with their students,
 **draw the room**, and (optionally) **set seating rules**. You can also [create a class](#create-a-class) yourself and
-add its students by hand. The class-specific setup lives under **Settings**, out of sight of the class.
+add its students by hand.
+
+## The Class page
+
+Everything about a class is on its **Class** page, one click away in the navigation rail (or **Alt+8**). It's about the
+class chosen at the top right, and has four tabs:
+
+| Tab | What's there |
+| --- | --- |
+| [Students](#students) | The class list: names, Adam numbers, flags and notes |
+| [Room](#room) | Where the desks are |
+| [Seating rules](#seating-rules) | Who sits apart, together or near the front |
+| [Details](#details) | The class's grade, subject, room, colour and notes, and a way to rename or archive it |
+
+With privacy mode on, **Students** and **Seating rules** are covered until you press **Show student details**. One press
+uncovers both. They're covered again when you leave the Class page, change to another class or enter teaching mode.
 
 ## Import your class lists
 
 Press **Import class lists** on Home. One import can set up all your classes. Later in the year, a newer list brings
 them up to date: who is new, who has left and who has changed classes.
 
-For one class, **Settings → Students → Import students…** opens the same page. A list that doesn't say which class it is
-then goes into that one.
+For one class, **Class → Students → Import…** opens the same page. A list that doesn't say which class it is then goes
+into that one.
 
 ### Give ClassKernel the list
 
@@ -86,8 +101,7 @@ number, gender, flags and notes come along into the new class. The list says whi
 flags and notes come along*). If it's somebody else with the same name, press the pencil and choose **Not the one from
 10A 2026**.
 
-This year's class stays as it is, with its marks. [Archive it](#the-class-page-details-colour-and-notes) when you're
-done with it.
+This year's class stays as it is, with its marks. [Archive it](#details) when you're done with it.
 
 ### Take an import back
 
@@ -99,9 +113,10 @@ changed after the import stays.
 
 For flags and notes, or to correct many details at once, use ClassKernel's own workbook:
 
-1. **Template** saves it with everyone who is in now: every class from **Settings → General** (`Classes and
-   students.xlsx`), or one class from its Students tab (`Students - 10A.xlsx`). Its **Classes** sheet has *Class, Grade,
-   Subject, Room*. Its **Students** sheet has *Class, Surname, Name, Adam number, Gender, Flags, Notes, Student ID*.
+1. **Template** saves it with everyone who is in now. For one class, it's on the class's **Students** tab
+   (`Students - 10A.xlsx`). For all your classes, press **Import class lists** on Home, and then **Would you rather fill in
+   a spreadsheet?** (`Classes and students.xlsx`). Its **Classes** sheet has *Class, Grade, Subject, Room*. Its
+   **Students** sheet has *Class, Surname, Name, Adam number, Gender, Flags, Notes, Student ID*.
 2. Change it in Excel, Google Sheets or LibreOffice, and add rows for new students. Flags may be separated by `;` or `,`.
    Leave the last column as it is: it's how ClassKernel knows who is who, even if you change a name.
 3. Save it, and import it like any other list.
@@ -121,51 +136,34 @@ To make a class yourself, press **New class** on Home, or open the class menu (t
 Press **Create class**, or **Create and import students…** to go straight on to its [class list](#import-your-class-lists).
 The new class becomes the one you're working with.
 
-## The Class page: details, colour and notes
-
-Open **Class** in the navigation rail. (Notes about students and lessons are on the [Notes](06-behaviour-log.md#notes)
-page.)
-
-![The Class page](../images/class-notes.png)
-
-| Control | What it does |
-| --- | --- |
-| **Grade / Subject / Room** | Edit, then press **Save**. Type the grade as a plain number, e.g. `10` (see [Create a class](#create-a-class)). |
-| **Colour** | Pick a swatch (saves at once) or **None**. The colour shows as a band on the Home card, a dot in the class menu, and a line under the top bar on the class's pages. |
-| **Notes box** | Free notes in Markdown (headings with `#`, lists with `-`, links, …). They save when you click away. Tick **show preview** to see them formatted on the right; a link there opens in your browser. |
-| **Rename class** | Renames the class and its folder on disk. A name another class already has is refused. |
-| **Archive class** | Hides the class from Home and moves it under **Archived** in the class menu. Nothing is deleted; open it from the menu and press **Restore** to bring it back. |
-
 ## Students
 
-Go to **Settings → Students**. Like every per-class Settings tab, it works on the class chosen in the top bar
-(*"For 7B-Science — change the class from the menu at the top right"*). With privacy mode on, press
-**Show student details** first.
+**Class** in the navigation rail opens on **Students**. With privacy mode on, press **Show student details** first.
 
-![The Students tab](../images/students.png)
+![The Class page's Students tab](../images/students.png)
 
-- **Import students…** reads a list of the class, or a newer one (see [Import your class lists](#import-your-class-lists)).
+- **Import…** reads a list of the class, or a newer one (see [Import your class lists](#import-your-class-lists)).
   **Template** saves the class as a [spreadsheet to fill in](#fill-in-a-spreadsheet-instead).
 - **Add student** adds an empty row; type straight into it. Every change saves as you type.
 - **Adam no.** is the student's number in Adam, the school's administration system. It's optional, but with it
   filled in, imports of students and marks recognise the student even after a change of name.
 - **Flags** are short tags separated by semicolons, e.g. `SEN;Medical`. They show as amber tags on the register
-  and dashboards. **Notes** are free text. Both stay off class-facing screens unless you choose otherwise in
-  [Settings → General](10-settings.md#privacy-on-the-big-screen).
+  and dashboards. **Notes** are free text. Both stay off class-facing screens unless you choose otherwise under
+  [Settings → Screen](10-settings.md#screen).
 - **Attendance** and **Behaviour** show each student's attendance rate and net behaviour points so far.
 - **✕** removes a student and frees their seat in every seating plan (with Undo, which gives it back). Their
   attendance, behaviour and marks stay in the class's files.
-- With the dashboards tool switched on, a **chart** button opens that student's dashboard.
+- The **chart** button opens that student's [dashboard](08-dashboards-and-reports.md#student-tab).
 
-## Room layout
+## Room
 
-Draw the room once, the way it really is. The seating plan and the live lesson are drawn on it. Open the page with
-**Settings → Room layout**, or with **Edit room** on the [Seats](04-seats.md) page.
+Draw the room once, the way it really is. The seating plan and the live lesson are drawn on it. It's the **Room** tab of
+the Class page, and **Edit room** on the [Seats](04-seats.md) page opens it too.
 
-![The room page, with a desk picked](../images/room-layout.png)
+![The Room tab, with a desk picked](../images/room-layout.png)
 
-The top bar says which room this is and which class it is for. Every change is saved at once, and can be
-[undone](#undo-and-redo). **Done**, or the arrow at the top left, takes you back to the page you came from.
+Every change is saved at once, and can be [undone](#undo-and-redo). If you came from Seats or Lesson, **Done**, or the
+arrow at the top left, takes you back there.
 
 ### Start with an empty room
 
@@ -313,19 +311,33 @@ as it can be opened.
 
 ## Seating rules
 
-Go to **Settings → Seating rules**. These rules are applied every time you press **Randomise**. They live here in
-Settings, so the class only ever sees the shuffle, never who is being kept apart.
+These rules are used every time you press **Randomise**. They're on a tab of the Class page, which is covered in privacy
+mode, so the class only ever sees the shuffle, never who is being kept apart.
 
-![Random seating rules](../images/seating-rules.png)
+![The Class page's Seating rules tab](../images/seating-rules.png)
 
-- **Keep apart** — pick two students and press **Keep apart**: they won't share a desk.
-- **Keep together** — pick two students and press **Keep together**: they will share a desk.
-- **Sit near the front** — click students' names to pin them to the front band of the room (useful for SEN or
-  eyesight needs). Selected names show a tick.
-- Each rule shows as a chip; its **✕** removes it.
+- **Keep apart** — choose two students and press **Keep apart**: they won't share a desk.
+- **Keep together** — choose two students and press **Keep together**: they will share a desk.
+- **Near the front** — tap the students who must sit in the front of the room (useful for SEN or eyesight needs). Tap a
+  name again to let it go.
+- Each pair shows as a chip; its **✕** removes the rule (with Undo).
 
 If the rules can't all be met (for example, too many front-pinned students for the front desks), Randomise still
 seats everyone and says how many rules it couldn't meet.
 
 The [Seating insights](08-dashboards-and-reports.md#seating-insights) can suggest keep-apart pairs from your lesson
 history.
+
+## Details
+
+![The Class page's Details tab](../images/class-details.png)
+
+| Row | What it does |
+| --- | --- |
+| **Class name** | **Rename…** renames the class and its folder on disk. A name another class already has is refused. |
+| **Grade, subject and room** | Saved when you leave the box. Type the grade as a plain number, e.g. `10` (see [Create a class](#create-a-class)). |
+| **Colour** | Choose one, or **None**. It shows as a band on the Home card, a dot in the class menu, and a line under the top bar on the class's pages. |
+| **Notes** | Anything you like about the class, in Markdown (headings with `#`, lists with `-`, links, …). They save when you click away, and show formatted on the right; a link there opens in your browser. |
+| **Archive this class** | Takes the class off Home and moves it under **Archived** in the class menu. Nothing is deleted. To bring it back, open it from that menu and press **Restore** here. |
+
+Notes about students and lessons are on the [Notes](06-behaviour-log.md#notes) page.

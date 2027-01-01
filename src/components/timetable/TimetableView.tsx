@@ -3,11 +3,11 @@ import { lastDayOf, isMakeshift } from "../../lib/schoolDays";
 import { shortDate } from "../../lib/format";
 import { TimetableEntry } from "../../lib/types";
 import { useSchoolClock } from "../../hooks/useSchoolClock";
-import { useAppPick } from "../../store/appStore";
+import { useApp, useAppPick } from "../../store/appStore";
 import EmptyState from "../EmptyState";
 import Icon from "../Icon";
 import Segmented from "../Segmented";
-import { openSettingsTab } from "../settings/SettingsView";
+import { openSettingPage, openSettings } from "../settings/state";
 import CalendarPage from "./CalendarPage";
 import CycleGrid from "./CycleGrid";
 import DayList from "./DayList";
@@ -15,6 +15,8 @@ import LessonDialog, { newLesson } from "./LessonDialog";
 import LooseLessons from "./LooseLessons";
 import NowAndNext from "./NowAndNext";
 import { openCalendarPage, useCalendarPage } from "./state";
+
+const addTermDates = () => openSettingPage("terms", { name: "Timetable", go: () => useApp.getState().setView("timetable") });
 
 /** Timetable: what's on now and what's next, the lessons of a day, and the whole cycle. */
 export default function TimetableView() {
@@ -62,7 +64,7 @@ function Timetable() {
         <button onClick={() => openCalendarPage()}>
           <Icon name="event" size={18} /> Read a calendar
         </button>
-        <button onClick={() => openSettingsTab("timetable")}>
+        <button onClick={() => openSettings("timetable")}>
           <Icon name="tune" size={18} /> Cycle and term dates
         </button>
       </div>
@@ -73,7 +75,7 @@ function Timetable() {
         <div className="import-note">
           <Icon name="info" size={20} />
           <span>There are no term dates yet, so the days are counted right through the school holidays.</span>
-          <button className="small" onClick={() => openSettingsTab("timetable")}>
+          <button className="small" onClick={addTermDates}>
             Add the term dates
           </button>
         </div>
@@ -82,7 +84,7 @@ function Timetable() {
         <div className="import-note warn" role="status">
           <Icon name="event_busy" size={20} />
           <span>The last term that has dates ended on {shortDate(until)}. Add the next ones, and the timetable goes on.</span>
-          <button className="small" onClick={() => openSettingsTab("timetable")}>
+          <button className="small" onClick={addTermDates}>
             Add the term dates
           </button>
         </div>

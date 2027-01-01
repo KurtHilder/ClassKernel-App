@@ -1,17 +1,18 @@
-import { View, useAppPick } from "../store/appStore";
-import { enabledPlugins } from "../plugins/registry";
+import { CLASS_VIEWS, View, useApp, useAppPick } from "../store/appStore";
+import { pinnedTools } from "../plugins/registry";
 import { pageKey, withKey } from "../lib/shortcuts";
 import Icon, { IconName } from "./Icon";
+import { openSettings } from "./settings/state";
 import { openToolLauncher } from "./ToolLauncher";
 
 // The app's main navigation: a Material navigation rail that expands into a
 // drawer. Collapsed it is a column of icons with short labels; expanded it
-// gives the full names and lists the teacher's tools (enabled plugins). The
+// gives the full names and lists the tools that are pinned to Home. The
 // class itself is chosen from the top app bar, so this holds only places.
 
 interface Destination {
-  /** The views that count as this destination. */
-  views: View[];
+  /** The views that count as this destination; it opens the first. */
+  views: readonly View[];
   icon: IconName;
   /** Short label under the icon on the rail. */
   label: string;
@@ -23,21 +24,26 @@ export const DESTINATIONS: Destination[] = [
   { views: ["home"], icon: "home", label: "Home", name: "Home" },
   { views: ["timetable"], icon: "calendar_month", label: "Timetable", name: "Timetable" },
   { views: ["attendance"], icon: "fact_check", label: "Attendance", name: "Attendance" },
-  { views: ["seating", "layout"], icon: "event_seat", label: "Seats", name: "Seats" },
+  { views: ["seating"], icon: "event_seat", label: "Seats", name: "Seats" },
   { views: ["lesson"], icon: "school", label: "Lesson", name: "Lesson" },
   { views: ["behaviourLog"], icon: "thumbs_up_down", label: "Behaviour", name: "Behaviour log" },
   { views: ["notes"], icon: "sticky_note_2", label: "Notes", name: "Notes" },
   { views: ["assessments"], icon: "grading", label: "Marks", name: "Marks" },
-  { views: ["classInfo"], icon: "badge", label: "Class", name: "Class" },
+  { views: CLASS_VIEWS, icon: "badge", label: "Class", name: "Class" },
 ];
 
 export const SETTINGS_DESTINATION: Destination = { views: ["settings"], icon: "settings", label: "Settings", name: "Settings" };
+
+/** Go to a page from the rail, or with its key. Settings opens on its rows, also from a page that one of them opened. */
+export const goToPage = (view: View) => (view === "settings" ? openSettings() : useApp.getState().setView(view));
 
 /** A classroom page's name, as the top bar and the switcher give it. */
 export function classroomPageTitle(view: string): string {
   if (view === "home") return "Home";
   if (view === "roster") return "Students";
-  if (view === "layout") return "Room layout";
+  if (view === "layout") return "Room";
+  if (view === "seatingRules") return "Seating rules";
+  if (view === "classInfo") return "Class details";
   if (view === "import") return "Import students";
   const d = [...DESTINATIONS, SETTINGS_DESTINATION].find((x) => x.views.includes(view as never));
   return d?.name ?? "";
@@ -79,15 +85,14 @@ function NavItem({
 }
 
 export default function NavRail({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
-  const { view, setView, activePlugin, openPlugin, openTools, userPrefs } = useAppPick(
+  const { view, activePlugin, openPlugin, openTools, userPrefs } = useAppPick(
     "view",
-    "setView",
     "activePlugin",
     "openPlugin",
     "openTools",
     "userPrefs",
   );
-  const tools = enabledPlugins(userPrefs.enabledPlugins);
+  const tools = pinnedTools(userPrefs.pinnedTools);
   const item = (d: Destination) => (
     <NavItem
       key={d.name}
@@ -95,7 +100,7 @@ export default function NavRail({ expanded, onToggle }: { expanded: boolean; onT
       label={expanded ? d.name : d.label}
       active={d.views.includes(view)}
       expanded={expanded}
-      onClick={() => setView(d.views[0])}
+      onClick={() => goToPage(d.views[0])}
       shortcut={pageKey(d.views[0])}
     />
   );
@@ -125,7 +130,7 @@ export default function NavRail({ expanded, onToggle }: { expanded: boolean; onT
       <div className="nav-scroll">
         <div className="nav-items">
           {DESTINATIONS.map(item)}
-          {/* Every tool, from any screen: the tools list (switched-off ones too). */}
+          {/* Every tool, from any screen: the tools list. */}
           <NavItem
             icon="apps"
             label={expanded ? "All tools" : "Tools"}
@@ -138,7 +143,7 @@ export default function NavRail({ expanded, onToggle }: { expanded: boolean; onT
 
         {expanded && tools.length > 0 && (
           <div className="nav-items nav-tools">
-            <div className="nav-section">Tools</div>
+            <div className="nav-section">Pinned tools</div>
             {tools.map((p) => (
               <NavItem
                 key={p.id}

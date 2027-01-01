@@ -1,10 +1,11 @@
 import { useEffect } from "react";
 import { useApp } from "../store/appStore";
-import { PAGE_KEYS, classViewUp, isTyping, overlayUp } from "../lib/shortcuts";
+import { PAGE_KEYS, classViewUp, isTyping, leaveField, overlayUp } from "../lib/shortcuts";
 import { isUndo } from "../lib/undo";
 import { openToolLauncher } from "../components/ToolLauncher";
 import { closeShortcuts, openShortcuts, useShortcutsList } from "../components/ShortcutsDialog";
 import { toggleClassMenu } from "../components/ClassPicker";
+import { goToPage } from "../components/NavRail";
 
 /**
  * The keys that work on every screen of the app (the shortcuts list has them
@@ -62,7 +63,7 @@ export function useAppShortcuts(): void {
       if (page) {
         e.preventDefault();
         leaveField();
-        app.setView(page.view);
+        goToPage(page.view);
         return;
       }
       if (!e.ctrlKey || e.altKey) return;
@@ -88,14 +89,4 @@ export function useAppShortcuts(): void {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-}
-
-/**
- * A box being typed in is finished with first, as a click elsewhere would
- * finish it: its change is kept, and the focus doesn't stay behind in a page
- * that is no longer on the screen.
- */
-export function leaveField() {
-  const at = document.activeElement;
-  if (at instanceof HTMLElement && at !== document.body) at.blur();
 }

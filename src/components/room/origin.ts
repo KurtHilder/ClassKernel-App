@@ -9,12 +9,11 @@ interface Origin {
 
 const SEATS: Origin = { name: "Seats", go: () => useApp.getState().setView("seating") };
 
-export const useRoomPageOrigin = create<Origin>(() => SEATS);
+/** None when it was opened by its tab on the Class page. */
+export const useRoomPageOrigin = create<{ origin: Origin | null }>(() => ({ origin: null }));
 
 /** Open the page where the room is drawn. */
-export function openRoomPage(origin: Origin = SEATS): void {
-  useRoomPageOrigin.setState(origin);
+export function openRoomPage(origin: Origin | null = SEATS): void {
+  useRoomPageOrigin.setState({ origin });
   useApp.getState().setView("layout");
 }
-
-export const leaveRoomPage = () => useRoomPageOrigin.getState().go();

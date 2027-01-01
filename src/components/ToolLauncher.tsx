@@ -1,17 +1,17 @@
 import { useMemo, useState } from "react";
 import { create } from "zustand";
 import { useAppPick } from "../store/appStore";
-import { PLUGINS, PluginManifest, TOOL_GROUPS, togglePluginId } from "../plugins/registry";
+import { leaveField } from "../lib/shortcuts";
+import { PLUGINS, PluginManifest, TOOL_GROUPS } from "../plugins/registry";
 import { findTools } from "../tools/find";
 import Modal from "./Modal";
 import Icon from "./Icon";
-import { openSettingsTab } from "./settings/SettingsView";
+import PinButton from "./PinButton";
 
 // Every tool in one place, a tap away from any screen: the Tools button on the
-// navigation rail and the + at the end of the switcher in the top bar open it.
-// The tools stay switched off until a teacher wants them (Settings → Tools);
-// here, opening one that is off switches it on first, so nothing is more than
-// two taps away.
+// navigation rail, All tools on Home and the + at the end of the switcher in the
+// top bar open it. A tap opens a tool, so nothing is more than two taps away;
+// the pin beside it keeps it on Home.
 
 export const useToolLauncher = create<{ open: boolean }>(() => ({ open: false }));
 
@@ -31,24 +31,16 @@ const GROUPS = TOOL_GROUPS.map((g) => ({ ...g, tools: PLUGINS.filter((p) => p.gr
 );
 
 function LauncherDialog({ onClose }: { onClose: () => void }) {
-  const { userPrefs, setUserPrefs, openPlugin, openTools, showToast } = useAppPick(
-    "userPrefs",
-    "setUserPrefs",
-    "openPlugin",
-    "openTools",
-    "showToast",
-  );
+  const { openPlugin, openTools } = useAppPick("openPlugin", "openTools");
   const [query, setQuery] = useState("");
   const groups = useMemo(() => findTools(GROUPS, query), [query]);
-  const enabled = userPrefs.enabledPlugins;
 
   const launch = (p: PluginManifest) => {
-    if (!enabled.includes(p.id)) {
-      void setUserPrefs({ ...userPrefs, enabledPlugins: togglePluginId(enabled, p.id) });
-      showToast(`${p.name} is switched on: Settings → Tools switches it off again`);
-    }
     onClose();
     openPlugin(p.id);
+    // The closing list hands the focus back to the button that opened it. There,
+    // Space would open the list again rather than run the tool.
+    setTimeout(leaveField);
   };
 
   return (
@@ -78,39 +70,26 @@ function LauncherDialog({ onClose }: { onClose: () => void }) {
           <section key={g.id} className="launcher-group" aria-label={g.name}>
             <h3>{g.name}</h3>
             <div className="launcher-grid">
-              {g.tools.map((p) => {
-                const on = enabled.includes(p.id);
-                const running = on && openTools.includes(p.id);
-                return (
-                  <button
-                    key={p.id}
-                    className={`launcher-tool ${on ? "" : "off"}`}
-                    onClick={() => launch(p)}
-                    title={p.tagline}
-                  >
+              {g.tools.map((p) => (
+                <div key={p.id} className="launcher-tool">
+                  <button className="tool-open" onClick={() => launch(p)} title={p.tagline}>
                     <span className="launcher-icon" aria-hidden>
-                      <Icon name={p.icon} size={24} />
+                      <Icon name={p.icon} size={22} />
                     </span>
                     <span className="launcher-name">{p.name}</span>
-                    {running && <span className="launcher-badge running">Open</span>}
-                    {!on && <span className="launcher-badge">Off</span>}
+                    {openTools.includes(p.id) && <span className="tool-running">Open</span>}
                   </button>
-                );
-              })}
+                  <PinButton tool={p} />
+                </div>
+              ))}
             </div>
           </section>
         ))}
       </div>
       <div className="actions">
-        <button
-          className="text"
-          onClick={() => {
-            onClose();
-            openSettingsTab("tools");
-          }}
-        >
-          <Icon name="tune" size={18} /> Switch tools on or off in Settings
-        </button>
+        <span className="launcher-hint muted">
+          <Icon name="keep" filled size={18} /> A pinned tool stays on Home.
+        </span>
         <div className="spacer" />
         <button onClick={onClose}>Close</button>
       </div>

@@ -45,7 +45,7 @@ Every page has the same frame:
 
 | Button | Opens |
 | --- | --- |
-| **Home** | Every class as a card, and your switched-on tools. |
+| **Home** | Every class as a card, and the tools you've pinned. |
 | **Timetable** | What's on now and what's next, with the way to that lesson. See [Timetable](13-timetable.md). |
 | **Attendance** | The register for the chosen class. |
 | **Seats** | Seating plans: place students by hand or **Randomise**. |
@@ -53,25 +53,25 @@ Every page has the same frame:
 | **Behaviour** | The behaviour log and the Outside log. |
 | **Notes** | Quick notes from lessons, detailed notes in sections, and Form F. |
 | **Marks** | Assessments and mark entry. |
-| **Class** | The class's details, colour and free-form notes. |
-| **Tools** | The list of every [tool](09-teaching-tools.md), switched on or not, with a search. |
-| **Settings** | App settings, students, room layout, seating rules, tools and export. |
+| **Class** | Everything about the class: its students, its room, its seating rules, and its details, colour and notes. |
+| **Tools** | The list of every [tool](09-teaching-tools.md), with a search. |
+| **Settings** | How the app looks and works, your data folder and backups, and the export to Excel. |
 
 **Alt** with a number goes to a page from the keyboard, counting down the rail: **Alt+1** is Home, **Alt+2**
 Attendance, and so on, with **Alt+9** for Settings. Only Timetable is out of the row, on **Alt+0**. **Ctrl+K** opens the
 Tools list. Press **F1** on any screen for the list of every [keyboard shortcut](12-keyboard-shortcuts.md).
 
 Press the **☰** button at the top to expand the rail into a drawer with full names. The drawer also lists the
-[tools](09-teaching-tools.md) you've switched on. Press it again to collapse it. The app remembers your choice on
-this computer. When the list is too long for the screen, it scrolls; **Settings** stays put at the foot and the
-list slides away behind it.
+[tools](09-teaching-tools.md) you've pinned. Press it again to collapse it. The app remembers your choice on
+this computer. On a small screen the buttons sit closer together. When the list is still too long, it scrolls;
+**Settings** stays put at the foot and the list slides away behind it.
 
 <br clear="right">
 
 ### The class menu
 
 You choose the class you're working with **once**, from the menu at the top right, and every page follows it:
-Attendance, Seats, Lesson, Behaviour, Marks, Notes, the per-class Settings tabs and the dashboards.
+Attendance, Seats, Lesson, Behaviour, Notes, Marks, Class and the dashboards.
 
 ![The class menu, open](../images/class-menu.png)
 
@@ -94,18 +94,19 @@ Home shows every active class as a card.
 | **Seating** | Opens the class's Seats page, where you randomise or move students. |
 | **Marks** | Opens the class's Marks page. |
 | **Lesson** (the big button) | Opens the class's live Lesson page. |
-| **Open class** | Opens the class's Class page: its details, colour and notes. |
+| **Open class** | Opens the class's [Class](02-setting-up-a-class.md#the-class-page) page, on its students. |
 | **Import class lists** (top right of Home) | Makes your classes, with their students, from the school's lists (see [Setting up a class](02-setting-up-a-class.md#import-your-class-lists)). |
 | **New class** (beside it) | Creates a class by hand. |
 
-A class with a colour (set on its [Class](02-setting-up-a-class.md#the-class-page-details-colour-and-notes) page)
-shows it along the top of its card and in the circle with its initials.
+A class with a colour (set under [Class → Details](02-setting-up-a-class.md#details)) shows it along the top of its card
+and in the circle with its initials.
 
 Once your [timetable](13-timetable.md) is in, a strip above the classes shows the lesson that's on and the next one, and
 opens it.
 
-Below the classes is the **Tools** section, with a card for each tool you've switched on. **All tools** opens the list of
-every tool; opening one from there switches it on. Until you switch one on, there is a short note instead of cards.
+Below the classes is the **Tools** section, with a card for each tool you've
+[pinned](09-teaching-tools.md#pin-the-tools-you-use). **All tools** opens the list of every tool. Until you pin one, there
+is a short note instead of cards.
 
 ## Privacy on the big screen
 
@@ -118,7 +119,7 @@ that show individual marks, behaviour history, notes or analysis are covered unt
 The cover comes back as soon as you leave the page, switch class or enter teaching mode, so a screen of marks can't
 be left on show by accident. Register-taking (Attendance) and the live Lesson stay usable in front of the class,
 with flags, notes and history kept out of sight. You can change any of this under
-[Settings → General](10-settings.md#privacy-on-the-big-screen).
+[Settings → Screen](10-settings.md#screen), for each computer separately.
 
 ## Undo
 

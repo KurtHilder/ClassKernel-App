@@ -40,10 +40,26 @@ export async function reveal(page: Page) {
   await expect(show).toHaveCount(0);
 }
 
-/** Open a Settings tab by its label. */
-export async function settingsTab(page: Page, label: string) {
+/** Open a section of Settings. */
+export async function settings(page: Page, section: "Screen" | "Lesson" | "Marks" | "Notes" | "Data" | "Timetable") {
   await nav(page, "Settings");
-  await page.locator(".md-tabs .md-tab", { hasText: label }).click();
+  await page.getByRole("navigation", { name: "Settings" }).getByRole("button", { name: section }).click();
+}
+
+/** A setting's row, by its name. */
+export const setting = (page: Page, name: string) => page.locator(".set-row").filter({ has: page.getByRole("heading", { name, exact: true }) });
+
+/** Open the page that a setting has of its own, such as Marks › Topics. */
+export async function settingPage(page: Page, section: Parameters<typeof settings>[1], name: string) {
+  await settings(page, section);
+  await setting(page, name).getByRole("button", { name: /^(Edit|Open)/ }).click();
+  await expect(page.locator(".top-bar-title")).toHaveText(`Settings›${name}`);
+}
+
+/** Open a tab of the Class page. */
+export async function classTab(page: Page, label: "Students" | "Room" | "Seating rules" | "Details") {
+  await nav(page, "Class");
+  await page.getByRole("tablist", { name: "Class" }).getByRole("tab", { name: label }).click();
 }
 
 /** Change to another class, on the page that's open. */
@@ -53,7 +69,7 @@ export async function openClass(page: Page, name: string) {
   await expect(page.locator(".top-bar .class-picker-name")).toHaveText(name);
 }
 
-/** Make another class, which is then open, with a list of students ("Zane Zulu"). `more`: its grade, subject and room. Ends on its Students page. */
+/** Make another class, which is then open, with a list of students ("Zane Zulu"). `more`: its grade, subject and room. Ends on its Students. */
 export async function addClass(page: Page, name: string, students: string[], more: string[] = []) {
   await page.locator(".top-bar .class-picker-btn").click();
   await page.locator(".top-bar .menu .menu-item", { hasText: "New class" }).click();
@@ -61,9 +77,9 @@ export async function addClass(page: Page, name: string, students: string[], mor
   await page.locator(".modal button.primary").click();
   await expect(page.locator(".top-bar .class-picker-name")).toHaveText(name);
 
-  await settingsTab(page, "Students");
+  await classTab(page, "Students");
   await reveal(page);
-  await page.getByRole("button", { name: "Import students…" }).click();
+  await page.getByRole("button", { name: "Import…" }).click();
   // (Surname first, with a comma: then there's no question about which is which.)
   await page.locator("#import-text").fill(students.map((s) => s.replace(/^(\S+) (.+)$/, "$2, $1")).join("\n"));
   await page.getByRole("button", { name: "Read the list" }).click();
@@ -85,27 +101,28 @@ export async function cutToOneQuestion(page: Page) {
   await expect(page.locator(".mark-input").first()).toBeVisible();
 }
 
-/** Switch tools on in Settings → Tools, by their ids in src/plugins/registry.ts. */
-export async function enableTools(page: Page, ids: string[]) {
-  await settingsTab(page, "Tools");
-  for (const id of ids) await page.locator(`#plugin-${id}`).check();
-}
+/** The list of every tool, once Tools is pressed. */
+export const toolsList = (page: Page) => page.getByRole("dialog", { name: "Tools" });
 
-/**
- * Open a tool from its card on Home, by its exact name: "Clock" must not also
- * match "Stopwatch"'s text, or another tool's line.
- */
-export async function openTool(page: Page, name: string) {
-  await nav(page, "Home");
-  await page.locator(".tool-card").filter({ has: page.getByText(name, { exact: true }) }).click();
+/** Open a tool from the open Tools list, by its exact name: "Clock" must not also match "Stopwatch"'s text. */
+export async function pickTool(page: Page, name: string) {
+  await toolsList(page).locator(".tool-open").filter({ has: page.getByText(name, { exact: true }) }).click();
   await expect(page.locator(".top-bar-title")).toHaveText(name);
 }
 
-/** Switch a tool on by its exact name, if it isn't yet, and open it. */
-export async function switchOnAndOpen(page: Page, name: string) {
-  await settingsTab(page, "Tools");
-  await page.locator(".plugin-row").filter({ has: page.getByText(name, { exact: true }) }).locator("input.switch").check();
-  await openTool(page, name);
+/** Open a tool, by its exact name. */
+export async function openTool(page: Page, name: string) {
+  await nav(page, "Tools");
+  await pickTool(page, name);
+}
+
+/** Pin tools, so that they stay on Home: these, by their exact names, or every one. Ends on the page that was open. */
+export async function pinTools(page: Page, names?: string[]) {
+  await nav(page, "Tools");
+  const list = toolsList(page);
+  const pins = names?.map((name) => list.getByRole("button", { name: `Keep ${name} on Home`, exact: true })) ?? (await list.locator(".pin-btn").all());
+  for (const pin of pins) await pin.click();
+  await list.getByRole("button", { name: "Close", exact: true }).click();
 }
 
 /** Every tool, in catalogue order. */

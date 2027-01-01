@@ -114,7 +114,7 @@ export async function seedDemoData(): Promise<string> {
   }
   await repo.saveSeating(dataDir, className, seating);
 
-  // Per-class random-seating rules (shown in Settings): pin the SEN student to
+  // Per-class random-seating rules (Class › Seating rules): pin the SEN student to
   // the front, and start with no keep-apart pairs so the insights can suggest one.
   await repo.saveSeatingPrefs(dataDir, className, {
     apartPairs: [],

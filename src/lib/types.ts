@@ -151,9 +151,9 @@ export interface SeatAssignment {
 }
 
 /**
- * Per-class random-seating configuration. Lives in Settings (out of sight of
- * the class) so the "Randomise" button on the seating plan can reroll without
- * ever exposing the constraints to students.
+ * Per-class random-seating configuration. Set under Class › Seating rules (out
+ * of sight of the class) so the "Randomise" button on the seating plan can
+ * reroll without ever exposing the constraints to students.
  */
 export interface SeatingPrefs {
   /** Pairs of student ids that must NOT sit next to each other. */
@@ -304,6 +304,7 @@ export interface TimerPreset {
 
 /** How student names are shown on seat tiles on class-facing screens. */
 export type SeatNameStyle = "full" | "firstInitial" | "first";
+export const SEAT_NAME_STYLES: SeatNameStyle[] = ["full", "firstInitial", "first"];
 
 /** Which edge of the teaching-mode screen the lesson buttons sit on. */
 export type LessonBarSide = "top" | "right" | "bottom" | "left";
@@ -349,11 +350,12 @@ export interface UserPrefs {
   /** Where the lesson buttons sit around the seating plan in teaching mode. */
   lessonBarSide: LessonBarSide;
   /**
-   * Ids of the bundled plugins the teacher has switched on (see
-   * src/plugins/registry.ts). Everything ships off, so the app stays as it was
-   * until a tool is deliberately turned on in Settings.
+   * Ids of the tools pinned to Home (see src/plugins/registry.ts). Every tool
+   * opens from the list under Tools, pinned or not. (plugins_enabled in
+   * settings.csv: tools used to be switched on and off, and the ones that were
+   * on are the ones that start out pinned.)
    */
-  enabledPlugins: string[];
+  pinnedTools: string[];
   /** Which teaching mode the Teaching mode button opens. */
   teachingStyle: TeachingStyle;
   /** How a tapped student's actions open on the room plan (Lesson and teaching mode). */
@@ -459,7 +461,7 @@ export const DEFAULT_USER_PREFS: UserPrefs = {
   popoverShowNotes: false,
   uiScale: 1,
   lessonBarSide: "left",
-  enabledPlugins: [],
+  pinnedTools: [],
   teachingStyle: "room",
   seatPopupStyle: "list",
   noteTextSize: 16,

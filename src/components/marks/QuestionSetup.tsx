@@ -117,7 +117,7 @@ export default function QuestionSetup({ assessment, grade, onStart }: { assessme
       {subtopics.length === 0 && (
         <p className="muted">
           No topics defined for {grade ? `grade ${grade}` : "this grade"}
-          {assessment.contentArea ? ` in ${assessment.contentArea}` : ""} yet — add them under Settings › Assessments, or type a topic below.
+          {assessment.contentArea ? ` in ${assessment.contentArea}` : ""} yet — add them under Settings › Marks › Topics, or type a topic below.
         </p>
       )}
 

@@ -42,6 +42,7 @@ import {
 import { PIN_HINT, hashPin, isValidPin, pinMatches } from "../lib/pin";
 import { classNameTaken } from "../lib/classNames";
 import { enterDock, enterFullscreen, restoreWindow } from "../lib/teachingWindow";
+import { readScreenPrefs, saveScreenPrefs, screenOf, whatChanged } from "../lib/screenPrefs";
 import { setTimeZone } from "../lib/time";
 import { applyRenames, describeRenames, shortenCodes } from "../lib/behaviourCodes";
 import { DEFAULT_NOTE_SECTIONS, Note, NoteKind, renameSectionInNotes } from "../lib/notes";
@@ -92,8 +93,12 @@ export type View =
   | "assessments"
   | "notes"
   | "classInfo"
+  | "seatingRules"
   | "plugin"
   | "settings";
+
+/** The tabs of the Class page. */
+export const CLASS_VIEWS: readonly View[] = ["roster", "layout", "seatingRules", "classInfo"];
 
 const DATA_DIR_KEY = "classkernel.dataDir";
 const draftsKey = (className: string) => `classkernel.noteDrafts.${className}`;
@@ -169,7 +174,7 @@ export type SendEvery = "2" | "5" | "10" | "pauses" | "now";
 export const SEND_EVERY: SendEvery[] = ["2", "5", "10", "pauses", "now"];
 const SEND_KEY = "classkernel.sendEvery";
 
-/** How often this computer sends changes to the data folder (Settings → Data; every 2 minutes unless changed). */
+/** How often this computer sends changes to the data folder (Settings › Data; every 2 minutes unless changed). */
 export function sendEvery(): SendEvery {
   try {
     const v = localStorage.getItem(SEND_KEY) as SendEvery | null;
@@ -179,7 +184,7 @@ export function sendEvery(): SendEvery {
   }
 }
 
-/** Whether this computer keeps its own copy of the data folder (Settings → Data; on unless switched off). */
+/** Whether this computer keeps its own copy of the data folder (Settings › Data; on unless switched off). */
 export function keepLocalCopy(): boolean {
   try {
     return localStorage.getItem(KEEP_COPY_KEY) !== "0";
@@ -355,10 +360,10 @@ export interface AppState {
   setSendEvery(every: SendEvery): Promise<void>;
   /** Stop sending in batches, everything sent first; resolves false if something couldn't be sent. */
   stopBatching(): Promise<boolean>;
-  /** Switch this computer's copy on or off (Settings → Data); off also removes it, once its changes are in the data folder. */
+  /** Switch this computer's copy on or off (Settings › Data); off also removes it, once its changes are in the data folder. */
   setKeepLocalCopy(on: boolean): Promise<void>;
   setView(view: View): void;
-  /** Open one of the enabled plugins full-pane (or bring it back to the front, as it was left). */
+  /** Open one of the tools full-pane (or bring it back to the front, as it was left). */
   openPlugin(id: string): void;
   /** Close an open tool; if it was in front, go back to what was used before it. */
   closeTool(id: string): void;
@@ -566,12 +571,6 @@ function untell(id: Notice["id"]): void {
   if (useApp.getState().notices.some((n) => n.id === id)) useApp.setState(({ notices }) => ({ notices: notices.filter((n) => n.id !== id) }));
 }
 
-/** A tool switched off closes with it (see keepSwitchedOn in lib/toolSwitch.ts). */
-function closeSwitchedOff(s: Pick<AppState, "openTools" | "switchOrder">, prefs: UserPrefs): Pick<AppState, "openTools" | "switchOrder"> {
-  const kept = switcher.keepSwitchedOn(s.openTools, s.switchOrder, prefs.enabledPlugins);
-  return { openTools: kept.open, switchOrder: kept.order };
-}
-
 /**
  * Wrap every file write so a failure surfaces as a banner instead of a silent
  * unhandled rejection. The in-memory edit is kept either way. Resolves false
@@ -657,7 +656,8 @@ export const useApp = create<AppState>((set, get) => {
   sharedRooms: [],
   topics: [],
   cognitiveLevels: [],
-  userPrefs: DEFAULT_USER_PREFS,
+  // (This computer's text size already counts on the first screen, before the data folder is open.)
+  userPrefs: { ...DEFAULT_USER_PREFS, ...readScreenPrefs() },
   timerPresets: [],
   timetable: [],
   schoolCalendar: DEFAULT_SCHOOL_CALENDAR,
@@ -805,10 +805,10 @@ export const useApp = create<AppState>((set, get) => {
     takeInUntil = inCopy && kind === "data" ? Date.now() + folderTiming.takeInMs : 0;
     if (inCopy) await takeInFirst(paths, path, null, takeInUntil);
     else await filesInBackups(paths, path).then((files) => folderFinds().expect(files), (e) => console.warn("Couldn't look in the backups", e));
-    const { userPrefs, ...lists } = await loadAppWide(path);
+    const { userPrefs, ...lists } = await loadAppWide(path, create);
     setTimeZone(userPrefs.timeZone);
     const previous = get().currentClass;
-    set({ dataDir: path, userPrefs, ...lists, currentClass: null, ...closeSwitchedOff(get(), userPrefs) });
+    set({ dataDir: path, userPrefs, ...lists, currentClass: null });
     const { classes } = lists;
     if (kind === "copy") set({ folderStatus: { kind: "copy", realDir: path, copyRefreshedAt: "", back: false } });
     else if (inCopy) workBatched(path);
@@ -899,6 +899,9 @@ export const useApp = create<AppState>((set, get) => {
       set({ view, sensitiveRevealed: false });
       return;
     }
+    // Going to another page puts the privacy cover back, but not from one of the Class page's tabs to the next.
+    const { view: before, sensitiveRevealed } = get();
+    const isWithinClass = CLASS_VIEWS.includes(before) && CLASS_VIEWS.includes(view);
     // A classroom page: any open tools stay open behind it (activePlugin only
     // names the one in front), and it is where "Back to the classroom" goes.
     set({
@@ -906,7 +909,7 @@ export const useApp = create<AppState>((set, get) => {
       classroomView: view,
       activePlugin: null,
       switchOrder: switcher.touch(get().switchOrder, switcher.CLASSROOM),
-      sensitiveRevealed: false,
+      sensitiveRevealed: isWithinClass && sensitiveRevealed,
     });
   },
 
@@ -1001,7 +1004,7 @@ export const useApp = create<AppState>((set, get) => {
       // No PIN yet: the first unlock sets one, so every later one needs it.
       const pin = await promptDialog({
         title: "Create a reseat PIN",
-        body: `Seats can be assigned once per lesson. Choose a PIN (${PIN_HINT}) to unlock another assignment — you'll need it every time from now on. You can change it in Settings → Teaching mode.`,
+        body: `Seats can be assigned once per lesson. Choose a PIN (${PIN_HINT}) to unlock another assignment — you'll need it every time from now on. You can change it under Settings › Lesson.`,
         confirmLabel: "Next",
         secret: true,
       });
@@ -1483,11 +1486,13 @@ export const useApp = create<AppState>((set, get) => {
   },
 
   async setUserPrefs(userPrefs) {
-    const { dataDir } = get();
+    const { dataDir, userPrefs: before } = get();
+    const changed = whatChanged(before, userPrefs);
     // Before the state update, so every view re-renders in the new zone.
     setTimeZone(userPrefs.timeZone);
-    set({ userPrefs, ...closeSwitchedOff(get(), userPrefs) });
-    if (dataDir) await guarded("settings", () => repo.saveUserPrefs(dataDir, userPrefs));
+    set({ userPrefs });
+    if (changed.screen) saveScreenPrefs(userPrefs);
+    if (changed.others && dataDir) await guarded("settings", () => repo.saveUserPrefs(dataDir, { ...userPrefs, ...screenInFolder }));
   },
 
   async setTimetable(timetable) {
@@ -1540,7 +1545,7 @@ export function useAppPick<K extends keyof AppState>(...keys: K[]): Pick<AppStat
 //   - at its first start with a folder, until the copy is made (backUpAndCopy);
 //   - for the moment that something is done there that can't be sent file by
 //     file (inDataFolder);
-//   - with "Keep a copy on this computer" switched off. Then a class isn't
+//   - with "Copy on this computer" switched off. Then a class isn't
 //     opened while files that it had aren't shown (readClass).
 
 /** Until when (a time in ms) what's new in the data folder is waited for: takeInFirst. */
@@ -2031,7 +2036,7 @@ async function stop(): Promise<boolean> {
 }
 
 let switching: Promise<void> = Promise.resolve();
-/** "Keep a copy on this computer" was switched on, or off. */
+/** "Copy on this computer" was switched on, or off. */
 async function switchCopy(on: boolean): Promise<void> {
   const { dataDir, folderStatus, showToast, openFolder } = useApp.getState();
   if (on) {
@@ -2149,15 +2154,34 @@ export function sendWhileHidden(): void {
   if (batchedStatus() && unsent) void send(false);
 }
 
-/** Everything the app holds for the whole data folder (not one class). */
-async function loadAppWide(path: string) {
+/** The screen's settings in the data folder (settings.csv), for a computer with an older version: see screenPrefs.ts. They're saved there as they are. */
+let screenInFolder = screenOf(DEFAULT_USER_PREFS);
+
+/**
+ * The data folder's settings, with the ones that this computer keeps for its own screen over them. If it keeps none yet,
+ * it was in use before they were its own: then it takes the folder's, once. With a folder that was only just chosen
+ * (`isChosen`) it's a new computer, which starts covered and at 100 %, whatever another one left in the folder.
+ */
+async function loadPrefs(path: string, isChosen: boolean): Promise<UserPrefs> {
+  const prefs = await repo.loadUserPrefs(path);
+  screenInFolder = screenOf(prefs);
+  let own = readScreenPrefs();
+  if (!own && (isChosen || (await getFS().exists(`${path}/settings.csv`)))) {
+    own = screenOf(isChosen ? DEFAULT_USER_PREFS : prefs);
+    saveScreenPrefs(own);
+  }
+  return { ...prefs, ...own };
+}
+
+/** Everything the app holds for the whole data folder (not one class). `isChosen`: see loadPrefs. */
+async function loadAppWide(path: string, isChosen = false) {
   const [classes, behaviourCodes, sharedRooms, topics, cognitiveLevels, userPrefs, timerPresets, noteSections, timetable, schoolCalendar] = await Promise.all([
     repo.listClasses(path),
     repo.loadBehaviourCodes(path),
     repo.listSharedRooms(path),
     repo.loadTopics(path),
     repo.loadCognitiveLevels(path),
-    repo.loadUserPrefs(path),
+    loadPrefs(path, isChosen),
     repo.loadTimerPresets(path),
     repo.loadNoteSections(path),
     repo.loadTimetable(path),

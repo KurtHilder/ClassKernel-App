@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { enableTools, expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
+import { expect, nav, openTool, reveal, test } from "./fixtures";
 
 // The keyboard shortcuts (src/lib/shortcuts.ts): the list on F1, the keys that
 // work on every screen, each page's single letters, and Space for the
@@ -32,8 +32,8 @@ test("F1 and ? show the list of shortcuts and hide it again; Settings has it too
   await expect(search).toHaveValue("why?");
   await expect(list(page)).toHaveCount(0);
 
-  await settingsTab(page, "General");
-  await page.getByRole("button", { name: "Show the shortcuts" }).click();
+  await nav(page, "Settings");
+  await page.getByRole("button", { name: "Shortcuts" }).click();
   await expect(list(page)).toBeVisible();
   await list(page).getByRole("button", { name: "Close" }).click();
   await expect(list(page)).toHaveCount(0);
@@ -226,7 +226,6 @@ test("N on the Notes page writes a quick note", async ({ page }) => {
 });
 
 test("Space runs and pauses a simulation, in its class view too; a button reached with Tab takes Space itself", async ({ page }) => {
-  await enableTools(page, ["collisions"]);
   await openTool(page, "Collisions");
   const run = page.getByRole("button", { name: "Run", exact: true });
   const pause = page.getByRole("button", { name: "Pause", exact: true });

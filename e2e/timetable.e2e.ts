@@ -1,6 +1,6 @@
 import { Page } from "@playwright/test";
 import { schoolCalendarFile, teacherCalendar } from "./calendars";
-import { expect, nav, settingsTab, test } from "./fixtures";
+import { expect, nav, setting, settingPage, test } from "./fixtures";
 
 // The timetable: read from a calendar or typed, by the day of the school's
 // cycle, with the way to each lesson. How calendars are read and the days are
@@ -243,7 +243,7 @@ test("lessons of a class that comes later are linked to it, all at once", async 
 
 test("the settings have the cycle, the terms, the days off and the public holidays, with a month to see them in", async ({ page }) => {
   await at(page, MONDAY);
-  await settingsTab(page, "Timetable");
+  await settingPage(page, "Timetable", "Terms and days off");
   const month = page.getByRole("region", { name: "A month with the days of the cycle" });
   const date = (n: number) => month.locator("td:not(.other)").filter({ hasText: new RegExp(`^${n}(Day|$)`) });
   await expect(month).toContainText("There’s no term in this month.");
@@ -267,28 +267,41 @@ test("the settings have the cycle, the terms, the days off and the public holida
   await expect(date(19)).toHaveText("19");
   await expect(month).toContainText("19 Sports day");
   await expect(date(20)).toHaveText("20Day 3");
-  await page.getByRole("button", { name: "Day 2", exact: true }).click();
+  await page.getByRole("button", { name: "Back to Settings" }).click();
+  await expect(setting(page, "Terms and days off")).toContainText("1 term, and 1 other day or break.");
+  await page.getByLabel("After a day off", { exact: true }).selectOption("Day 2 off, then Day 2");
   await expect(date(20)).toHaveText("20Day 2");
 
   // In a cycle of six, the eighth day is the second one. (13, 14, 15, 18 and 20 January are Days 2 to 6.)
-  await page.getByLabel("Days in the cycle").selectOption("6");
+  await page.getByLabel("Days in the cycle", { exact: true }).selectOption("6 days");
   await expect(date(21)).toHaveText("21Day 1");
 
   // The public holidays, worked out by ClassKernel.
-  await page.getByText("See them").click();
+  await page.getByRole("button", { name: "More about Public holidays" }).click();
   await expect(page.locator(".tt-holidays li")).toHaveCount(14);
   await expect(page.locator(".tt-holidays")).toContainText("Mon 22 Mar Human Rights Day (observed)");
   for (const _ of ["February", "March"]) await month.getByRole("button", { name: "The next month" }).click();
   await expect(date(22)).toHaveClass(/public/);
-  await page.getByText("South Africa’s public holidays").click();
+  await page.getByRole("checkbox", { name: "Public holidays" }).click();
   await expect(date(22)).not.toHaveClass(/public/);
+});
 
-  // From here, the school's own calendar can be read: then it goes back to the settings.
+test("the term dates are opened from the timetable too, can be read from the school's calendar, and lead back to it", async ({ page }) => {
+  await at(page, MONDAY);
+  await addClasses(page, "10F-Science", "10A-Science");
+  await read(page, MINE);
+  await use(page);
+  await nav(page, "Timetable");
+  await page.getByRole("button", { name: "Add the term dates" }).first().click();
+  await expect(title(page)).toHaveText("Settings›Terms and days off");
+
   await page.getByRole("button", { name: "Read the school’s calendar" }).click();
   await choose(page, SCHOOLS);
   await page.getByRole("button", { name: "Use these dates" }).click();
   await expect(toast(page)).toContainText("The school’s dates are in");
   await expect(page.getByLabel("Name of Term 4")).toHaveValue("Term 4");
+  await page.getByRole("button", { name: "Back to Timetable" }).click();
+  await expect(title(page)).toHaveText("Timetable");
 });
 
 test("Home shows what's on and next, with the way to it, once there's a timetable", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { expect, switchOnAndOpen as openTool, test } from "./fixtures";
+import { expect, openTool, test } from "./fixtures";
 
 // Using the tools with the keyboard or a screen reader.
 

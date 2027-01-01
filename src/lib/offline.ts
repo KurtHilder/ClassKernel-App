@@ -310,7 +310,7 @@ export function noteLikelyDuplicates(rel: string, { ours, theirs }: Versions, jo
     const [here, there] = bySide(repo.parseStudents);
     for (const s of here) {
       const twice = there.some((o) => (same(s.firstName, o.firstName) && same(s.lastName, o.lastName)) || (s.adamNo.trim() !== "" && same(s.adamNo, o.adamNo)));
-      if (twice) report.notes.push(`${cls}: ${s.firstName} ${s.lastName} appears twice in the class list — remove one in Settings → Students.`);
+      if (twice) report.notes.push(`${cls}: ${s.firstName} ${s.lastName} appears twice in the class list — remove one under Class › Students.`);
     }
   } else if (list === "assessments") {
     const [here, there] = bySide(repo.parseAssessments);

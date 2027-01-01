@@ -400,8 +400,8 @@ describe("once the folder is back, this computer's changes", () => {
     await repo.saveAssessments(REAL, CLS, [...tests, test("b1", "forces"), test("b2", "Waves", "2026-04-02")]);
     const twice = [
       `${CLS}: "Forces" (2026-03-02) appears twice on the Marks page.`,
-      `${CLS}: Thabo Mokoena appears twice in the class list — remove one in Settings → Students.`,
-      `${CLS}: Liam Smith appears twice in the class list — remove one in Settings → Students.`,
+      `${CLS}: Thabo Mokoena appears twice in the class list — remove one under Class › Students.`,
+      `${CLS}: Liam Smith appears twice in the class list — remove one under Class › Students.`,
     ];
     expect((await comeBack()).notes).toEqual(twice);
     // Said once: they are both there on both computers from now on.

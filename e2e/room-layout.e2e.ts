@@ -1,5 +1,5 @@
 import { Locator, Page } from "@playwright/test";
-import { addClass, expect, nav, openClass, settingsTab, test } from "./fixtures";
+import { addClass, classTab, expect, nav, openClass, settingPage, test } from "./fixtures";
 
 // The page where the room is arranged. The toolbar and the column beside the
 // room hold still while the room zooms and scrolls in its own view (the Adobe
@@ -18,7 +18,7 @@ const add = (page: Page, label: string) => page.locator(".room-item", { hasText:
 
 /** The demo class's room: the teacher's desk and a label, then twelve desks for two, three in a row. */
 async function openRoom(page: Page) {
-  await settingsTab(page, "Room layout");
+  await classTab(page, "Room");
   await expect(desks(page)).toHaveCount(14);
 }
 /** Desk 1 to 12 of the demo class. */
@@ -48,7 +48,7 @@ const overlapping = (page: Page) =>
 
 test("a + Grade dialog closes on Enter and stays closed", async ({ page }) => {
   // A dialog opened straight from a page button, whose Enter could press the button again.
-  await settingsTab(page, "Assessments");
+  await settingPage(page, "Marks", "Topics");
   await page.getByRole("button", { name: "Grade", exact: true }).click();
   await page.locator(".modal input").fill("9");
   await page.keyboard.press("Enter");
@@ -212,7 +212,7 @@ test("an empty room starts from a ready arrangement, with a seat for everyone, a
   await page.getByRole("button", { name: "Room options" }).click();
   await page.getByRole("button", { name: "Start again" }).click();
   await page.locator(".modal").getByRole("button", { name: "Start again" }).click();
-  await expect(page.locator(".top-bar-title")).toContainText("New room");
+  await expect(page.locator(".room-ways")).toBeVisible();
   for (const [way, count] of [["Rows", 12], ["Groups", 6], ["Horseshoe", 12], ["Test: one each", 24]] as const) {
     await page.locator(".room-ways button", { hasText: way }).click();
     await expect(page.locator(".room-start .room-count")).toContainText("24 seats for 24 students");
@@ -337,7 +337,7 @@ test.describe("with a finger", () => {
       const tile = (await add(page, label).boundingBox())!;
       const room = (await svgOf(page).boundingBox())!;
       const [x, y] = [tile.x + tile.width - 20, tile.y + tile.height / 2];
-      const [dx, dy] = [room.x + 60 - x, room.y + 60 - y];
+      const [dx, dy] = [room.x + 40 - x, room.y + 40 - y];
       expect(-dy).toBeGreaterThan(dx);
       await touch("touchStart", [[x, y]]);
       for (let i = 1; i <= 10; i++) await touch("touchMove", [[x + (dx * i) / 10, y + (dy * i) / 10]]);
@@ -413,9 +413,9 @@ test("deleting a desk says who sits there, Seats lists them, and Undo gives them
   await dialog.getByRole("button", { name: "Delete desk" }).click();
   await expect(desks(page)).toHaveCount(13);
   await expect(page.locator(".room-toolbar .room-count")).toContainText("22 seats for 24 students");
-  await page.getByRole("button", { name: "Done" }).click();
+  // (Opened by its tab, the page has no Done: the other tabs are right above it.)
+  await expect(page.getByRole("button", { name: "Done" })).toHaveCount(0);
 
-  // (The page was opened from Settings, so that's where Done goes.)
   await nav(page, "Seats");
   const unseated = page.locator(".panel", { hasText: "Unseated" });
   await expect(unseated).toContainText("Unseated (2)");
@@ -519,7 +519,7 @@ test("classes can share one room: a change in it is for them all, and each class
   await expect(page.getByRole("button", { name: "Room options" })).toBeFocused();
   await page.waitForTimeout(300);
   await expect(page.locator(".modal, .room-options-panel")).toHaveCount(0);
-  await expect(page.locator(".top-bar-title")).toContainText("Lab 2 upstairs One room for 7B-Science and 8C-Science");
+  await expect(page.locator(".top-bar-title")).toHaveText("Class·7B-Science Lab 2 upstairs: one room for 7B-Science and 8C-Science");
   await expect(desk(page, 1)).toHaveAccessibleName("Desk 1: Amelia, Ben");
 
   // A desk that's moved for the one class has moved for the other, whose own students aren't in it yet.
@@ -543,22 +543,22 @@ test("classes can share one room: a change in it is for them all, and each class
   // With a copy of its own, what changes in it is for this class only.
   await page.getByRole("button", { name: "Room options" }).click();
   await page.getByRole("button", { name: "Give 8C-Science its own copy" }).click();
-  await expect(page.locator(".top-bar-title")).toContainText("For 8C-Science");
+  await expect(page.locator(".top-bar-title")).toHaveText("Class·8C-Science");
   await add(page, "Single").click();
   await expect(desks(page)).toHaveCount(14);
   await openClass(page, "7B-Science");
-  await settingsTab(page, "Room layout");
+  await classTab(page, "Room");
   await expect(desks(page)).toHaveCount(13);
   await expect(desk(page, 1)).toHaveAccessibleName("Desk 1: Amelia, Ben");
 });
 
 test("a class without desks can start with a room that's drawn already, and Ctrl+Z takes that back", async ({ page }) => {
   await addClass(page, "8C-Science", ["Zane Zulu", "Yusuf Young", "Xola Xaba"]);
-  await settingsTab(page, "Room layout");
+  await classTab(page, "Room");
   await page.locator(".room-drawn button", { hasText: "Lab 2" }).click();
   await expect(page.locator(".toast")).toContainText("8C-Science shares Lab 2 with 7B-Science now");
   await expect(desks(page)).toHaveCount(14);
-  await expect(page.locator(".top-bar-title")).toContainText("One room for 7B-Science and 8C-Science");
+  await expect(page.locator(".top-bar-title")).toContainText("Lab 2: one room for 7B-Science and 8C-Science");
 
   await page.keyboard.press("Control+z");
   await expect(page.locator(".room-ways")).toBeVisible();

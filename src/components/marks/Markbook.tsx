@@ -10,7 +10,7 @@ import StatTile from "../StatTile";
  * Every assessment's marks for the class on one read-only page: students down
  * the side, assessments across the top (newest first) as percentages, each with
  * its share of the final mark. Then each student's informal and examination
- * averages, their weighted mark (the grade's split, Settings › Assessments), its
+ * averages, their weighted mark (the grade's split, Settings › Marks), its
  * level/symbol and their rank on it. A test's heading opens that test's marks.
  */
 export default function Markbook({ onOpen }: { onOpen: (a: Assessment) => void }) {
@@ -53,7 +53,7 @@ export default function Markbook({ onOpen }: { onOpen: (a: Assessment) => void }
         <StatTile
           value={`${fmtDecimal(100 - examWeight, 1)} / ${fmtDecimal(examWeight, 1)}`}
           label="informal / exam"
-          title="The grade's split, set under Settings › Assessments"
+          title="The grade's split, set under Settings › Marks"
         />
         <StatTile value={classAverage !== null ? `${Math.round(classAverage)}%` : "—"} label="class average" />
         <StatTile value={top ? `${Math.round(finals.get(top.id)!)}%` : "—"} label={top ? `top: ${studentName(top)}` : "top of class"} />
