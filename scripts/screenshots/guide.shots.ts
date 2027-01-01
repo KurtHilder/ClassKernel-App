@@ -24,6 +24,10 @@ const rebuild = (sheets: ReadSheet[]) => buildXlsx(sheets.map((s) => ({ name: s.
 /** The version that the pictures of the installed app show. */
 const VERSION = "0.1.0";
 
+/** On the reports and Form F. Made up, as the pictures are public. */
+const SCHOOL = "Example College";
+const TEACHER = "Ms J. Smith";
+
 test.describe.configure({ mode: "parallel" });
 
 base("welcome screen", async ({ page }) => {
@@ -353,7 +357,7 @@ test("notes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1500 });
   await page.getByRole("button", { name: "Form F" }).click();
   const field = (label: string) => modal(page).locator(".formf-row", { hasText: label }).locator("input");
-  await field("Teacher").fill("Mr K. Hilder");
+  await field("Teacher").fill(TEACHER);
   await field("applied for").fill("Extra time (25%)");
   await field("terms").fill("3");
   await modal(page).locator(".note-section textarea").fill("Extra time; a reader for longer questions.");
@@ -468,8 +472,8 @@ test("marks", async ({ page }) => {
 test("tools: the list and its pins, dashboards and parent reports", async ({ page }) => {
   await prep(page);
   await settings(page, "Marks");
-  await page.getByLabel("School on reports", { exact: true }).fill("St Benedict's College");
-  await page.getByLabel("Your name on reports", { exact: true }).fill("Mr K. Hilder");
+  await page.getByLabel("School on reports", { exact: true }).fill(SCHOOL);
+  await page.getByLabel("Your name on reports", { exact: true }).fill(TEACHER);
   await page.getByLabel("Your name on reports", { exact: true }).blur();
 
   await pinTools(page, ["Class & student dashboards", "Parent reports", "Test Timer", "Inclined Plane"]);
