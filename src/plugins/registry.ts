@@ -1,7 +1,7 @@
 // The plugin catalogue.
 //
-// A plugin is an extra teaching tool that ships inside the app but stays out of
-// the way until a teacher switches it on in Settings → Tools (the interface
+// A plugin is an extra teaching tool that ships inside the app. They're all in
+// one list, under Tools on the left, and a pin keeps one on Home (the interface
 // calls them tools; the code and saved settings still say plugin). Each one is an
 // ordinary React view, compiled in and lazily loaded, so it looks like the rest
 // of the app and reaches the disk through the same audited Rust commands as
@@ -34,25 +34,25 @@ export const TOOL_GROUPS: ToolGroup[] = [
 
 export interface PluginManifest {
   /**
-   * Stable identifier. It is written into settings.csv, so renaming one turns
-   * the plugin off for everyone who had it on.
+   * Stable identifier. It is written into settings.csv, so renaming one takes
+   * it off Home for everyone who had pinned it.
    */
   id: string;
   name: string;
-  /** One line, shown on the Home card. */
+  /** One line, shown on the Home card, and as the tooltip in the tools list. */
   tagline: string;
-  /** A sentence or two for the Settings list: what it does and what it saves. */
+  /** A sentence or two on what it does and what it saves. The search in the tools list looks through it too. */
   description: string;
   /**
-   * Material Symbol for the Home card, the navigation drawer and Settings →
-   * Tools. It must be one in components/Icon.tsx; add it there if not.
+   * Material Symbol for the Home card, the navigation drawer and the tools
+   * list. It must be one in components/Icon.tsx; add it there if not.
    */
   icon: IconName;
   /** The heading it is listed under on the tools website (see TOOL_GROUPS). */
   group: ToolGroupId;
   /**
    * Loads the plugin's view. A dynamic import keeps each plugin in its own
-   * chunk, so switching them on costs nothing until one is opened.
+   * chunk, so they cost nothing until one is opened.
    */
   load: () => Promise<ComponentType>;
   /**
@@ -500,15 +500,15 @@ export function toolGroup(id: ToolGroupId): ToolGroup {
 }
 
 /**
- * The plugins a teacher has switched on, in catalogue order. Ids left over from
+ * The tools that a teacher keeps on Home, in catalogue order. Ids left over from
  * a plugin that no longer ships are ignored here rather than deleted from
  * settings.csv, so downgrading the app doesn't quietly lose the choice.
  */
-export function enabledPlugins(enabledIds: string[]): PluginManifest[] {
-  return PLUGINS.filter((p) => enabledIds.includes(p.id));
+export function pinnedTools(pinnedIds: string[]): PluginManifest[] {
+  return PLUGINS.filter((p) => pinnedIds.includes(p.id));
 }
 
-/** Toggle one id, returning the new list to store in UserPrefs. */
-export function togglePluginId(enabledIds: string[], id: string): string[] {
-  return enabledIds.includes(id) ? enabledIds.filter((e) => e !== id) : [...enabledIds, id];
+/** Pin one tool, or take its pin out: the new list to store in UserPrefs. */
+export function togglePin(pinnedIds: string[], id: string): string[] {
+  return pinnedIds.includes(id) ? pinnedIds.filter((e) => e !== id) : [...pinnedIds, id];
 }

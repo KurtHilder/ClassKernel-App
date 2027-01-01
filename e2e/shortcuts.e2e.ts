@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { enableTools, expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
+import { expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
 
 // The keyboard shortcuts (src/lib/shortcuts.ts): the list on F1, the keys that
 // work on every screen, each page's single letters, and Space for the
@@ -226,7 +226,6 @@ test("N on the Notes page writes a quick note", async ({ page }) => {
 });
 
 test("Space runs and pauses a simulation, in its class view too; a button reached with Tab takes Space itself", async ({ page }) => {
-  await enableTools(page, ["collisions"]);
   await openTool(page, "Collisions");
   const run = page.getByRole("button", { name: "Run", exact: true });
   const pause = page.getByRole("button", { name: "Pause", exact: true });

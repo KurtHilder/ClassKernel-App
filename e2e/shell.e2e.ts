@@ -1,4 +1,4 @@
-import { ALL_TOOLS, enableTools, expect, nav, settingsTab, test } from "./fixtures";
+import { classTab, expect, nav, pinTools, settingsTab, test } from "./fixtures";
 
 // The frame around every page: the navigation rail, the class menu in the top
 // bar, Settings, and the class colour.
@@ -13,7 +13,7 @@ test("the navigation rail expands into a drawer and back", async ({ page }) => {
 });
 
 test("Settings stays at the foot of the menu while the tools scroll away behind it", async ({ page }) => {
-  await enableTools(page, ALL_TOOLS);
+  await pinTools(page);
   await page.setViewportSize({ width: 1400, height: 560 });
   await page.getByRole("button", { name: "Expand the menu" }).click();
   const list = page.locator(".nav-scroll");
@@ -37,7 +37,7 @@ test("every place in the rail opens its page", async ({ page }) => {
     Behaviour: "Behaviour log",
     Marks: "Marks",
     Notes: "Notes",
-    Class: "Class",
+    Class: "Class·7B-Science",
     Settings: "Settings",
     Home: "ClassKernel",
   };
@@ -76,8 +76,8 @@ test("a second class of the same name is refused, in the dialog and when renamin
   await page.locator(".modal button.primary").click();
   await expect(page.locator(".top-bar .class-picker-name")).toHaveText("8C-Science");
 
-  await nav(page, "Class");
-  await page.getByRole("button", { name: "Rename class" }).click();
+  await classTab(page, "Details");
+  await page.getByRole("button", { name: "Rename…" }).click();
   await page.locator(".modal input").fill("7B-Science");
   await page.locator(".modal button.primary").click();
   await expect(page.locator(".toast")).toHaveText("There is already a class called 7B-Science");
@@ -121,7 +121,7 @@ test("the display size is a segmented button", async ({ page }) => {
 });
 
 test("a class colour shows on its Home card and under the top bar", async ({ page }) => {
-  await nav(page, "Class");
+  await classTab(page, "Details");
   await page.locator("main button.swatch[title*='Purple']").click();
   await nav(page, "Home");
   await expect(page.locator(".class-card").first()).toHaveClass(/coloured/);
@@ -148,7 +148,7 @@ test("a class card opens its Lesson, Seats, Marks and Class pages", async ({ pag
   }
   await nav(page, "Home");
   await card.getByRole("button", { name: "Open class" }).click();
-  await expect(page.locator(".top-bar-title")).toHaveText("Class");
+  await expect(page.locator(".top-bar-title")).toHaveText("Class·7B-Science");
 });
 
 test("Export saves a spreadsheet", async ({ page }) => {
@@ -159,7 +159,7 @@ test("Export saves a spreadsheet", async ({ page }) => {
 });
 
 test("a class's grade is called Grade on the Class page, and shown as G07 on its Home card", async ({ page }) => {
-  await nav(page, "Class");
+  await classTab(page, "Details");
   await expect(page.locator("main label", { hasText: /^Grade$/ })).toBeVisible();
   await nav(page, "Home");
   await expect(page.locator(".class-card").first()).toContainText("G07");

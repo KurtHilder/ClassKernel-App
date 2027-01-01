@@ -350,11 +350,12 @@ export interface UserPrefs {
   /** Where the lesson buttons sit around the seating plan in teaching mode. */
   lessonBarSide: LessonBarSide;
   /**
-   * Ids of the bundled plugins the teacher has switched on (see
-   * src/plugins/registry.ts). Everything ships off, so the app stays as it was
-   * until a tool is deliberately turned on in Settings.
+   * Ids of the tools pinned to Home (see src/plugins/registry.ts). Every tool
+   * opens from the list under Tools, pinned or not. (plugins_enabled in
+   * settings.csv: tools used to be switched on and off, and the ones that were
+   * on are the ones that start out pinned.)
    */
-  enabledPlugins: string[];
+  pinnedTools: string[];
   /** Which teaching mode the Teaching mode button opens. */
   teachingStyle: TeachingStyle;
   /** How a tapped student's actions open on the room plan (Lesson and teaching mode). */
@@ -460,7 +461,7 @@ export const DEFAULT_USER_PREFS: UserPrefs = {
   popoverShowNotes: false,
   uiScale: 1,
   lessonBarSide: "left",
-  enabledPlugins: [],
+  pinnedTools: [],
   teachingStyle: "room",
   seatPopupStyle: "list",
   noteTextSize: 16,

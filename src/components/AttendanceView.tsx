@@ -202,7 +202,7 @@ export default function AttendanceView() {
           {students.length === 0 && (
             <tr>
               <td colSpan={showDetails ? 5 : 2} className="empty-row">
-                Add students in Settings → Students first.
+                Add students on the Class page first.
               </td>
             </tr>
           )}

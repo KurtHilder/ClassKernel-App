@@ -67,19 +67,16 @@ export default function ToolsApp() {
   // The tool last closed, so the front page can put you back beside it.
   const [returnTo, setReturnTo] = useState<string | null>(null);
 
-  // Start the store, switch every tool on, bring back this browser's timer
-  // presets, and open the tool the address names (a bookmark, a shared link),
-  // all before the first screen, so the address is never rewritten on the way in.
+  // Start the store, bring back this browser's timer presets, and open the tool
+  // the address names (a bookmark, a shared link), all before the first screen,
+  // so the address is never rewritten on the way in.
   useEffect(() => {
     let live = true;
     void (async () => {
       await boot();
       if (!live) return;
       const presets = readPresets();
-      useApp.setState((s) => ({
-        userPrefs: { ...s.userPrefs, enabledPlugins: TOOLS.map((t) => t.id) },
-        ...(presets ? { timerPresets: presets } : {}),
-      }));
+      if (presets) useApp.setState({ timerPresets: presets });
       const linked = toolFromHash(location.hash, TOOLS);
       if (linked) openPlugin(linked);
       setReady(true);

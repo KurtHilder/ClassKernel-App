@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { CLASS_VIEWS } from "../store/appStore";
 import { PAGE_KEYS, SHORTCUT_GROUPS, pageKey, withKey } from "./shortcuts";
 
 const GUIDE = "docs/user-guide/12-keyboard-shortcuts.md";
@@ -7,7 +8,7 @@ const GUIDE = "docs/user-guide/12-keyboard-shortcuts.md";
 describe("keyboard shortcuts", () => {
   it("numbers the pages as the navigation rail lists them, then Settings at its foot", () => {
     // Read from the rail's own source, so a page moved there can't leave its key behind.
-    const rail = readFileSync("src/components/NavRail.tsx", "utf8");
+    const rail = readFileSync("src/components/NavRail.tsx", "utf8").replace("views: CLASS_VIEWS", `views: ["${CLASS_VIEWS[0]}"]`);
     // (The first of a place's pages is the one it opens.)
     const places = [...rail.matchAll(/\{ views: \["(\w+)"(?:, "\w+")*\], icon: "\w+", label: "[^"]+", name: "([^"]+)" \}/g)].map((m) => ({
       view: m[1],
@@ -24,7 +25,8 @@ describe("keyboard shortcuts", () => {
     expect(pageKey("timetable")).toBe("Alt+0");
     expect(pageKey("attendance")).toBe("Alt+2");
     expect(pageKey("settings")).toBe("Alt+9");
-    expect(pageKey("roster")).toBe("");
+    expect(pageKey("roster")).toBe("Alt+8");
+    expect(pageKey("layout")).toBe("");
     expect(withKey("Pick a student", "P")).toBe("Pick a student (P)");
     expect(withKey("Students", "")).toBe("Students");
   });

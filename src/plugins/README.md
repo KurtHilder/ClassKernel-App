@@ -1,9 +1,9 @@
 # Plugins
 
-A plugin is an extra teaching tool that **ships with the app but is off until a
-teacher switches it on** in *Settings → Tools*. Enabled plugins appear as
-cards in a **Tools** section on the Home page and in the expanded navigation
-drawer; nothing else about the app changes when one is off.
+A plugin is an extra teaching tool that **ships with the app**. Every one of
+them opens from the list under **Tools**. A **pin** keeps one on the Home page,
+as a card under **Tools**, and in the expanded navigation drawer; it does
+nothing else, so a tool works the same with or without it.
 
 Teachers only ever see the word **tool**. "Plugin" is the name in the code and
 in the saved settings (`plugins_enabled`), and stays there so existing settings
@@ -87,8 +87,8 @@ repository's own tools website: ClassKernel Science, the site many of the tools
 come from, has it behind a password, and this one has none.) `load` is a dynamic import, so each plugin sits
 in its own chunk and costs nothing until it is opened.
 
-Never change an `id` after release: the enabled list in `settings.csv` is keyed
-by it, so a rename reads as "switched off" on every machine that had it on.
+Never change an `id` after release: the pins in `settings.csv` are keyed by it,
+so a rename takes the tool off Home for everyone who had pinned it.
 
 ## Saving files
 
@@ -196,6 +196,6 @@ const outcome = await savePluginFile({
 | `src/components/PluginView.tsx` | Lazy loading, the error boundary, the deck of open tools (`ToolDeck`), and Space for the tool in front. |
 | `src/components/AppSwitcher.tsx`, `src/lib/toolSwitch.ts` | The switcher in the top bar, and which tools are open, in what order (Ctrl+Tab, closing the one used longest ago). |
 | `src/components/ToolLauncher.tsx` | The **Tools** list of every tool, from the navigation rail, Home and the switcher's **+**. |
-| `src/components/settings/PluginSettings.tsx` | The Tools tab in Settings, where they are switched on. |
-| `src/components/HomeView.tsx` | The Tools section listing the enabled ones. |
-| `settings.csv` (`plugins_enabled`) | The teacher's choice, as a `;`-separated list of ids. |
+| `src/components/PinButton.tsx` | The pin beside a tool, in that list and on Home. |
+| `src/components/HomeView.tsx` | The Tools section, with the pinned ones. |
+| `settings.csv` (`plugins_enabled`) | The pinned tools, as a `;`-separated list of ids. |

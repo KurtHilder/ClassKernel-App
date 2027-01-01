@@ -1,11 +1,10 @@
 import { RefObject, Suspense, lazy, memo, useEffect, useMemo, useRef } from "react";
 import { useAppPick } from "../store/appStore";
-import { PluginManifest, enabledPlugins, pluginById } from "../plugins/registry";
+import { PluginManifest, pluginById } from "../plugins/registry";
 import { ToolActiveContext, useToolActive } from "../plugins/shared/toolActive";
 import { useSpaceRuns } from "../plugins/shared/spaceRuns";
 import { forgetIfOpening } from "../plugins/shared/useKept";
 import ErrorBoundary from "./ErrorBoundary";
-import Icon from "./Icon";
 // How the simulations fit each screen, after the app's own styles.
 import "../plugins/shared/simulations.css";
 
@@ -20,10 +19,8 @@ import "../plugins/shared/simulations.css";
  * through the same Rust commands (see src/plugins/host.ts).
  */
 export function ToolDeck({ hidden }: { hidden?: boolean }) {
-  const { view, activePlugin, openTools, userPrefs } = useAppPick("view", "activePlugin", "openTools", "userPrefs");
-  const on = enabledPlugins(userPrefs.enabledPlugins);
-  // A tool switched off while open is closed with it.
-  const open = openTools.map((id) => on.find((p) => p.id === id)).filter((p): p is PluginManifest => !!p);
+  const { view, activePlugin, openTools } = useAppPick("view", "activePlugin", "openTools");
+  const open = openTools.map(pluginById).filter((p) => !!p);
   const front = !hidden && view === "plugin" ? activePlugin : null;
 
   // A tool's pictures are sized to their box, which has no size while hidden:
@@ -43,29 +40,7 @@ export function ToolDeck({ hidden }: { hidden?: boolean }) {
           </ToolActiveContext.Provider>
         </div>
       ))}
-      {front && !open.some((p) => p.id === front) && <ToolUnavailable />}
     </>
-  );
-}
-
-/** In place of a tool that is switched off, or not in this version. */
-function ToolUnavailable() {
-  const { activePlugin, goToClassroom, setView } = useAppPick("activePlugin", "goToClassroom", "setView");
-  const plugin = activePlugin ? pluginById(activePlugin) : undefined;
-  return (
-    <div>
-      <div className="panel muted">
-        {plugin
-          ? `"${plugin.name}" is switched off. Turn it back on under Settings → Tools.`
-          : "That tool isn't part of this version of the app."}
-        <div className="row button-row">
-          <button onClick={goToClassroom}>
-            <Icon name="arrow_back" size={20} /> Back
-          </button>
-          <button onClick={() => setView("settings")}>Open Settings</button>
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -87,8 +62,8 @@ export const PluginPane = memo(function PluginPane({ plugin }: { plugin: PluginM
           onError={() => forgetIfOpening(plugin.id)}
           fallback={(error) => (
             <div className="panel muted">
-              <b>{plugin.name}</b> stopped working: {error.message}. Everything else in ClassKernel is unaffected — switch
-              the tool off under Settings → Tools if it keeps happening.
+              <b>{plugin.name}</b> stopped working: {error.message}. Close it and open it again. Everything else in
+              ClassKernel still works.
             </div>
           )}
         >

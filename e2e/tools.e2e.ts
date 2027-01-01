@@ -1,11 +1,12 @@
 import { Locator, Page } from "@playwright/test";
-import { ALL_TOOLS, enableTools, expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
+import { ALL_TOOLS, classTab, expect, nav, openTool, pinTools, reveal, test } from "./fixtures";
 
-// The tools (Settings → Tools): each one switched on, opened and used.
+// The tools (the list under Tools): each one opened and used.
 
-test("switched-on tools appear on Home and in the navigation drawer", async ({ page }) => {
-  await enableTools(page, ALL_TOOLS);
-  await nav(page, "Home");
+test("pinned tools stay on Home and in the navigation drawer", async ({ page }) => {
+  await expect(page.locator(".tool-card")).toHaveCount(0);
+  await expect(page.locator("main")).toContainText("Pin a tool under All tools, and it stays here.");
+  await pinTools(page);
   await expect(page.locator(".tool-card")).toHaveCount(ALL_TOOLS.length);
   await page.getByRole("button", { name: "Expand the menu" }).click();
   await expect(page.locator(".nav-tools .nav-item")).toHaveCount(ALL_TOOLS.length);
@@ -13,7 +14,6 @@ test("switched-on tools appear on Home and in the navigation drawer", async ({ p
 
 test.describe("dashboards", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["class-dashboards", "parent-reports"]);
     await openTool(page, "Class & student dashboards");
     await reveal(page);
   });
@@ -49,23 +49,15 @@ test.describe("dashboards", () => {
   });
 });
 
-test("the Students list opens a student's dashboard, and not once the dashboards are off", async ({ page }) => {
-  await enableTools(page, ["class-dashboards"]);
-  await settingsTab(page, "Students");
+test("the Students list opens a student's dashboard", async ({ page }) => {
+  await classTab(page, "Students");
   await reveal(page);
   await page.getByRole("button", { name: /^Dashboard for/ }).first().click();
   await expect(page.locator(".top-bar-title")).toHaveText("Class & student dashboards");
   await expect(page.locator("main .md-tab.active")).toContainText("Student");
-
-  await settingsTab(page, "Tools");
-  await page.locator("#plugin-class-dashboards").uncheck();
-  await settingsTab(page, "Students");
-  await reveal(page);
-  await expect(page.getByRole("button", { name: /^Dashboard for/ })).toHaveCount(0);
 });
 
 test("parent reports: a page per student, the class menu in the panel, A4 print", async ({ page }) => {
-  await enableTools(page, ["parent-reports"]);
   await openTool(page, "Parent reports");
   await reveal(page);
   const pages = page.locator(".report-page");
@@ -108,7 +100,6 @@ async function typeIn(box: Locator, text: string) {
 const settle = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
 test("test timer: start, pause, resume, the pop-up elsewhere, stop", async ({ page }) => {
-  await enableTools(page, ["test-timer"]);
   await openTool(page, "Test Timer");
   await page.locator("main button.primary", { hasText: "Start" }).click();
   await page.getByRole("button", { name: "Pause" }).click();
@@ -123,7 +114,6 @@ test("test timer: start, pause, resume, the pop-up elsewhere, stop", async ({ pa
 });
 
 test("test timer: a phase ends on time however late the page looks", async ({ page }) => {
-  await enableTools(page, ["test-timer"]);
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 60_000);
   const phase = page.locator(".timer-phase");
@@ -143,7 +133,6 @@ test("test timer: a phase ends on time however late the page looks", async ({ pa
 });
 
 test("clock and stopwatch", async ({ page }) => {
-  await enableTools(page, ["clock", "stopwatch"]);
   await openTool(page, "Clock");
   await expect(page.locator(".clock-plugin")).toBeVisible();
 
@@ -159,7 +148,6 @@ test("clock and stopwatch", async ({ page }) => {
 });
 
 test("graph tools: graph paper saves a PNG, the plotter takes readings, the motion graph its choices", async ({ page }) => {
-  await enableTools(page, ["graph-paper", "practical-graph", "motion-graph"]);
   await openTool(page, "Graph Paper");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Save PNG…" }).click();
@@ -189,7 +177,6 @@ test("graph tools: graph paper saves a PNG, the plotter takes readings, the moti
 });
 
 test("practical graph plotter: an example fills an empty sheet, and Clear empties it again", async ({ page }) => {
-  await enableTools(page, ["practical-graph"]);
   await openTool(page, "Plot Data");
   await expect(page.getByRole("button", { name: "Save PNG…" })).toBeDisabled();
   await page.getByRole("button", { name: "Try an example" }).click();
@@ -204,7 +191,6 @@ test("practical graph plotter: an example fills an empty sheet, and Clear emptie
 
 test.describe("practical graph plotter: no reading is dropped without a word", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["practical-graph"]);
     await openTool(page, "Plot Data");
   });
   const boxes = (page: Page) => page.locator("main tbody input");
@@ -261,7 +247,6 @@ test.describe("practical graph plotter: no reading is dropped without a word", (
 
 test.describe("number boxes: the number typed is the number used", () => {
   test("a number of several digits, or with a decimal comma, stays as it was typed", async ({ page }) => {
-    await enableTools(page, ["galvanic-cell"]);
     await openTool(page, "Galvanic Cells");
     const kelvin = page.getByLabel("Temperature in kelvin");
     await typeIn(kelvin, "310");
@@ -274,7 +259,6 @@ test.describe("number boxes: the number typed is the number used", () => {
     await typeIn(kelvin, "500");
     await expect(kelvin).toHaveValue("373");
 
-    await enableTools(page, ["electrolytic-cell"]);
     await openTool(page, "Electrolytic Cells");
     await page.getByLabel("Switch off after", { exact: true }).check();
     const minutes = page.getByLabel("Switch off after, in minutes");
@@ -283,7 +267,6 @@ test.describe("number boxes: the number typed is the number used", () => {
     await typeIn(minutes, "0,5");
     await expect(minutes).toHaveValue("1");
 
-    await enableTools(page, ["practical-graph"]);
     await openTool(page, "Plot Data");
     const width = page.getByLabel("Width (mm)");
     await typeIn(width, "120");
@@ -293,7 +276,6 @@ test.describe("number boxes: the number typed is the number used", () => {
   });
 
   test("Inclined Plane and Graph Paper: their boxes read numbers like the others", async ({ page }) => {
-    await enableTools(page, ["slope-simulator"]);
     await openTool(page, "Inclined Plane");
     const velocity = page.getByLabel("Starting velocity (up +) in m·s⁻¹");
     // A hyphen or a dash is a minus sign, and is shown as one.
@@ -306,7 +288,6 @@ test.describe("number boxes: the number typed is the number used", () => {
     await typeIn(mass, "-5");
     await expect(mass).toHaveValue("0,1");
 
-    await enableTools(page, ["graph-paper"]);
     await openTool(page, "Graph Paper");
     const across = page.getByLabel("Blocks across", { exact: true });
     await typeIn(across, "12");
@@ -315,7 +296,6 @@ test.describe("number boxes: the number typed is the number used", () => {
   });
 
   test("Test Timer: 2,5 minutes is two and a half, and an emptied box leaves its phase out", async ({ page }) => {
-    await enableTools(page, ["test-timer"]);
     await openTool(page, "Test Timer");
     const reading = page.getByLabel("Reading time (min)");
     const writing = page.getByLabel("Writing time (min)");
@@ -334,7 +314,6 @@ test.describe("number boxes: the number typed is the number used", () => {
   });
 
   test("a number over the limit is outlined, then becomes the nearest one allowed", async ({ page }) => {
-    await enableTools(page, ["slope-simulator", "generator", "photoelectric", "dc-motor"]);
     // One box of each kind the simulations have, and what it shows once it is left.
     for (const [tool, label, typed, kept] of [
       ["Inclined Plane", "Mass of the block in kg", "150", "100"],
@@ -357,7 +336,6 @@ test.describe("number boxes: the number typed is the number used", () => {
     await typeIn(volts, "6 volts");
     await expect(volts).toHaveValue("6");
     // Too steep an angle becomes the steepest slope there is.
-    await enableTools(page, ["slope-simulator"]);
     await openTool(page, "Inclined Plane");
     const angle = page.getByLabel("Angle θ in °", { exact: true });
     await typeIn(angle, "95");
@@ -369,7 +347,6 @@ test.describe("number boxes: the number typed is the number used", () => {
     // opens: stopping it while a picture is moving can put it back).
     await page.clock.install();
     await page.clock.pauseAt(Date.now() + 60_000);
-    await enableTools(page, ["electrolytic-cell"]);
     await openTool(page, "Electrolytic Cells");
     await page.getByLabel("Running speed").getByText("×600", { exact: true }).click();
     const minutes = page.getByLabel("Switch off after, in minutes");
@@ -415,7 +392,6 @@ test.describe("number boxes: the number typed is the number used", () => {
 
 test.describe("block on a slope", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["slope-simulator"]);
     await openTool(page, "Inclined Plane");
   });
   const state = (page: Page) => page.locator(".sl-state .sl-readout-value");
@@ -556,7 +532,6 @@ test.describe("block on a slope", () => {
 
 test.describe("AC generator", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["generator"]);
     await openTool(page, "AC Generator");
   });
   const readout = (page: Page, label: string) => page.locator(".gen-readout", { hasText: label }).locator(".gen-readout-value");
@@ -659,7 +634,6 @@ test.describe("AC generator", () => {
 
 test.describe("electromagnetic induction", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["induction"]);
     await openTool(page, "Faraday's Law");
   });
 
@@ -758,7 +732,6 @@ test.describe("electromagnetic induction", () => {
 
     // The choice is remembered by this browser.
     await page.reload();
-    await enableTools(page, ["induction"]);
     await openTool(page, "Faraday's Law");
     await expect(page.getByRole("slider", { name: "Magnet strength" })).toHaveAttribute("aria-valuetext", "Strong");
     await expect(page.getByRole("slider", { name: "Turns on the coil" })).toHaveAttribute("aria-valuetext", /^500$/);
@@ -950,7 +923,6 @@ test.describe("electromagnetic induction", () => {
 
 test.describe("collisions", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["collisions"]);
     await openTool(page, "Collisions");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -1030,7 +1002,6 @@ test.describe("collisions", () => {
 });
 
 test("collisions in teacher mode: the track above its graphs; a mass slider flashes the momentum, and the line says what is happening", async ({ page }) => {
-  await enableTools(page, ["collisions"]);
   await openTool(page, "Collisions");
   await page.getByRole("button", { name: "Show to class" }).click();
   const tm = page.getByRole("dialog", { name: "Collisions: teacher mode" });
@@ -1052,7 +1023,6 @@ test("collisions in teacher mode: the track above its graphs; a mass slider flas
 
 test.describe("trampoline and teddy", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["trampoline"]);
     await openTool(page, "Trampoline");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -1170,7 +1140,6 @@ test.describe("trampoline and teddy", () => {
 
 test.describe("photoelectric effect and spectra", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["photoelectric"]);
     await openTool(page, "Photoelectric Effect");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -1302,7 +1271,6 @@ test.describe("photoelectric effect and spectra", () => {
 
 test.describe("reaction rates", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["reaction-rates"]);
     await openTool(page, "Collision Theory");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -1367,7 +1335,6 @@ test.describe("reaction rates", () => {
 
 test.describe("chemical equilibrium", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["chemical-equilibrium"]);
     await openTool(page, "Chemical Equilibrium");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -1477,7 +1444,6 @@ test.describe("chemical equilibrium", () => {
 
 test.describe("fields", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["fields"]);
     await openTool(page, "Fields");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -1588,7 +1554,6 @@ test.describe("fields", () => {
 
 test.describe("particle model", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["particle-model"]);
     await openTool(page, "Particle Model");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -1757,7 +1722,6 @@ test.describe("circuit builder", () => {
   const meterRow = (page: Page, label: RegExp) => page.locator(".cb-memo tbody tr", { has: page.locator("td", { hasText: label }) }).first();
 
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["circuit-builder"]);
     await openTool(page, "Circuits");
   });
 
@@ -1978,7 +1942,6 @@ test.describe("circuit builder", () => {
 });
 
 test("galvanic cell: the reading follows the half-cells and the salt bridge, question mode hides it", async ({ page }) => {
-  await enableTools(page, ["galvanic-cell"]);
   await openTool(page, "Galvanic Cells");
   const memo = page.locator(".gc-memo");
   await expect(memo).toContainText("Zn(s) | Zn²⁺(aq) || Cu²⁺(aq) | Cu(s)");
@@ -2010,7 +1973,6 @@ test("galvanic cell: the reading follows the half-cells and the salt bridge, que
 });
 
 test("galvanic cell in teacher mode: the cell and its reading; a weaker solution lowers it, no salt bridge reads 0 V", async ({ page }) => {
-  await enableTools(page, ["galvanic-cell"]);
   await openTool(page, "Galvanic Cells");
   await page.getByRole("button", { name: "Show to class" }).click();
   const tm = page.getByRole("dialog", { name: "Galvanic Cells: teacher mode" });
@@ -2040,7 +2002,6 @@ test("galvanic cell in teacher mode: the cell and its reading; a weaker solution
 
 test("galvanic cell: the electrons still move with Windows set to show fewer animations", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await enableTools(page, ["galvanic-cell"]);
   await openTool(page, "Galvanic Cells");
   // The top quarter of the picture: the wire, its electrons and the voltmeter.
   const wire = () =>
@@ -2057,7 +2018,6 @@ test("galvanic cell: the electrons still move with Windows set to show fewer ani
 });
 
 test("electrolytic cell: what forms at each electrode, Faraday's law for a set time, question mode hides it", async ({ page }) => {
-  await enableTools(page, ["electrolytic-cell"]);
   await openTool(page, "Electrolytic Cells");
   const memo = page.locator(".ec-memo");
   // CuCl₂ with carbon electrodes.
@@ -2098,7 +2058,6 @@ test("electrolytic cell: what forms at each electrode, Faraday's law for a set t
 });
 
 test("electrolytic cell in teacher mode: Faraday's law in the readouts, the line names what is reduced and oxidised, and why", async ({ page }) => {
-  await enableTools(page, ["electrolytic-cell"]);
   await openTool(page, "Electrolytic Cells");
   await page.getByRole("button", { name: "Show to class" }).click();
   const tm = page.getByRole("dialog", { name: "Electrolytic Cells: teacher mode" });
@@ -2131,7 +2090,6 @@ test("electrolytic cell in teacher mode: Faraday's law in the readouts, the line
 });
 
 test("chemistry reference: the periodic table, its views and highlights, and an element's pop-up", async ({ page }) => {
-  await enableTools(page, ["chemistry-reference"]);
   await openTool(page, "Periodic Table");
   await expect(page.locator(".pt-cell.shown")).toHaveCount(118);
   await expect(page.locator(".pt-cell[data-z='17'] .pt-mass")).toHaveText("35,5");
@@ -2160,7 +2118,6 @@ test("chemistry reference: the periodic table, its views and highlights, and an 
 });
 
 test("chemistry reference: substances show their bonds, enthalpies and polarity", async ({ page }) => {
-  await enableTools(page, ["chemistry-reference"]);
   await openTool(page, "Periodic Table");
   await page.locator("main .md-tab", { hasText: "Substances & bonds" }).click();
   const detail = page.locator(".sub-detail");
@@ -2186,7 +2143,6 @@ test("chemistry reference: substances show their bonds, enthalpies and polarity"
 });
 
 test("chemistry reference: polyatomic ions open a pop-up with the Lewis diagram and the solubility rule", async ({ page }) => {
-  await enableTools(page, ["chemistry-reference"]);
   await openTool(page, "Periodic Table");
   await page.locator("main .md-tab", { hasText: "Polyatomic ions" }).click();
   await expect(page.locator(".ion-card")).toHaveCount(32);
@@ -2207,7 +2163,6 @@ test("chemistry reference: polyatomic ions open a pop-up with the Lewis diagram 
 });
 
 test("chemistry reference: quiz, data sheet and equations", async ({ page }) => {
-  await enableTools(page, ["chemistry-reference"]);
   await openTool(page, "Periodic Table");
   // Quiz: four choices, tapping one reveals the answer and counts the score.
   await page.locator("main .md-tab", { hasText: "Quiz" }).click();
@@ -2246,7 +2201,6 @@ test("chemistry reference: quiz, data sheet and equations", async ({ page }) => 
 });
 
 test("titration: measured additions move the burette and the pH, the indicator turns, the memo knows the end point", async ({ page }) => {
-  await enableTools(page, ["titration"]);
   await openTool(page, "pH Curves");
   const reading = page.locator(".ti-readout", { hasText: "Burette reading" }).locator(".ti-readout-value");
   const ph = page.locator(".ti-readout", { hasText: /^pH/ }).locator(".ti-readout-value");
@@ -2275,7 +2229,6 @@ test("titration: measured additions move the burette and the pH, the indicator t
 });
 
 test("titration: a rough titre, then accurate ones until two agree, and their average", async ({ page }) => {
-  await enableTools(page, ["titration"]);
   await openTool(page, "pH Curves");
   const five = page.locator(".ti-add button", { hasText: "+5,00" });
   const titrate = async (n: number) => {
@@ -2298,7 +2251,6 @@ test("titration: a rough titre, then accurate ones until two agree, and their av
 });
 
 test("titration in teacher mode: the flask beside its curve; an addition flashes the readouts, the line says where we are, Question mode hides the pH", async ({ page }) => {
-  await enableTools(page, ["titration"]);
   await openTool(page, "pH Curves");
   await page.getByLabel("Indicator").selectOption("phenolphthalein");
   await page.getByRole("button", { name: "Show to class" }).click();
@@ -2334,7 +2286,6 @@ test("titration in teacher mode: the flask beside its curve; an addition flashes
 });
 
 test("titration: no stirrer to work, and the numbers take the decimal comma", async ({ page }) => {
-  await enableTools(page, ["titration"]);
   await openTool(page, "pH Curves");
   // The flask is swirled as it goes: no Stir button, no auto-mix to switch.
   await expect(page.locator(".ti-controls button", { hasText: "Open tap" })).toBeVisible();
@@ -2357,7 +2308,6 @@ test("titration: no stirrer to work, and the numbers take the decimal comma", as
 
 test.describe("noise meter", () => {
   const startMeter = async (page: Page) => {
-    await enableTools(page, ["noise-meter", "test-timer"]);
     await openTool(page, "Noise Meter");
     await page.locator("main button.primary", { hasText: "Start" }).click();
     await expect(page.locator(".nm-reading")).toContainText(/\d/, { timeout: 10_000 });
@@ -2386,7 +2336,6 @@ test.describe("noise meter", () => {
   test("keeps listening on other screens as a pop-up, stacked with the timer", async ({ page }) => {
     await startMeter(page);
     await expect(page.locator(".noise-mini")).toHaveCount(0); // not on its own screen
-    await enableTools(page, ["test-timer"]);
     await openTool(page, "Test Timer");
     await page.locator("main button.primary", { hasText: "Start" }).click();
     await nav(page, "Seats");
@@ -2412,25 +2361,22 @@ test.describe("noise meter", () => {
     await expect(page.locator(".noise-mini.alarm")).toBeVisible({ timeout: 8_000 });
     await page.locator(".noise-mini").getByRole("button", { name: "Stop listening" }).click();
     await expect(page.locator(".noise-mini")).toHaveCount(0);
-    await enableTools(page, ["noise-meter"]);
     await openTool(page, "Noise Meter");
     await expect(page.locator(".nm-controls button", { hasText: "Start" })).toBeVisible();
   });
 
-  test("switching the tool off stops it", async ({ page }) => {
+  test("closed while it listens, it's still there to see and to stop", async ({ page }) => {
     await startMeter(page);
-    await settingsTab(page, "Tools");
-    await page.locator("#plugin-noise-meter").uncheck();
+    await page.getByRole("button", { name: "Close Noise Meter", exact: true }).click();
+    await expect(page.locator(".noise-mini")).toBeVisible();
+    await page.locator(".noise-mini").getByRole("button", { name: "Stop listening" }).click();
     await expect(page.locator(".noise-mini")).toHaveCount(0);
-    await page.locator("#plugin-noise-meter").check();
-    await enableTools(page, ["noise-meter"]);
     await openTool(page, "Noise Meter");
     await expect(page.locator(".nm-controls button", { hasText: "Start" })).toBeVisible();
   });
 });
 
 test("a report comment that's still being typed is saved when Escape closes the preview", async ({ page }) => {
-  await enableTools(page, ["parent-reports"]);
   await openTool(page, "Parent reports");
   await reveal(page);
   await page.locator(".report-edit").first().fill("Works well.");
@@ -2443,7 +2389,6 @@ test("a report comment that's still being typed is saved when Escape closes the 
 
 test.describe("limiting reactants", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["limiting-reactants"]);
     await openTool(page, "Limiting Reactants");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -2534,7 +2479,6 @@ test.describe("limiting reactants", () => {
 
 test.describe("dc motor", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["dc-motor"]);
     await openTool(page, "DC Motor");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -2639,7 +2583,6 @@ test.describe("dc motor", () => {
 
 test.describe("gas laws", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["gas-laws"]);
     await openTool(page, "Gas Laws");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -2718,7 +2661,6 @@ test.describe("gas laws", () => {
 
 test.describe("molecular shape", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["molecular-shape"]);
     await openTool(page, "Molecular Shape");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -2790,7 +2732,6 @@ test.describe("molecular shape", () => {
 
 test.describe("energy on a track", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["energy-track"]);
     await openTool(page, "Energy on a Track");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -2869,7 +2810,6 @@ test.describe("energy on a track", () => {
 
 test.describe("refraction and TIR", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["refraction"]);
     await openTool(page, "Refraction and TIR");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");
@@ -2972,7 +2912,6 @@ test.describe("refraction and TIR", () => {
 
 test.describe("wave machine", () => {
   test.beforeEach(async ({ page }) => {
-    await enableTools(page, ["wave-machine"]);
     await openTool(page, "Wave Machine");
   });
   const readout = (page: Page, label: string) => page.locator(".sim-readout", { hasText: label }).locator(".sim-readout-value");

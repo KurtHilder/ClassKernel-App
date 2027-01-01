@@ -93,8 +93,12 @@ export type View =
   | "assessments"
   | "notes"
   | "classInfo"
+  | "seatingRules"
   | "plugin"
   | "settings";
+
+/** The tabs of the Class page. */
+export const CLASS_VIEWS: readonly View[] = ["roster", "layout", "seatingRules", "classInfo"];
 
 const DATA_DIR_KEY = "classkernel.dataDir";
 const draftsKey = (className: string) => `classkernel.noteDrafts.${className}`;
@@ -567,12 +571,6 @@ function untell(id: Notice["id"]): void {
   if (useApp.getState().notices.some((n) => n.id === id)) useApp.setState(({ notices }) => ({ notices: notices.filter((n) => n.id !== id) }));
 }
 
-/** A tool switched off closes with it (see keepSwitchedOn in lib/toolSwitch.ts). */
-function closeSwitchedOff(s: Pick<AppState, "openTools" | "switchOrder">, prefs: UserPrefs): Pick<AppState, "openTools" | "switchOrder"> {
-  const kept = switcher.keepSwitchedOn(s.openTools, s.switchOrder, prefs.enabledPlugins);
-  return { openTools: kept.open, switchOrder: kept.order };
-}
-
 /**
  * Wrap every file write so a failure surfaces as a banner instead of a silent
  * unhandled rejection. The in-memory edit is kept either way. Resolves false
@@ -810,7 +808,7 @@ export const useApp = create<AppState>((set, get) => {
     const { userPrefs, ...lists } = await loadAppWide(path, create);
     setTimeZone(userPrefs.timeZone);
     const previous = get().currentClass;
-    set({ dataDir: path, userPrefs, ...lists, currentClass: null, ...closeSwitchedOff(get(), userPrefs) });
+    set({ dataDir: path, userPrefs, ...lists, currentClass: null });
     const { classes } = lists;
     if (kind === "copy") set({ folderStatus: { kind: "copy", realDir: path, copyRefreshedAt: "", back: false } });
     else if (inCopy) workBatched(path);
@@ -901,6 +899,9 @@ export const useApp = create<AppState>((set, get) => {
       set({ view, sensitiveRevealed: false });
       return;
     }
+    // Going to another page puts the privacy cover back, but not from one of the Class page's tabs to the next.
+    const { view: before, sensitiveRevealed } = get();
+    const isWithinClass = CLASS_VIEWS.includes(before) && CLASS_VIEWS.includes(view);
     // A classroom page: any open tools stay open behind it (activePlugin only
     // names the one in front), and it is where "Back to the classroom" goes.
     set({
@@ -908,7 +909,7 @@ export const useApp = create<AppState>((set, get) => {
       classroomView: view,
       activePlugin: null,
       switchOrder: switcher.touch(get().switchOrder, switcher.CLASSROOM),
-      sensitiveRevealed: false,
+      sensitiveRevealed: isWithinClass && sensitiveRevealed,
     });
   },
 
@@ -1489,7 +1490,7 @@ export const useApp = create<AppState>((set, get) => {
     const changed = whatChanged(before, userPrefs);
     // Before the state update, so every view re-renders in the new zone.
     setTimeZone(userPrefs.timeZone);
-    set({ userPrefs, ...closeSwitchedOff(get(), userPrefs) });
+    set({ userPrefs });
     if (changed.screen) saveScreenPrefs(userPrefs);
     if (changed.others && dataDir) await guarded("settings", () => repo.saveUserPrefs(dataDir, { ...userPrefs, ...screenInFolder }));
   },

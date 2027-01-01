@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { mayClose, saveBeforeClosing, sendBeforeClosing, sendWhileHidden, useApp, useAppPick } from "./store/appStore";
+import { CLASS_VIEWS, mayClose, saveBeforeClosing, sendBeforeClosing, sendWhileHidden, useApp, useAppPick } from "./store/appStore";
 import { isTauri } from "./lib/fs";
 import { checkForUpdate, readCheckAtLaunch } from "./lib/updates";
 import Onboarding from "./components/Onboarding";
@@ -10,18 +10,21 @@ import TimetableView from "./components/timetable/TimetableView";
 import RosterView from "./components/RosterView";
 import AttendanceView from "./components/AttendanceView";
 import RoomPage from "./components/room/RoomPage";
+import SeatingRulesView from "./components/SeatingRulesView";
 import ImportPage from "./components/import/ImportPage";
 import SeatingView from "./components/SeatingView";
 import LessonView from "./components/LessonView";
 import TeachingStrip from "./components/TeachingStrip";
 import BehaviourLogView from "./components/BehaviourLogView";
 import AssessmentsView from "./components/marks/AssessmentsView";
-import ClassNotesView from "./components/ClassNotesView";
+import ClassDetailsView from "./components/ClassDetailsView";
+import ClassTabs from "./components/ClassTabs";
 import { PageBoundary } from "./components/ErrorBoundary";
 import { ToolDeck } from "./components/PluginView";
 import ToolLauncher from "./components/ToolLauncher";
 import ShortcutsDialog from "./components/ShortcutsDialog";
-import { leaveField, useAppShortcuts } from "./hooks/useAppShortcuts";
+import { useAppShortcuts } from "./hooks/useAppShortcuts";
+import { leaveField } from "./lib/shortcuts";
 import { useExplanations } from "./plugins/shared/explanations";
 import SettingsView from "./components/settings/SettingsView";
 import StudentNotesView from "./components/notes/StudentNotesView";
@@ -266,21 +269,25 @@ export default function App() {
                   Pick a class from the menu at the top right, or create one there.
                 </EmptyState>
               ) : (
-                <PageBoundary key={pageKey} name="This page">
-                  {classroomView === "home" && <HomeView />}
-                  {classroomView === "timetable" && <TimetableView />}
-                  {classroomView === "roster" && <RosterView />}
-                  {classroomView === "attendance" && <AttendanceView />}
-                  {classroomView === "layout" && <RoomPage />}
-                  {classroomView === "import" && <ImportPage />}
-                  {classroomView === "seating" && <SeatingView />}
-                  {classroomView === "lesson" && <LessonView />}
-                  {classroomView === "behaviourLog" && <BehaviourLogView />}
-                  {classroomView === "assessments" && <AssessmentsView />}
-                  {classroomView === "notes" && <StudentNotesView />}
-                  {classroomView === "classInfo" && <ClassNotesView />}
-                  {classroomView === "settings" && <SettingsView />}
-                </PageBoundary>
+                <>
+                  {CLASS_VIEWS.includes(classroomView) && <ClassTabs />}
+                  <PageBoundary key={pageKey} name="This page">
+                    {classroomView === "home" && <HomeView />}
+                    {classroomView === "timetable" && <TimetableView />}
+                    {classroomView === "roster" && <RosterView />}
+                    {classroomView === "attendance" && <AttendanceView />}
+                    {classroomView === "layout" && <RoomPage />}
+                    {classroomView === "seatingRules" && <SeatingRulesView />}
+                    {classroomView === "classInfo" && <ClassDetailsView />}
+                    {classroomView === "import" && <ImportPage />}
+                    {classroomView === "seating" && <SeatingView />}
+                    {classroomView === "lesson" && <LessonView />}
+                    {classroomView === "behaviourLog" && <BehaviourLogView />}
+                    {classroomView === "assessments" && <AssessmentsView />}
+                    {classroomView === "notes" && <StudentNotesView />}
+                    {classroomView === "settings" && <SettingsView />}
+                  </PageBoundary>
+                </>
               )}
             </div>
             <ToolDeck hidden={teaching} />

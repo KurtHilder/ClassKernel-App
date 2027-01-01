@@ -16,7 +16,7 @@ import Icon from "../Icon";
 import AddColumn from "./AddColumn";
 import { RowsPanel, StartPanel } from "./Arrange";
 import DeskBar, { BarMenu, DeskActions } from "./DeskBar";
-import { leaveRoomPage } from "./origin";
+import { useRoomPageOrigin } from "./origin";
 import PartFrame, { PartOutline, partRound } from "./PartFrame";
 import RoomFloor, { Draft, FloorHandle } from "./RoomFloor";
 import RoomOptions from "./RoomOptions";
@@ -53,6 +53,7 @@ export default function RoomPage() {
     "showToast",
   );
   const isActive = useApp((s) => s.view === "layout");
+  const origin = useRoomPageOrigin((r) => r.origin);
   const { canUndo, canRedo } = useRoomUndo();
   const front = config.frontEdge;
   const floor = useRef<FloorHandle>(null);
@@ -428,9 +429,11 @@ export default function RoomPage() {
             >
               {(close) => <RoomClasses hasChoices={choices.length > 0} close={close} onShare={() => setAsking("classes")} onChoose={() => setAsking("rooms")} />}
             </RoomOptions>
-            <button className="primary" onClick={leaveRoomPage}>
-              Done
-            </button>
+            {origin && (
+              <button className="primary" onClick={origin.go}>
+                Done
+              </button>
+            )}
           </div>
           {side}
           <RoomFloor

@@ -214,7 +214,7 @@ export default function SeatingView() {
             <p className="muted" style={{ margin: "8px 0 0" }}>
               {picked
                 ? `Click a seat to place ${studentName(picked)} — or click their chip again to cancel.`
-                : `Click a student chip, then a seat. Click an occupied seat to pick that student up. “Randomise” rerolls using the rules in Settings (once per lesson — after that it needs your PIN). Capacity: ${capacity} seats for ${students.length} students.`}
+                : `Click a student chip, then a seat. Click an occupied seat to pick that student up. “Randomise” rerolls using the rules under Class › Seating rules (once per lesson — after that it needs your PIN). Capacity: ${capacity} seats for ${students.length} students.`}
             </p>
           </div>
 

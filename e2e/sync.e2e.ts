@@ -1,5 +1,5 @@
 import { Locator, Page } from "@playwright/test";
-import { cutToOneQuestion, enableTools, expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
+import { classTab, cutToOneQuestion, expect, nav, openTool, reveal, settingsTab, test } from "./fixtures";
 
 // Changes are saved on this computer and sent to the data folder (Google
 // Drive) in batches: every few minutes and at natural pauses, not after every
@@ -130,7 +130,7 @@ test("All present keeps the mark of a student who has been removed from the clas
   await markFirstAbsent(page);
   const name = (await page.locator("table.data tbody td").first().innerText()).trim();
   const today = await page.locator('.view-header input[type="date"]').inputValue();
-  await settingsTab(page, "Students");
+  await classTab(page, "Students");
   await reveal(page);
   const theirRow = page.locator("table.data tbody tr").filter({ has: page.getByLabel(`Adam number for ${name}`) });
   await theirRow.getByTitle("Remove student").click();
@@ -591,7 +591,7 @@ test("End lesson is a natural pause: what it saved is sent at once", async ({ pa
 test("class notes that come in show at once, and leaving their box saves only what was typed", async ({ page }) => {
   const file = `classes/${CLASS}/class.md`;
   await launch(page, 60);
-  await nav(page, "Class");
+  await classTab(page, "Details");
   const notes = page.locator("main textarea");
   await expect(notes).not.toHaveValue(/Lab on Friday/);
 
@@ -604,7 +604,7 @@ test("class notes that come in show at once, and leaving their box saves only wh
   // In and out of the box, as closing the app does: nothing typed, nothing saved.
   await notes.focus();
   await notes.blur();
-  await expect(page.locator(".toast", { hasText: "Class details saved" })).toHaveCount(0);
+  await expect(page.locator(".toast", { hasText: "Saved" })).toHaveCount(0);
   await expect(chip(page)).toHaveText("Up to date");
 
   // What is typed goes with what came in.
@@ -612,7 +612,7 @@ test("class notes that come in show at once, and leaving their box saves only wh
   await page.keyboard.press("Control+End");
   await page.keyboard.type(", room 4");
   await notes.blur();
-  await expect(page.locator(".toast")).toContainText("Class details saved");
+  await expect(page.locator(".toast")).toHaveText("Saved");
   await chip(page).click();
   await expect.poll(() => onDrive(page, file)).toContain("Lab on Friday, room 4");
 });
@@ -652,7 +652,6 @@ test("a name or a short name that comes in while Settings is open isn't undone b
 test("a report comment that comes in isn't undone by leaving its box", async ({ page }) => {
   const file = `classes/${CLASS}/report_comments.csv`;
   await launch(page, 1);
-  await enableTools(page, ["parent-reports"]);
   await openTool(page, "Parent reports");
   await reveal(page);
   const comment = page.locator(".report-edit").first();
@@ -731,8 +730,8 @@ test("when the folder can't be reached it says so once, stays quiet, and says wh
 
 test("renaming a class is done in the data folder itself, and sending in batches carries on", async ({ page }) => {
   await launch(page, 60);
-  await nav(page, "Class");
-  await page.getByRole("button", { name: "Rename class" }).click();
+  await classTab(page, "Details");
+  await page.getByRole("button", { name: "Rename…" }).click();
   await page.locator(".modal input").fill("7B Science");
   await page.locator(".modal button.primary").click();
   await expect(page.locator(".top-bar .class-picker-name")).toHaveText("7B Science");

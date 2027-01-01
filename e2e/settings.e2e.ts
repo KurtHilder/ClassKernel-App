@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { expect, switchOnAndOpen as openTool, test } from "./fixtures";
+import { expect, openTool, test } from "./fixtures";
 
 // The settings that a tool remembers on this computer (src/lib/saved.ts): written once after a slider is dragged, there
 // again when it is next opened, and never able to stop a tool from opening.

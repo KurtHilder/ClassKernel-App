@@ -1,5 +1,5 @@
 import { Page, test as base } from "@playwright/test";
-import { expect, switchOnAndOpen as openTool, test } from "./fixtures";
+import { expect, openTool, test } from "./fixtures";
 import { feel, tiltTo } from "./sensorFeeds";
 
 // What is typed into a tool, or measured with it, stays until the app closes

@@ -1,6 +1,5 @@
 import { CSSProperties, useMemo, useState } from "react";
 import { useApp, useAppPick } from "../store/appStore";
-import { DASHBOARDS_ID } from "../plugins/registry";
 import { BathroomVisit, studentName } from "../lib/types";
 import { behaviourByStudent, formatDuration, visitSeconds } from "../lib/stats";
 import { dateInZone, dateTimeInZone, timeInZone } from "../lib/time";
@@ -209,11 +208,9 @@ export default function BehaviourLogView() {
   );
 }
 
-/** A student's name; it opens their dashboard while the dashboards plugin is on. */
+/** A student's name, which opens their dashboard. */
 function StudentLink({ id, name }: { id: string; name: string }) {
   const openStudentDashboard = useApp((s) => s.openStudentDashboard);
-  const dashboardsOn = useApp((s) => s.userPrefs.enabledPlugins.includes(DASHBOARDS_ID));
-  if (!dashboardsOn) return <>{name}</>;
   return (
     <button className="link-btn" onClick={() => openStudentDashboard(id)} title="Open this student's dashboard">
       {name}

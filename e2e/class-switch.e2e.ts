@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { addClass, expect, nav, openClass, reveal, settingsTab, test } from "./fixtures";
+import { addClass, classTab, expect, nav, openClass, reveal, test } from "./fixtures";
 
 // Changing class: whatever was going on in the one before stays there. Its Undo
 // goes, a Randomise under way stops, and the pages start afresh.
@@ -9,14 +9,14 @@ const OTHER = "8C-Science";
 
 const toast = (page: Page) => page.locator(".toast");
 const seats = (page: Page) => page.locator(".seat-square.occupied");
-/** The students in Settings → Students, one row each. */
+/** The students on the Class page, one row each. */
 const students = (page: Page) => page.locator("table.data tbody tr");
 
 /** A second class: four students, one double desk with one of them at it. Ends back in the demo class. */
 async function addOtherClass(page: Page) {
   await addClass(page, OTHER, ["Zane Zulu", "Yusuf Young", "Xola Xaba", "Will White"]);
 
-  await settingsTab(page, "Room layout");
+  await classTab(page, "Room");
   await page.getByRole("button", { name: "Start with an empty room" }).click();
   await page.getByRole("button", { name: "Double", exact: true }).click();
   await nav(page, "Seats");
@@ -34,14 +34,14 @@ async function removeFirstStudent(page: Page) {
 
 test("an Undo goes when another class is opened, so it can't change that one", async ({ page }) => {
   await addOtherClass(page);
-  await settingsTab(page, "Students");
+  await classTab(page, "Students");
   await reveal(page);
   const before = await students(page).count();
   await removeFirstStudent(page);
 
   await openClass(page, OTHER);
   await expect(toast(page)).toHaveCount(0);
-  await page.locator(".settings-for").click();
+  await page.locator(".privacy-gate p").first().click();
   await page.keyboard.press("Control+Z");
   await reveal(page);
   await expect(students(page)).toHaveCount(4);
@@ -133,7 +133,7 @@ test("removing a student frees their seat, and Undo gives it back", async ({ pag
   const unseated = page.locator("main .panel b").first();
   const before = await unseated.textContent();
 
-  await settingsTab(page, "Students");
+  await classTab(page, "Students");
   await reveal(page);
   const list = await students(page).count();
   await removeFirstStudent(page);

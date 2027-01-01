@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAppPick } from "../../store/appStore";
-import { leaveField } from "../../hooks/useAppShortcuts";
+import { leaveField } from "../../lib/shortcuts";
 import { dateInZone } from "../../lib/time";
 import {
   ClassData,

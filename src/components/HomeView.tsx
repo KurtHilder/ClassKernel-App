@@ -2,10 +2,11 @@ import { CSSProperties, useState } from "react";
 import { View, useAppPick } from "../store/appStore";
 import { ClassInfo } from "../lib/types";
 import { gradeLabel } from "../lib/format";
-import { PLUGINS, enabledPlugins } from "../plugins/registry";
+import { pinnedTools } from "../plugins/registry";
 import { openImportPage } from "./import/state";
 import NewClassModal from "./NewClassModal";
 import Icon from "./Icon";
+import PinButton from "./PinButton";
 import { openToolLauncher } from "./ToolLauncher";
 import NextLessonStrip from "./timetable/NextLessonStrip";
 
@@ -25,9 +26,8 @@ function initials(name: string): string {
  * Above the classes, once there's a timetable, is what's on now and next, with
  * the way to that lesson.
  *
- * Below the classes sits Tools: the plugins this teacher has switched on
- * (Settings → Tools). Class-independent extras live here and in the
- * expanded navigation drawer, never among the class's own pages.
+ * Below the classes sit the tools that this teacher has pinned. All the others
+ * are a tap further, under All tools (or Tools on the left).
  */
 export default function HomeView() {
   const { classes, currentClass, openClass, setView, createClass, userPrefs, openPlugin, openTools } = useAppPick(
@@ -42,7 +42,7 @@ export default function HomeView() {
   );
   const [showNew, setShowNew] = useState(false);
   const active = classes.filter((c) => !c.archived);
-  const tools = enabledPlugins(userPrefs.enabledPlugins);
+  const tools = pinnedTools(userPrefs.pinnedTools);
 
   const meta = (c: ClassInfo) => [c.subject, c.year && gradeLabel(c.year), c.room].filter(Boolean).join(" · ");
 
@@ -113,7 +113,7 @@ export default function HomeView() {
                   <Icon name="school" size={18} /> Lesson
                 </button>
               </div>
-              <button className="text small class-card-open" onClick={() => void go(c.name, "classInfo")}>
+              <button className="text small class-card-open" onClick={() => void go(c.name, "roster")}>
                 Open class <Icon name="chevron_right" size={18} />
               </button>
             </div>
@@ -121,38 +121,33 @@ export default function HomeView() {
         </div>
       )}
 
-      {PLUGINS.length > 0 && (
-        <>
-          <div className="home-section">
-            <h2>Tools</h2>
-            <div className="spacer" />
-            <button className="tonal" onClick={openToolLauncher}>
-              <Icon name="apps" size={20} /> All tools
-            </button>
-          </div>
-          {tools.length === 0 ? (
-            <div className="panel muted">
-              Extra tools — the test timer, a clock, a stopwatch, graph makers, class and student dashboards, parent
-              reports, the simulations and more — ship with the app but stay switched off. Open any of them from <b>All tools</b>
-              (or the <b>Tools</b> button on the left), or turn on the ones you want under <b>Settings → Tools</b> and they appear here.
+      <div className="home-section">
+        <h2>Tools</h2>
+        <div className="spacer" />
+        <button className="tonal" onClick={openToolLauncher}>
+          <Icon name="apps" size={20} /> All tools
+        </button>
+      </div>
+      {tools.length === 0 ? (
+        <p className="muted">Pin a tool under All tools, and it stays here.</p>
+      ) : (
+        <div className="home-grid">
+          {tools.map((p) => (
+            <div key={p.id} className="tool-card">
+              <button className="tool-open" onClick={() => openPlugin(p.id)}>
+                <span className="tool-icon" aria-hidden>
+                  <Icon name={p.icon} size={26} />
+                </span>
+                <span className="tool-text">
+                  <b>{p.name}</b>
+                  <span className="muted">{p.tagline}</span>
+                </span>
+                {openTools.includes(p.id) && <span className="tool-running">Open</span>}
+              </button>
+              <PinButton tool={p} withUndo />
             </div>
-          ) : (
-            <div className="home-grid">
-              {tools.map((p) => (
-                <button key={p.id} className="tool-card" onClick={() => openPlugin(p.id)}>
-                  <span className="tool-icon" aria-hidden>
-                    <Icon name={p.icon} size={26} />
-                  </span>
-                  <span className="tool-text">
-                    <b>{p.name}</b>
-                    <span className="muted">{p.tagline}</span>
-                  </span>
-                  {openTools.includes(p.id) && <span className="tool-running">Open</span>}
-                </button>
-              ))}
-            </div>
-          )}
-        </>
+          ))}
+        </div>
       )}
 
       {showNew && <NewClassModal onClose={() => setShowNew(false)} onCreate={createClass} />}

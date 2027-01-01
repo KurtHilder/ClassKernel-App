@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { useAppPick } from "../store/appStore";
 import { useNoiseMeter } from "../plugins/noise-meter/noiseStore";
 import { percentOfLimit, zoneFor } from "../plugins/noise-meter/meter";
@@ -15,24 +14,16 @@ const ZONE_LABEL = { quiet: "Nice and quiet", warn: "Getting close", loud: "Too 
  * while the alarm is on.
  */
 export default function NoiseMini({ inline = false }: { inline?: boolean }) {
-  const { view, activePlugin, focusMode, focusStyle, setFocusMode, openPlugin, userPrefs } = useAppPick(
+  const { view, activePlugin, focusMode, focusStyle, setFocusMode, openPlugin } = useAppPick(
     "view",
     "activePlugin",
     "focusMode",
     "focusStyle",
     "setFocusMode",
     "openPlugin",
-    "userPrefs",
   );
   const { running, level, alarm, settings, stop } = useNoiseMeter();
   const onMeterScreen = view === "plugin" && activePlugin === NOISE_METER_ID && !focusMode;
-  const enabled = userPrefs.enabledPlugins.includes(NOISE_METER_ID);
-  // Switching the tool off closes the microphone too, rather than leaving it
-  // listening with nothing on screen to show or stop it.
-  useEffect(() => {
-    if (!enabled && running) stop();
-  }, [enabled, running, stop]);
-  if (!enabled) return null;
   // In the docked side panel a corner pop-up would cover the panel's buttons;
   // the panel shows it inline instead.
   const inStrip = focusMode && focusStyle === "strip";

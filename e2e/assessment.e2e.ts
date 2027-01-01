@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, switchOnAndOpen as openTool, test } from "./fixtures";
+import { expect, openTool, test } from "./fixtures";
 
 // Free-body diagrams, energy profiles and question variants.
 

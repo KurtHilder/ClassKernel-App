@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { addClass, expect, nav, openClass, reveal, settingsTab, test } from "./fixtures";
+import { addClass, classTab, expect, nav, openClass, reveal, test } from "./fixtures";
 
 // When the data folder isn't there at launch (Google Drive still starting),
 // the app waits, then works from this computer's copy, and copies the changes
@@ -36,13 +36,13 @@ test("waits for the folder, works from this computer's copy, and copies the chan
 
   await markFirstAbsent(page);
   // A class rename can't be copied back safely, so it waits for the folder.
-  await nav(page, "Class");
-  await expect(page.getByRole("button", { name: "Rename class" })).toBeDisabled();
+  await classTab(page, "Details");
+  await expect(page.getByRole("button", { name: "Rename…" })).toBeDisabled();
 
   await page.evaluate(() => window.__ckDemo!.folderBack());
   await expect(toast(page)).toContainText("Your data folder is back — this computer's changes are in it", { timeout: 15_000 });
   expect(await page.evaluate((rel) => window.__ckDemo!.readOnDrive(rel), ATTENDANCE)).toMatch(/,A,/);
-  await expect(page.getByRole("button", { name: "Rename class" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Rename…" })).toBeEnabled();
   await expect(chip(page)).not.toHaveText("This computer's copy");
   await expect(banner(page)).toHaveCount(0);
 
@@ -56,7 +56,7 @@ test("a room can be shared meanwhile, and gets another name only once the folder
   await page.getByRole("button", { name: "Open this computer's copy now" }).click();
   await addClass(page, "8C-Science", ["Zane Zulu"]);
   await openClass(page, "7B-Science");
-  await settingsTab(page, "Room layout");
+  await classTab(page, "Room");
   const options = async (what: string) => {
     await page.getByRole("button", { name: "Room options" }).click();
     await page.getByRole("button", { name: what }).click();
@@ -66,7 +66,7 @@ test("a room can be shared meanwhile, and gets another name only once the folder
   await expect(name).toBeEnabled();
   await page.locator(".modal").getByRole("checkbox").check();
   await page.getByRole("button", { name: "Share this room" }).click();
-  await expect(page.locator(".top-bar-title")).toContainText("One room for 7B-Science and 8C-Science");
+  await expect(page.locator(".top-bar-title")).toContainText("one room for 7B-Science and 8C-Science");
   await options("Classes that use this room…");
   await expect(name).toBeDisabled();
   await expect(page.locator(".modal")).toContainText("available again once your data folder is back");

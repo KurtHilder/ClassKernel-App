@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { expect, switchOnAndOpen as openTool, test } from "./fixtures";
+import { expect, openTool, test } from "./fixtures";
 
 // The six simulations that draw only when something has changed (src/plugins/shared/useRedraw.ts):
 // with nothing moving they draw nothing at all, which spares a laptop's battery and keeps a phone

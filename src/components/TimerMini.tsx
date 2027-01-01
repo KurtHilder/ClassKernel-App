@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { useAppPick } from "../store/appStore";
 import { useTimer } from "../plugins/test-timer/timerStore";
 import { COLOR_STOPS, formatCountdown, phaseColor } from "../plugins/test-timer/timer";
@@ -14,25 +13,16 @@ import Body from "./MiniBody";
  * be missed mid-lesson.
  */
 export default function TimerMini({ inline = false }: { inline?: boolean }) {
-  const { view, activePlugin, focusMode, focusStyle, setFocusMode, openPlugin, userPrefs } = useAppPick(
+  const { view, activePlugin, focusMode, focusStyle, setFocusMode, openPlugin } = useAppPick(
     "view",
     "activePlugin",
     "focusMode",
     "focusStyle",
     "setFocusMode",
     "openPlugin",
-    "userPrefs",
   );
-  const { timer, dismissed, pause, resume, dismiss, stop } = useTimer();
+  const { timer, dismissed, pause, resume, dismiss } = useTimer();
   const onTimerScreen = view === "plugin" && activePlugin === TEST_TIMER_ID && !focusMode;
-  const enabled = userPrefs.enabledPlugins.includes(TEST_TIMER_ID);
-  // The timer is a plugin: switched off, it has no pop-up either — so a timer
-  // still counting would chime with nothing on screen to explain or stop it.
-  const hasTimer = !!timer;
-  useEffect(() => {
-    if (!enabled && hasTimer) stop();
-  }, [enabled, hasTimer, stop]);
-  if (!enabled) return null;
   // In the docked side panel the window is only as wide as the panel, so a
   // corner pop-up would cover its buttons; the panel shows it inline instead.
   const inStrip = focusMode && focusStyle === "strip";

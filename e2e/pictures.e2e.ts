@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { Page } from "@playwright/test";
-import { expect, switchOnAndOpen as openTool, test } from "./fixtures";
+import { expect, openTool, test } from "./fixtures";
 
 // The shape, sharpness and size of the pictures: circles stay round, a preview has as many pixels as the screen can
 // show, and a picture follows the window.

@@ -1,5 +1,5 @@
 import { Page } from "@playwright/test";
-import { enableTools, expect, nav, openTool, switchOnAndOpen, test } from "./fixtures";
+import { expect, nav, openTool, test } from "./fixtures";
 
 // What the desktop app asks of a tool that the website doesn't: open tools stay
 // open behind the classroom and each other, so one that is hidden must stand
@@ -34,7 +34,7 @@ const RUNS: Array<{ name: string; ready?: (page: Page) => Promise<void> }> = [
 
 for (const { name, ready } of RUNS) {
   test(`${name}: Space presses its run button, in teacher mode too`, async ({ page }) => {
-    await switchOnAndOpen(page, name);
+    await openTool(page, name);
     await ready?.(page);
     // Counts the presses of the marked buttons.
     await page.evaluate(() => {
@@ -87,7 +87,7 @@ test("open tools stand still behind the classroom, and go on when they are back 
 
   const running: Record<string, string> = { "Energy on a Track": "Let go", "DC Motor": "Close the switch", "Chemical Equilibrium": "Run" }; // the others run as they open
   for (const name of names) {
-    await switchOnAndOpen(page, name);
+    await openTool(page, name);
     // Waits for the button: the tool may still be loading.
     if (running[name]) await page.locator(".tool-pane:not([hidden])").getByRole("button", { name: running[name], exact: true }).first().click();
     await expect.poll(async () => (await moving()).length, `${name} moves, and nothing behind it`).toBe(1);
@@ -99,7 +99,6 @@ test("open tools stand still behind the classroom, and go on when they are back 
 });
 
 test("a sensor switches off when its tool goes behind another page, and a compass that isn't there says so", async ({ page }) => {
-  await enableTools(page, ["pitch-meter", "magnetic-compass"]);
   await openTool(page, "Pitch Meter");
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
@@ -114,7 +113,6 @@ test("a sensor switches off when its tool goes behind another page, and a compas
 });
 
 test("Esc in teacher mode gives the keyboard back to this tool's Show to class, with another simulation open", async ({ page }) => {
-  await enableTools(page, ["collisions", "gas-laws"]);
   await openTool(page, "Collisions");
   await openTool(page, "Gas Laws");
   const show = page.locator(".tool-pane:not([hidden])").getByRole("button", { name: "Show to class" });

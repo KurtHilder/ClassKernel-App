@@ -534,7 +534,7 @@ describe("app-wide topic bank, cognitive levels, settings", () => {
     expect(fresh.popoverShowFlags).toBe(false);
     expect(fresh.popoverShowNotes).toBe(false);
     expect(fresh.uiScale).toBe(1);
-    expect(fresh.enabledPlugins).toEqual([]);
+    expect(fresh.pinnedTools).toEqual([]);
     // A legacy file holding only the old key: privacy still defaults on.
     await getFS().writeAtomic(`${DIR}/settings.csv`, "key,value\nmark_entry_enter,down\n");
     const legacy = await repo.loadUserPrefs(DIR);
@@ -552,7 +552,7 @@ describe("app-wide topic bank, cognitive levels, settings", () => {
       popoverShowNotes: true,
       uiScale: 1.5,
       lessonBarSide: "left" as const,
-      enabledPlugins: ["graph-paper", "some-future-tool"],
+      pinnedTools: ["graph-paper", "some-future-tool"],
       teachingStyle: "strip" as const,
       seatPopupStyle: "round" as const,
       noteTextSize: 20,
@@ -597,12 +597,12 @@ describe("app-wide topic bank, cognitive levels, settings", () => {
     expect((await repo.loadUserPrefs(DIR)).timeZone).toBe("");
   });
 
-  it("treats a settings file with no plugin key as no plugins enabled", async () => {
+  it("takes a settings file without the tools' key as no tools pinned", async () => {
     await getFS().writeAtomic(`${DIR}/settings.csv`, "key,value\nui_scale,1\n");
-    expect((await repo.loadUserPrefs(DIR)).enabledPlugins).toEqual([]);
-    // An empty value is the same thing — every plugin switched back off.
+    expect((await repo.loadUserPrefs(DIR)).pinnedTools).toEqual([]);
+    // An empty value is the same thing: every pin taken out again.
     await getFS().writeAtomic(`${DIR}/settings.csv`, "key,value\nplugins_enabled,\n");
-    expect((await repo.loadUserPrefs(DIR)).enabledPlugins).toEqual([]);
+    expect((await repo.loadUserPrefs(DIR)).pinnedTools).toEqual([]);
   });
 
   it("falls back to a left lesson bar when the setting is missing or unknown", async () => {
